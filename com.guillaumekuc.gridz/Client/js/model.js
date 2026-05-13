@@ -506,18 +506,17 @@ update = function()
 	updateInProgress = true;
 	debug('method : Update called');
 	syncVars();
-	csInterface.evalScript('update()');
-	
-	debug('Gridz pathItem updated');
-	
+	csInterface.evalScript('update()', function()
+	{
+		updateInProgress = false;
+		debug('Gridz pathItem updated');
+	});
+
 	if (document.querySelector('#visibility').classList.contains('active'))
 	{
 		document.querySelector('#visibility').classList.remove('active');
 		debug('updated panel state');
 	}
-	
-	// Reset flag after operation completes
-	setTimeout(() => { updateInProgress = false; }, 100);
 }
 
 print = function()
