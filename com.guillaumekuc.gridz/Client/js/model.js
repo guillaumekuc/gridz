@@ -362,12 +362,44 @@ displayVarArray = function(event)
 
 /*------------------------------------------------------------------
 INIT
+------------------------------------------------------------------
+  The init sequence is async and event-driven. Full call chain:
+
+  Step 1 — initGridz()
+      Called on load and on every documentAfterActivate.
+      Asks the host whether a "Gridz" path already exists.
+      → fires host event: gridExists
+
+  Step 2 — gridCheckHandler(event)
+      Receives gridExists result.
+      Simultaneously asks the host for the document ID (to key cookies)
+      and waits for cookiesLoaded before deciding what to do next.
+      → fires host event: docId  →  Step 3
+
+  Step 3 — loadCookies(event)
+      Receives docId, restores lock/axis/visibility state from cookies,
+      then fires the DOM event cookiesLoaded.
+      → fires DOM event: cookiesLoaded  →  Step 4
+
+  Step 4 — fetchOrDefault(event)   [defined inside gridCheckHandler]
+      Branches on whether a grid was found:
+        • Grid exists    → fetchFromPath()  →  Step 5a
+        • No grid found  → asks host for canvas size  →  Step 5b
+
+  Step 5a — fetchFromPath()
+      Reads VP coordinates stored in the path's anchor points and
+      reverse-engineers panel values (fov, rotation, focus point).
+      → fires host event: varArray  →  displayVarArray() (updates panel UI)
+
+  Step 5b — setDefaultValues(event)
+      Receives canvas dimensions, sets default panel values,
+      and pushes them to the host via sendVars().
 ------------------------------------------------------------------*/
 initGridz = function (event)
 {
 	debug('method : initGridz')
 	setResolution();
-	csInterface.addEventListener('gridExists', gridCheckHandler);
+	csInterface.addEventListener('gridExists', gridCheckHandler);  // → Step 2
 	debug('waiting for event gridExists');
 	csInterface.evalScript("gridCheck()");
 	document.querySelectorAll(".vpMatch").forEach(item =>
@@ -378,27 +410,29 @@ initGridz = function (event)
 	})
 }
 
+// Step 2
 gridCheckHandler = function (event)
 {
 	var thereIsAGrid= event.data;
 	debug('gridExists returned : '+event.data);
 	csInterface.removeEventListener('gridExists', gridCheckHandler);
 	debug('remove gridExists listener');
-	
-	fetchOrDefault = function(event) 
+
+	// Step 4 — waits for cookiesLoaded (fired by loadCookies after Step 3)
+	fetchOrDefault = function(event)
 	{
 		document.removeEventListener('cookiesLoaded', fetchOrDefault);
 		if (thereIsAGrid == true)
 		{
 			whenGrid();
 			debug('method : fetchFromPath');
-			fetchFromPath();
+			fetchFromPath();  // → Step 5a
 
 		} else if (thereIsAGrid==false)
 		{
 			whenNoGrid();
 			debug('method : setDefaultValues');
-			csInterface.addEventListener('canvasArray', setDefaultValues);
+			csInterface.addEventListener('canvasArray', setDefaultValues);  // → Step 5b
 			debug('waiting for event canvasInfo');
 			csInterface.evalScript('getCanvas()');
 		}
@@ -407,10 +441,11 @@ gridCheckHandler = function (event)
 	debug('waiting for docId');
 	debug('waiting for cookiesLoaded');
 	document.addEventListener('cookiesLoaded', fetchOrDefault);
-	csInterface.addEventListener('docId', loadCookies);
+	csInterface.addEventListener('docId', loadCookies);  // → Step 3
 	csInterface.evalScript('setDocId()');
 }
 
+// Step 5b
 setDefaultValues = function(event)
 {
 	debug('canvasInfo returned');
@@ -453,6 +488,7 @@ setDefaultValues = function(event)
 	sendVars();
 }
 
+// Step 5a
 fetchFromPath = function()
 {
 	if (document.querySelector('#fovAxis').classList.contains('a')){
@@ -719,6 +755,7 @@ saveCookies = function(event)
 	debug('document ' + documentId + ' panel state saved in document.cookie');
 }
 
+// Step 3
 loadCookies = function(event)
 {
 	if(event)
