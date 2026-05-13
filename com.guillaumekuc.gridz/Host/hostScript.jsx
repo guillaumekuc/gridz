@@ -130,25 +130,6 @@ VARIABLES
 
 	var bezierRatio = 0.552284749831;
 
-	// Variables for circle creation. Currently not in use.
-	/*
-		var lCirclePoint = {};
-		var lLeftBezierPoint = {};
-		var lRightBezierPoint = {};
-
-		var tCirclePoint = {};
-		var tLeftBezierPoint = {};
-		var tRightBezierPoint = {};
-
-		var rCirclePoint={};
-		var rLeftBezierPoint={};
-		var rRightBezierPoint={};
-
-		var bCirclePoint={};
-		var bLeftBezierPoint={};
-		var bRightBezierPoint={};
-	*/
-
 //CSXSEVENTS DEFINITIONS
 	if (ExternalObject.PlugPlugExternalObject == undefined) 
 	{
@@ -493,38 +474,6 @@ FUNCTIONS
 	    focusPointSubPath.operation = ShapeOperation.SHAPEADD;
 	    focusPointSubPath.entireSubPath = [focusPoint];
 
-		// Circle PathPoints and SubPathInfo. Currently not in use.
-		/*
-			lCircle = new PathPointInfo ;
-			lCircle.kind = PointKind.CORNERPOINT;
-			lCircle.anchor = [lCirclePoint.x, lCirclePoint.y];
-			lCircle.leftDirection = [lLeftBezierPoint.x, lLeftBezierPoint.y];
-			lCircle.rightDirection = [lRightBezierPoint.x, lRightBezierPoint.y];
-
-			tCircle = new PathPointInfo ; 
-			tCircle.kind = PointKind.CORNERPOINT;
-			tCircle.anchor = [tCirclePoint.x, tCirclePoint.y];
-			tCircle.leftDirection = [tLeftBezierPoint.x, tLeftBezierPoint.y];
-			tCircle.rightDirection = [tRightBezierPoint.x, tRightBezierPoint.y];
-
-			rCircle = new PathPointInfo ; 
-			rCircle.kind= PointKind.CORNERPOINT;
-			rCircle.anchor = [rCirclePoint.x, rCirclePoint.y];
-			rCircle.leftDirection = [rLeftBezierPoint.x, rLeftBezierPoint.y];
-			rCircle.rightDirection = [rRightBezierPoint.x, rRightBezierPoint.y];
-
-			bCircle = new PathPointInfo ; 
-			bCircle.kind = PointKind.CORNERPOINT;
-			bCircle.anchor = [bCirclePoint.x, bCirclePoint.y];
-			bCircle.leftDirection = [bLeftBezierPoint.x, bLeftBezierPoint.y];
-			bCircle.rightDirection = [bRightBezierPoint.x, bRightBezierPoint.y];
-
-			var circleSubPath = new SubPathInfo();
-			circleSubPath.closed = true;
-			circleSubPath.operation = ShapeOperation.SHAPEADD;
-			circleSubPath.entireSubPath=[lCircle, tCircle, rCircle, bCircle];
-		*/
-
 		//Left PathPoint & SubPath Info
 		leftPoint = new PathPointInfo;
 		leftPoint.kind= PointKind.CORNERPOINT;
@@ -724,48 +673,6 @@ FUNCTIONS
 		bVP.y.px = Math.round(f.y.px + bVP.d.radiusUnit * Math.cos(r.z.rad) * radiusUnit);
 		if (isNaN(bVP.y.px)) bVP.y.px = f.y.px; 
 		
-		//Calculate all 12 point values for the creation of a f centered and r radiused circle. Currently not in use.
-		/*
-			//left Point
-			lCirclePoint.x = f.x.px - radius.px;
-			lCirclePoint.y = f.y.px;
-
-			lLeftBezierPoint.x = f.x.px - radius.px;
-			lLeftBezierPoint.y = f.y.px - radius.px * bezierRatio;
-
-			lRightBezierPoint.x = f.x.px - radius.px;
-			lRightBezierPoint.y = f.y.px + radius.px * bezierRatio;
-
-			//top Point
-			tCirclePoint.x = f.x.px;
-			tCirclePoint.y = f.y.px - radius.px;
-
-			tLeftBezierPoint.x = f.x.px + radius.px * bezierRatio;
-			tLeftBezierPoint.y = f.y.px - radius.px;
-
-			tRightBezierPoint.x = f.x.px - radius.px * bezierRatio;
-			tRightBezierPoint.y = f.y.px - radius.px;
-
-			//right Point
-			rCirclePoint.x= f.x.px + radius.px;
-			rCirclePoint.y= f.y.px;
-
-			rLeftBezierPoint.x= f.x.px + radius.px;
-			rLeftBezierPoint.y= f.y.px + radius.px * bezierRatio;
-
-			rRightBezierPoint.x= f.x.px + radius.px ;
-			rRightBezierPoint.y = f.y.px - radius.px * bezierRatio;
-
-			//bottom Point
-			bCirclePoint.x= f.x.px;
-			bCirclePoint.y= f.y.px + radius.px;
-
-			bLeftBezierPoint.x= f.x.px - radius.px * bezierRatio;
-			bLeftBezierPoint.y= f.y.px + radius.px;
-
-			bRightBezierPoint.x= f.x.px + radius.px * bezierRatio;
-			bRightBezierPoint.y = f.y.px + radius.px;
-		*/
 	}
 
 //RAY TRACING
