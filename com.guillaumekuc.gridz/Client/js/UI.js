@@ -1,3 +1,15 @@
+/*
+ * UI.js — Generic UI behaviour and event-handler setup.
+ *
+ * Owns: all input/button styling listeners, scrubbing (via numInput),
+ *       theme setup, flyout menu handler, VP-match button wiring,
+ *       and GridzUI.init() which must be called once on load.
+ *
+ * Depends on: csInterface (global, set by controller.js),
+ *             numInput (numInput.js), themeManager (themeManager.js),
+ *             flyoutXML (declared below).
+ */
+
 	/* ----------------------------------------------------------------
 	VARIABLES
 	------------------------------------------------------------------*/
@@ -674,3 +686,30 @@
 			}
 		})
 	}
+
+/* ----------------------------------------------------------------
+NAMESPACE
+------------------------------------------------------------------*/
+var GridzUI = {};
+
+GridzUI.init = function()
+{
+	themeManager.init();
+	numInput.init();
+	csInterface.setPanelFlyoutMenu(flyoutXML);
+	csInterface.addEventListener('com.adobe.csxs.events.flyoutMenuClicked', flyoutMenuClickedHandler);
+	initMatchButtons();
+	mouseIsUpTracker();
+	topnavEventHandler();
+	inputsEventHandler();
+	buttonsEventHandler();
+	triggerButtonsEventHandler();
+	switchEventHandler();
+	switch3EventHandler();
+	switch4EventHandler();
+	lockButtonsEventHandler();
+	vpMatchToButton();
+	rotateMatchVPsEventHandler();
+	settingBtnEventHandler();
+	perspMatchBtnEventHandler();
+}

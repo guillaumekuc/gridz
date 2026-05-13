@@ -1,3 +1,14 @@
+/*
+ * model.js — App state and host communication.
+ *
+ * Owns: panel variable declarations (f, fov, r, canvas…), all
+ *       csInterface.evalScript calls, the init/document-switch sequence,
+ *       grid construction triggers, grab mode, perspective match helpers,
+ *       and cookie persistence.
+ *
+ * Depends on: csInterface (global, set by controller.js).
+ */
+
 /*------------------------------------------------------------------
 DEBUGGING TOOLS
 ------------------------------------------------------------------*/
