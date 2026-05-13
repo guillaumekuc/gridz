@@ -1,4 +1,14 @@
+// TARGET_DPI is declared below in CONSTANTS — this line runs on first script load
 app.activeDocument.resizeImage(null,null,72,ResampleMethod.NONE);
+
+/* ----------------------------------------------------------------
+CONSTANTS
+------------------------------------------------------------------*/
+	var TARGET_DPI           = 72;
+	var PRINT_LAYER_OPACITY  = 30;    // % opacity for printed grid layers
+	var PRINT_STROKE_WIDTH   = 0.5;   // px stroke width for printed grid layers
+	var BEZIER_CIRCLE_RATIO  = 0.552284749831; // cubic Bézier approximation of a circular arc
+	var NEAR_ZERO_EPSILON    = 0.0001; // threshold for treating a float as zero
 
 /* ----------------------------------------------------------------
 VARIABLES
@@ -128,7 +138,7 @@ VARIABLES
 	var rightPointInfo = undefined;
 	var bottomPointInfo = undefined;
 
-	var bezierRatio = 0.552284749831;
+	var bezierRatio = BEZIER_CIRCLE_RATIO;
 
 //CSXSEVENTS DEFINITIONS
 	if (ExternalObject.PlugPlugExternalObject == undefined) 
@@ -184,7 +194,7 @@ FUNCTIONS
 	{
 		if (app.activeDocument.resolution !== 72)
 		{
-			app.activeDocument.resizeImage(null,null,72,ResampleMethod.NONE);
+			app.activeDocument.resizeImage(null,null,TARGET_DPI,ResampleMethod.NONE);
 		}
 	}
 
@@ -206,8 +216,8 @@ FUNCTIONS
 		app.activeDocument.pathItems.getByName(pathName).select();
 
 	    //create a shape object in the layerstack at low opacity.
-	    pathToShape(0.5);
-	    app.activeDocument.activeLayer.opacity = 30;
+	    pathToShape(PRINT_STROKE_WIDTH);
+	    app.activeDocument.activeLayer.opacity = PRINT_LAYER_OPACITY;
 
 	    // increment the layer naming to prevent doubles in the layerstack.
 
@@ -416,7 +426,7 @@ FUNCTIONS
 		//(or t$VP.d and b$VP.d in case one point is located at infinite distance, or fallback canvasUnit(radius.px=1) in case not enough info to know for sure).
 		radius.px = Math.sqrt(Math.abs(l$VP.d.px * r$VP.d.px)) || Math.sqrt(Math.abs(t$VP.d.px * b$VP.d.px)) || canvasUnit; 
 		// Check for division by zero
-		if (canvasUnit == 0 || Math.abs(canvasUnit) < 0.0001) {
+		if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
 			canvasUnit = 1; // Fallback to prevent crash
 		}
 		radius.canvasUnit = radius.px/canvasUnit;
@@ -752,7 +762,7 @@ FUNCTIONS
 					lCrossPoint.y=offset;
 				var tCrossPoint={};
 					// Check for division by zero (horizontal line, slope = 0)
-					if (Math.abs(slope) < 0.0001) {
+					if (Math.abs(slope) < NEAR_ZERO_EPSILON) {
 						tCrossPoint.x = undefined; // Horizontal line doesn't cross top border
 						tCrossPoint.y = 0;
 					} else {
@@ -764,7 +774,7 @@ FUNCTIONS
 					rCrossPoint.y=slope * canvas.w + offset;
 				var bCrossPoint={};
 					// Check for division by zero (horizontal line, slope = 0)
-					if (Math.abs(slope) < 0.0001) {
+					if (Math.abs(slope) < NEAR_ZERO_EPSILON) {
 						bCrossPoint.x = undefined; // Horizontal line doesn't cross bottom border
 						bCrossPoint.y = canvas.h;
 					} else {
@@ -878,10 +888,10 @@ FUNCTIONS
 			// if point located outside canvas ; look angles btwn point and relvnt canvas corner pt to determine which rays to render.
 			// angles to each corner point.
 			// Check for division by zero cases
-			var tl = (Math.abs(x) < 0.0001) ? (y >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan(y/x);
-			var tr = (Math.abs(x-canvas.w) < 0.0001) ? (y >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan(y/(x-canvas.w));
-			var bl = (Math.abs(x) < 0.0001) ? ((y-canvas.h) >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan((y-canvas.h)/ x);
-			var br = (Math.abs(x-canvas.w) < 0.0001) ? ((y-canvas.h) >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan((y-canvas.h)/(x-canvas.w));
+			var tl = (Math.abs(x) < NEAR_ZERO_EPSILON) ? (y >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan(y/x);
+			var tr = (Math.abs(x-canvas.w) < NEAR_ZERO_EPSILON) ? (y >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan(y/(x-canvas.w));
+			var bl = (Math.abs(x) < NEAR_ZERO_EPSILON) ? ((y-canvas.h) >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan((y-canvas.h)/ x);
+			var br = (Math.abs(x-canvas.w) < NEAR_ZERO_EPSILON) ? ((y-canvas.h) >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan((y-canvas.h)/(x-canvas.w));
 
 			// handling exceptions
 			if (x > 0 && x < canvas.w && y < 0){
@@ -1220,7 +1230,7 @@ FUNCTIONS
 						var line34 = {};
 
 						// Check for division by zero - parallel vertical lines
-						if (Math.abs(pt1.x - pt2.x) < 0.0001) {
+						if (Math.abs(pt1.x - pt2.x) < NEAR_ZERO_EPSILON) {
 							line12.slope = Infinity;
 							line12.offset = pt1.x; // Store x-intercept for vertical line
 						} else {
@@ -1228,7 +1238,7 @@ FUNCTIONS
 							line12.offset = pt1.y - line12.slope * pt1.x;
 						}
 
-						if (Math.abs(pt3.x - pt4.x) < 0.0001) {
+						if (Math.abs(pt3.x - pt4.x) < NEAR_ZERO_EPSILON) {
 							line34.slope = Infinity;
 							line34.offset = pt3.x; // Store x-intercept for vertical line
 						} else {
@@ -1292,7 +1302,7 @@ FUNCTIONS
 					var xAxis={};
 
 					// Check for division by zero
-					if (Math.abs(rVP.x.px - lVP.x.px) < 0.0001) {
+					if (Math.abs(rVP.x.px - lVP.x.px) < NEAR_ZERO_EPSILON) {
 						alert("Unable to match user perspective guides: Left and Right vanishing points have same x-coordinate");
 						return;
 					}
@@ -1303,7 +1313,7 @@ FUNCTIONS
 					xAxis.offset = tVP.y.px - xAxis.slope * tVP.x.px;
 
 					// Check for parallel lines (division by zero)
-					if (Math.abs(xAxis.slope - yAxis.slope) < 0.0001) {
+					if (Math.abs(xAxis.slope - yAxis.slope) < NEAR_ZERO_EPSILON) {
 						alert("Unable to match user perspective guides: Lines are parallel");
 						return;
 					}
@@ -1357,7 +1367,7 @@ FUNCTIONS
 						
 						radius.px = Math.sqrt(Math.abs(l$VP.d.px * r$VP.d.px));
 						// Check for division by zero
-						if (canvasUnit == 0 || Math.abs(canvasUnit) < 0.0001) {
+						if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
 							canvasUnit = 1; // Fallback to prevent crash
 						}
 						radius.canvasUnit = radius.px/canvasUnit;
@@ -1398,7 +1408,7 @@ FUNCTIONS
 					var yAxis={};
 
 					// Check for division by zero
-					if (Math.abs(tVP.x.px - bVP.x.px) < 0.0001) {
+					if (Math.abs(tVP.x.px - bVP.x.px) < NEAR_ZERO_EPSILON) {
 						alert("Unable to match user perspective guides: Top and Bottom vanishing points have same x-coordinate");
 						return;
 					}
@@ -1409,7 +1419,7 @@ FUNCTIONS
 					yAxis.offset = rVP.y.px - yAxis.slope * rVP.x.px;
 
 					// Check for parallel lines (division by zero)
-					if (Math.abs(xAxis.slope - yAxis.slope) < 0.0001) {
+					if (Math.abs(xAxis.slope - yAxis.slope) < NEAR_ZERO_EPSILON) {
 						alert("Unable to match user perspective guides: Lines are parallel");
 						return;
 					}
@@ -1463,7 +1473,7 @@ FUNCTIONS
 
 						radius.px = Math.sqrt(Math.abs(t$VP.d.px * b$VP.d.px));
 						// Check for division by zero
-						if (canvasUnit == 0 || Math.abs(canvasUnit) < 0.0001) {
+						if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
 							canvasUnit = 1; // Fallback to prevent crash
 						}
 						radius.canvasUnit = radius.px/canvasUnit;
@@ -1505,7 +1515,7 @@ FUNCTIONS
 					var xAxis={};
 
 					// Check for division by zero
-					if (Math.abs(rVP.x.px - lVP.x.px) < 0.0001) {
+					if (Math.abs(rVP.x.px - lVP.x.px) < NEAR_ZERO_EPSILON) {
 						alert("Unable to match user perspective guides: Left and Right vanishing points have same x-coordinate");
 						return;
 					}
@@ -1516,7 +1526,7 @@ FUNCTIONS
 					xAxis.offset = bVP.y.px - xAxis.slope * bVP.x.px;
 
 					// Check for parallel lines (division by zero)
-					if (Math.abs(xAxis.slope - yAxis.slope) < 0.0001) {
+					if (Math.abs(xAxis.slope - yAxis.slope) < NEAR_ZERO_EPSILON) {
 						alert("Unable to match user perspective guides: Lines are parallel");
 						return;
 					}
@@ -1570,7 +1580,7 @@ FUNCTIONS
 
 						radius.px = Math.sqrt(Math.abs(l$VP.d.px * r$VP.d.px));
 						// Check for division by zero
-						if (canvasUnit == 0 || Math.abs(canvasUnit) < 0.0001) {
+						if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
 							canvasUnit = 1; // Fallback to prevent crash
 						}
 						radius.canvasUnit = radius.px/canvasUnit;
@@ -1610,7 +1620,7 @@ FUNCTIONS
 					var yAxis={};
 
 					// Check for division by zero
-					if (Math.abs(tVP.x.px - bVP.x.px) < 0.0001) {
+					if (Math.abs(tVP.x.px - bVP.x.px) < NEAR_ZERO_EPSILON) {
 						alert("Unable to match user perspective guides: Top and Bottom vanishing points have same x-coordinate");
 						return;
 					}
@@ -1621,7 +1631,7 @@ FUNCTIONS
 					yAxis.offset = lVP.y.px - yAxis.slope * lVP.x.px;
 
 					// Check for parallel lines (division by zero)
-					if (Math.abs(xAxis.slope - yAxis.slope) < 0.0001) {
+					if (Math.abs(xAxis.slope - yAxis.slope) < NEAR_ZERO_EPSILON) {
 						alert("Unable to match user perspective guides: Lines are parallel");
 						return;
 					}
@@ -1675,7 +1685,7 @@ FUNCTIONS
 
 						radius.px = Math.sqrt(Math.abs(t$VP.d.px * b$VP.d.px));
 						// Check for division by zero
-						if (canvasUnit == 0 || Math.abs(canvasUnit) < 0.0001) {
+						if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
 							canvasUnit = 1; // Fallback to prevent crash
 						}
 						radius.canvasUnit = radius.px/canvasUnit;

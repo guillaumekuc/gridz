@@ -88,9 +88,14 @@ var canvas = {};
 	canvas.w = 0;
 	canvas.h = 0;
 
+// Standard 35mm film frame used for focal-length ↔ FOV conversion
+var FILM_FRAME_H_MM = 36;
+var FILM_FRAME_W_MM = 24;
+var DEFAULT_FOV_DEG = 90;
+
 var filmFrame={};
-	filmFrame.h = 36;
-	filmFrame.w = 24;
+	filmFrame.h = FILM_FRAME_H_MM;
+	filmFrame.w = FILM_FRAME_W_MM;
 	filmFrame.k = Math.sqrt(Math.pow(filmFrame.h, 2) + Math.pow(filmFrame.w, 2));
 
 var vpCycle= 'top';
@@ -459,7 +464,7 @@ setDefaultValues = function(event)
 	f.x.px=Math.round(canvas.w/2);
 	f.y.px=Math.round(canvas.h/2);
 
-	fov.deg = 90;
+	fov.deg = DEFAULT_FOV_DEG;
 	fov.rad = rad(fov.deg);
 	fov.axis='h';
 	document.querySelector('#fovAxis').classList.remove('b','c');
