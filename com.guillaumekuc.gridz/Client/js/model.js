@@ -464,16 +464,21 @@ generate = function()
 {
 	syncVars();
 	debug("call hostScript's construct method");
-	csInterface.evalScript("construct()");
-	debug('Gridz pathItem created');
-	csInterface.addEventListener('gridExists', event =>
+	csInterface.evalScript("construct()", function()
 	{
-		if (event.data==true)
-		{
-			whenGrid();
-		}
-	})
-	csInterface.evalScript("gridCheck()");	
+		debug('Gridz pathItem created');
+		csInterface.addEventListener('gridExists', generateGridCheckHandler);
+		csInterface.evalScript("gridCheck()");
+	});
+}
+
+generateGridCheckHandler = function(event)
+{
+	csInterface.removeEventListener('gridExists', generateGridCheckHandler);
+	if (event.data==true)
+	{
+		whenGrid();
+	}
 }
 
 del = function()
