@@ -317,6 +317,24 @@ FUNCTIONS
 	}
 
 //VARS SYNCH
+	function receiveVars(vars)
+	{
+		f.x.px       = vars.fx;
+		f.y.px       = vars.fy;
+		fov.deg      = vars.fovDeg;
+		fov.rad      = vars.fovRad;
+		fov.axis     = vars.fovAxis;
+		fLength.mm   = vars.fLengthMm;
+		r.x.deg      = vars.rxDeg;
+		r.x.rad      = vars.rxRad;
+		r.y.deg      = vars.ryDeg;
+		r.y.rad      = vars.ryRad;
+		r.z.deg      = vars.rzDeg;
+		r.z.rad      = vars.rzRad;
+		vpCycle      = vars.vpCycle;
+		vpMatchCycle = vars.vpMatchCycle;
+	}
+
 	function setDocId()
 	{
 		sendDocId.data = app.activeDocument.id;

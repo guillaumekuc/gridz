@@ -289,22 +289,23 @@ storeVars = function()
 
 sendVars = function()
 {
-
-	var sendVarsString = "f.x.px="+f.x.px+"; \
-		f.y.px="+f.y.px+"; \
-		fov.deg="+fov.deg+";\
-		fov.rad="+fov.rad+";\
-		fov.axis='"+fov.axis+"';\
-		fLength.mm="+fLength.mm+";\
-		r.x.deg="+r.x.deg+";\
-		r.x.rad="+r.x.rad+";\
-		r.y.deg="+r.y.deg+";\
-		r.y.rad="+r.y.rad+";\
-		r.z.deg="+r.z.deg+";\
-		r.z.rad="+r.z.rad+";\
-		vpCycle='"+vpCycle+"';\
-		vpMatchCycle='"+vpMatchCycle+"';"
-	csInterface.evalScript(sendVarsString);
+	var vars = {
+		fx:          f.x.px,
+		fy:          f.y.px,
+		fovDeg:      fov.deg,
+		fovRad:      fov.rad,
+		fovAxis:     fov.axis,
+		fLengthMm:   fLength.mm,
+		rxDeg:       r.x.deg,
+		rxRad:       r.x.rad,
+		ryDeg:       r.y.deg,
+		ryRad:       r.y.rad,
+		rzDeg:       r.z.deg,
+		rzRad:       r.z.rad,
+		vpCycle:     vpCycle,
+		vpMatchCycle: vpMatchCycle
+	};
+	csInterface.evalScript('receiveVars(' + JSON.stringify(vars) + ')');
 
 	debug('sent variables to hostScript');
 }
