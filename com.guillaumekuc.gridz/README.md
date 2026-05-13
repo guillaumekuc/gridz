@@ -1,0 +1,466 @@
+# Gridz - Perspective Grid Extension for Adobe Photoshop/Illustrator
+
+## Overview
+
+**Gridz** is an Adobe CEP (Common Extensibility Platform) extension that creates a comprehensive perspective grid system for Adobe Photoshop and Illustrator. It allows artists and designers to generate perspective grids covering all possible angles for any given focus point and field of view (FoV), making it easier to draw objects in any orientation with accurate perspective.
+
+**Version:** 1.0  
+**Author:** Guillaume Kuc  
+**Contact:** guillaume@guillaumekuc.com
+
+## Table of Contents
+
+- [Architecture](#architecture)
+- [Project Structure](#project-structure)
+- [How It Works](#how-it-works)
+- [Key Features](#key-features)
+- [File Descriptions](#file-descriptions)
+- [Installation & Setup](#installation--setup)
+- [Usage Guide](#usage-guide)
+- [Technical Details](#technical-details)
+- [Development](#development)
+
+## Architecture
+
+Gridz is built as an **Adobe CEP Extension** using a client-server architecture:
+
+- **Client Side (Panel UI):** HTML/CSS/JavaScript running in a CEP panel
+- **Host Side (Scripting):** ExtendScript (JSX) that communicates with Adobe Photoshop/Illustrator
+- **Communication:** CSInterface API for bidirectional communication between client and host
+
+### Communication Flow
+
+```
+User Input (Panel) → JavaScript (Client) → CSInterface → ExtendScript (Host) → Adobe Application
+                                                                    ↓
+Adobe Application → ExtendScript → CSXSEvent → JavaScript → UI Update
+```
+
+## Project Structure
+
+```
+com.guillaumekuc.gridz/
+├── Client/                    # Frontend panel UI
+│   ├── css/                  # Stylesheets (theme-aware)
+│   │   ├── stylesheet.css    # Base styles
+│   │   ├── dark.css          # Dark theme
+│   │   ├── darkest.css       # Darkest theme
+│   │   ├── light.css         # Light theme
+│   │   └── lightest.css      # Lightest theme
+│   ├── icons/                # Extension icons and SVG assets
+│   ├── js/                   # Client-side JavaScript
+│   │   ├── main.js           # Bundled entry point (includes all modules)
+│   │   ├── CSInterface.js    # Adobe CEP communication library
+│   │   ├── controller.js     # Main application controller
+│   │   ├── model.js          # Data model and business logic
+│   │   ├── UI.js             # UI event handlers and interactions
+│   │   ├── numInput.js       # Custom numeric input with drag-to-scrub
+│   │   ├── themeManager.js   # Theme detection and application
+│   │   └── settingsController.js # Settings management (unused)
+│   └── index.html            # Main panel HTML
+├── CSXS/                     # CEP manifest
+│   └── manifest.xml          # Extension configuration
+└── Host/                     # Host-side ExtendScript files
+    ├── hostScript.jsx       # Main host script (grid generation logic)
+    ├── [Gridz] Grab.jsx     # Shortcut script for grab mode
+    ├── [Gridz] Grid to new layer.jsx  # Shortcut script for printing
+    └── [Gridz] Toggle grid visibility.jsx  # Shortcut script for visibility
+```
+
+## How It Works
+
+### 1. **Grid Generation Process**
+
+The extension generates perspective grids using mathematical calculations based on:
+
+- **Focus Point (f.x, f.y):** The origin/horizon point of the grid
+- **Field of View (FoV):** The viewing angle (can be specified in degrees or converted from focal length)
+- **Rotations (r.x, r.y, r.z):** 3D rotation angles around X, Y, and Z axes
+- **Vanishing Points:** Four vanishing points (Left, Right, Top, Bottom) calculated from the above parameters
+
+### 2. **Three Methods of Grid Creation**
+
+#### Method 1: Manual Settings (Settings Tab)
+- User inputs focus point coordinates, FoV, and rotation values
+- Grid is generated using `construct()` function
+- Real-time updates as values change
+
+#### Method 2: Perspective Match (Persp. Match Tab)
+- User draws 3 vanishing points or guide lines using the pen tool
+- Extension calculates all parameters from these points
+- Automatically generates matching grid
+
+#### Method 3: Grab Mode
+- User clicks "Grab" button to enter grab mode
+- Grid displays only vanishing point handles
+- User moves one point at a time with pen tool
+- Extension recalculates and updates grid after each move
+
+### 3. **Ray Tracing Algorithm**
+
+The grid is created by emitting rays from vanishing points:
+
+- **Finite Vanishing Points:** Rays emitted in all directions from the point
+- **Infinite Vanishing Points:** Parallel lines drawn at calculated angles
+- **Ray Density:** Configurable (32, 48, 72, or 108 rays) via flyout menu
+
+### 4. **Data Persistence**
+
+- Grid parameters are stored in the document's path item
+- Panel UI state (locks, visibility) is saved in browser cookies per document
+- Settings persist when switching between documents
+
+## Key Features
+
+### Core Functionality
+
+1. **Flexible Grid Generation**
+   - Adjustable focus point (X, Y coordinates with pixel or percentage support)
+   - Field of View control (degrees or radians) with focal length conversion
+   - 3-axis rotation (X, Y, Z) for any orientation
+   - Four vanishing point system (Left, Right, Top, Bottom)
+
+2. **Multiple Input Methods**
+   - Manual parameter entry
+   - Perspective matching from user-drawn guides
+   - Interactive grab mode for point manipulation
+
+3. **Advanced Controls**
+   - Lock buttons to disable specific inputs
+   - FoV axis selection (horizontal, vertical, or diagonal)
+   - Vanishing point cycle rotation (top, right, bottom, left views)
+   - Grid density control (32-108 rays)
+
+4. **Utilities**
+   - Print grid to new layer (with opacity and auto-naming)
+   - Toggle grid visibility
+   - Delete grid
+   - Clear perspective match guides
+
+5. **Theme Support**
+   - Automatic theme detection (darkest, dark, light, lightest)
+   - Matches Adobe application theme
+   - Dynamic theme switching
+
+## File Descriptions
+
+### Client-Side Files
+
+#### `index.html`
+Main panel structure with two tabs:
+- **Settings Tab:** Manual grid parameter inputs
+- **Persp. Match Tab:** Vanishing point input interface
+
+#### `js/main.js`
+Bundled JavaScript file containing all modules (CSInterface, themeManager, numInput, UI, model, controller).
+
+#### `js/controller.js`
+Main application controller that:
+- Initializes the extension
+- Sets up event listeners
+- Coordinates between UI and model
+- Handles document switching
+
+#### `js/model.js`
+Data model and business logic:
+- Variable storage (focus point, FoV, rotations, canvas dimensions)
+- Unit conversions (degrees ↔ radians)
+- Variable synchronization with host
+- Cookie management for UI state
+- Grid state management (whenGrid/whenNoGrid)
+
+#### `js/UI.js`
+UI event handlers:
+- Tab navigation
+- Button interactions (locks, switches, triggers)
+- Input field behaviors
+- Tooltip management
+- Flyout menu handling
+
+#### `js/numInput.js`
+Custom numeric input component with:
+- Drag-to-scrub functionality
+- Unit support (px, %, °, rad, mm)
+- Min/max validation
+- Infinite wrap mode for rotations
+- Keyboard input with validation
+
+#### `js/themeManager.js`
+Theme management:
+- Detects Adobe application theme
+- Applies appropriate CSS stylesheet
+- Listens for theme changes
+- Injects host colors into CSS
+
+#### `js/CSInterface.js`
+Adobe CEP communication library (standard Adobe library for CEP extensions).
+
+### Host-Side Files
+
+#### `Host/hostScript.jsx`
+Main ExtendScript file containing:
+
+**Core Functions:**
+- `construct()`: Generates the perspective grid path item
+- `update()`: Updates existing grid
+- `calculatePointCoordinates()`: Calculates vanishing point positions
+- `rayTracing()`: Emits rays from finite vanishing points
+- `paralellRaysTracing()`: Draws parallel lines for infinite vanishing points
+
+**Perspective Match:**
+- `perspectiveMatch()`: Calculates grid from user-drawn vanishing points
+- `lVPMatch()`, `rVPMatch()`, `tVPMatch()`, `bVPMatch()`: Select/create VP path items
+- `findPoint()`: Extracts point from path item or calculates intersection
+
+**Grab Mode:**
+- `grabInit()`: Creates grab handles path item
+- `grab()`: Processes point movement and recalculates grid
+
+**Utilities:**
+- `printGrid()`: Converts path to shape layer
+- `hideGrid()`/`revealGrid()`: Grid visibility control
+- `deleteGrid()`: Removes grid path item
+- `gridCheck()`: Checks if grid exists in document
+
+#### `Host/[Gridz] *.jsx`
+Shortcut scripts that can be bound to keyboard shortcuts:
+- **Grab.jsx:** Triggers grab mode remotely
+- **Grid to new layer.jsx:** Prints grid to layer
+- **Toggle grid visibility.jsx:** Toggles grid visibility
+
+### Configuration
+
+#### `CSXS/manifest.xml`
+CEP extension manifest defining:
+- Extension ID: `com.guillaumekuc.gridz`
+- Host applications: Photoshop 14+ (PHXS, PHSP)
+- Panel dimensions and constraints
+- Icon paths
+- Main HTML and script paths
+
+## Installation & Setup
+
+### For End Users
+
+1. Copy the extension folder to Adobe CEP extensions directory:
+   - **Windows:** `C:\Users\[Username]\AppData\Roaming\Adobe\CEP\extensions\`
+   - **macOS:** `~/Library/Application Support/Adobe/CEP/extensions/`
+
+2. Enable unsigned extensions (if needed):
+   - Edit registry (Windows) or plist (macOS) to allow unsigned extensions
+
+      ```
+   - If you are in the midst of development and are not using HTML Extension Builder for debug workflows and want to bypass the need to sign your extensions, you can bypass the check for extension signatures by editing the CSXS preference properties file, located at:
+      Win: regedit > HKEY_CURRENT_USER/Software/Adobe/CSXS.10, then add a new entry PlayerDebugMode of type "string" with the value of "1".
+   - Or use CEP extension manager
+   ```
+
+3. Restart Adobe Photoshop/Illustrator
+
+4. Access via: `Window > Extensions > Gridz`
+
+### For Developers
+
+1. **Prerequisites:**
+   - Adobe Photoshop CC 2014+ or Illustrator CC 2014+
+   - Text editor with JavaScript/ExtendScript support
+   - CEP debugging tools (optional)
+
+2. **Development Setup:**
+   - Place extension in CEP extensions folder
+   - Enable debug mode in `controller.js`:
+     ```javascript
+     var debugState = true;  // Enable console logging
+     var inspectButton = true;  // Show inspect button
+     ```
+
+3. **Testing:**
+   - Use Adobe CEP Developer Tools for debugging
+   - Check browser console for client-side errors
+   - Check ExtendScript Toolkit for host-side errors
+
+## Usage Guide
+
+### Basic Workflow
+
+1. **Open Gridz Panel:** `Window > Extensions > Gridz`
+
+2. **Create Grid (Settings Tab):**
+   - Adjust focus point X, Y (default: center of canvas)
+   - Set FoV (default: 90°) or focal length
+   - Set rotations if needed (default: 0°)
+   - Click "Generate"
+
+3. **Adjust Grid:**
+   - Modify any parameter and grid updates automatically
+   - Use lock buttons to prevent accidental changes
+   - Rotate vanishing points with the rotate button
+
+4. **Use Grid:**
+   - Grid appears as a path item named "Gridz"
+   - Use pen tool to draw along grid lines
+   - Toggle visibility to hide/show grid
+   - Print to layer for reference
+
+### Perspective Match Workflow
+
+1. Switch to "Persp. Match" tab
+2. Click a vanishing point button (Left, Top, Right, Bottom)
+3. Use pen tool to draw:
+   - **Option A:** Single point (vanishing point location)
+   - **Option B:** Two guide lines (2-point paths each)
+4. Repeat for 3 vanishing points
+5. Click "Match" to generate grid
+
+### Grab Mode Workflow
+
+1. Generate a grid first
+2. Click "Grab" button
+3. Panel locks, grid shows only vanishing point handles
+4. Use pen tool to move one point
+5. Click "Grab" again to update grid
+6. Repeat as needed
+
+### Keyboard Shortcuts (Optional)
+
+Bind the shortcut scripts in `Host/` folder to keyboard shortcuts:
+- **Grab:** Toggle grab mode
+- **Print:** Print grid to layer
+- **Visibility:** Toggle grid visibility
+
+## Technical Details
+
+### Mathematical Concepts
+
+**Focus Point (f):**
+- Origin of the perspective system
+- Y coordinate defines horizon line height
+
+**Field of View (FoV):**
+- Conversion formula: `fLength = filmFrame.k / (2 * tan(fov.rad/2))`
+- Film frame: 36mm × 24mm (full frame)
+- Can be measured against horizontal (h), vertical (v), or diagonal (k) axis
+
+**Radius Calculation:**
+- `radius.canvasUnit = 1 / tan(fov.rad/2)`
+- Converts to pixels based on canvas dimensions
+
+**Vanishing Point Calculation:**
+- Distance from focus: `VP.d.radiusUnit = tan(rotation - π/2)`
+- Coordinates: `VP.x = f.x + VP.d * cos(r.z) * radius`
+- Handles infinite vanishing points (parallel lines)
+
+**Ray Tracing:**
+- For finite VPs: Rays emitted at calculated angles
+- For infinite VPs: Parallel lines at calculated slope
+- Intersection with canvas borders determines line endpoints
+
+### Coordinate Systems
+
+1. **Canvas Coordinates:** Pixel coordinates in document
+2. **Rotated Coordinates:** After Z-axis rotation (r.z)
+3. **Radius Units:** Normalized distance from focus point
+
+### Data Flow
+
+```
+User Input → UI Event → Controller → Model (storeVars) 
+    → sendVars (CSInterface.evalScript) 
+    → Host Script (receive vars) 
+    → calculatePointCoordinates() 
+    → rayTracing() 
+    → construct() 
+    → Path Item Created
+    → CSXSEvent (gridExists) 
+    → Client (whenGrid) 
+    → UI Update
+```
+
+### Path Item Structure
+
+The grid is stored as a single path item with multiple sub-paths:
+- SubPath 0: Focus point (single point)
+- SubPath 1: Left vanishing point (single point)
+- SubPath 2: Top vanishing point (single point)
+- SubPath 3: Right vanishing point (single point)
+- SubPath 4: Bottom vanishing point (single point)
+- SubPath 5+: Ray segments (2-point lines)
+
+### Event System
+
+**Client → Host:**
+- `evalScript()`: Execute ExtendScript functions
+- Passes variables as JavaScript strings
+
+**Host → Client:**
+- CSXSEvent objects:
+  - `gridExists`: Boolean indicating if grid exists
+  - `canvasArray`: Canvas dimensions [width, height]
+  - `varArray`: Grid parameters array
+  - `docId`: Document ID for cookie management
+  - `grabExit`: Grab mode exit signal
+
+## Development
+
+### Debugging
+
+Enable debug mode in `controller.js`:
+```javascript
+var debugState = true;      // Console logging
+var alertMode = false;      // Alert popups (use sparingly)
+var inspectButton = true;   // Show debug button
+```
+
+### Code Organization
+
+- **Separation of Concerns:**
+  - `UI.js`: Presentation layer
+  - `model.js`: Business logic and data
+  - `controller.js`: Coordination
+  - `hostScript.jsx`: Adobe API interaction
+
+### Extending Functionality
+
+**Adding New Parameters:**
+1. Add input field in `index.html`
+2. Add variable in `model.js`
+3. Update `storeVars()` and `sendVars()`
+4. Add calculation in `hostScript.jsx`
+5. Update `fetchFromPath()` if needed
+
+**Adding New Features:**
+1. Create UI element
+2. Add event handler in `UI.js` or `controller.js`
+3. Add model logic in `model.js`
+4. Add host function in `hostScript.jsx`
+5. Wire up communication
+
+### Known Limitations
+
+- Requires 72 DPI resolution (auto-set on init)
+- Grid density limited to 32, 48, 72, or 108 rays
+- Perspective match requires exactly 3 valid vanishing points
+- Grab mode only allows moving one point at a time
+
+## License & Credits
+
+**Author:** Guillaume Kuc  
+**Contact:** guillaume@guillaumekuc.com
+
+This extension uses:
+- Adobe CEP (Common Extensibility Platform)
+- CSInterface.js (Adobe Systems Incorporated)
+
+## Support
+
+For questions or issues, contact: guillaume@guillaumekuc.com
+
+---
+
+**Note:** This README provides a comprehensive overview for developers. For user documentation, refer to the tooltips within the extension panel.
+
+
+
+
+
+

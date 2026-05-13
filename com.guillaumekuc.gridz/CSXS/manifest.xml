@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<ExtensionManifest ExtensionBundleId="com.guillaumekuc.gridz" 
+  ExtensionBundleName="Gridz" ExtensionBundleVersion="1.0" Version="4.0">
+  <Author>Guillaume Kuc</Author>
+  <Contact mailto="guillaume@guillaumekuc.com"/>
+  <Abstract>
+    <![CDATA[
+    Gridz 1.0
+    A perspective grid to cover all possible angles for any given focus point and FoV. Draw in any object in any orientation with ease. 
+    For any question please contact me at guillaume@guillaumekuc.com
+    ]]>
+  </Abstract>
+  <ExtensionList>
+    <Extension Id="com.guillaumekuc.gridz.panel" Version="1.0"/>
+  </ExtensionList>
+  <ExecutionEnvironment>
+    <HostList>
+      <Host Name="PHXS" Version="14"/>
+      <Host Name="PHSP" Version="14"/>
+    </HostList>
+    <LocaleList>
+      <Locale Code="All"/>
+    </LocaleList>
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="4.0"/>
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+  <DispatchInfoList>
+    <Extension Id="com.guillaumekuc.gridz.panel">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./Client/index.html</MainPath>
+          <ScriptPath>./Host/hostScript.jsx</ScriptPath>
+        </Resources>
+        <UI>
+
+          <Type>Panel</Type>
+          <Menu>Gridz</Menu>
+          <Geometry>
+            <Size>
+              <Height>260</Height>
+              <Width>207</Width>
+            </Size>
+            <MinSize>
+              <Height>260</Height>
+              <Width>207</Width>
+            </MinSize>
+            <MaxSize>
+              <Height>1080</Height>
+              <Width>1920</Width>
+            </MaxSize>
+          </Geometry>
+              <Icons>
+              <Icon Type="Normal">./Client/icons/IconLight.png</Icon>
+              <Icon Type="DarkNormal">./Client/icons/IconDark.png</Icon>
+            </Icons>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>

@@ -1,0 +1,270 @@
+<!doctype html>
+<html>
+
+<head>
+	
+	<meta charset="utf-8">
+	<link id="hostStyle" rel="stylesheet" href="css/stylesheet.css"/>
+	<!-- Theme Styling : themeManager.js loads relevent client's CSS depending on Host's theme-->
+	<link id="theme" rel="stylesheet" href=""/>
+	<title>Gridz</title>
+</head>
+
+<body>
+<!------------------------------------------------------------------------------------------------------
+TOP NAV
+-------------------------------------------------------------------------------------------------------->
+	<div id="topnav">
+		<button id="settingsBtn" target="settings" class="topnav active">Settings</button>
+		<button id="perspMatchBtn" target="perspMatch" class="topnav"> Persp. Match</button>
+	</div>
+	
+<div class="outertab">
+<!------------------------------------------------------------------------------------------------------
+TAB #1 : SETTINGS
+-------------------------------------------------------------------------------------------------------->
+	<div id="settings" class="tab">
+	
+		<!-- FOCUS POINT COORDINATES -->
+			<!-- FOCUS POINT X -->
+				<div class="label col2">
+					<span class="brtooltip">Focus point X
+						<span class="tooltiptext"> 
+							Origin of the grid.<br>
+							Y defines the height of the horizon line.
+						</span>
+					</span>
+				</div>
+				
+				<div class="col3 tooltip">
+					<input type="text" class="numInput top" id="fx" value="0" unit=" px">
+					<span class="tooltiptext">px or %</span>
+				</div>
+
+				<div class="col5">
+					<button id="fxLock" class="lock ml2 tltooltip" target="fx">
+						<span class="tooltiptext">Disables input field.</span>
+					</button>
+				</div>
+			<!-- FOCUS POINT Y -->
+				<div class="label col2">
+					<span>Y
+					</span>	
+				</div>
+
+				<div class="col3 tooltip">
+					<input type="text" class="numInput bot"	id="fy" value="0" unit=" px">
+					<span class="tooltiptext">px or %</span>
+				</div>
+
+				<div class="col5">
+					<button id="fyLock" class="lock ml2 tltooltip" target="fy">
+						<span class="tooltiptext">Disables input field.</span>
+					</button>
+				</div>
+
+		<div class="separator"></div>
+
+		<!-- FOV SETTINGS -->
+			<!-- FOV -->
+				<div class="label col2">
+					<span class="tooltip">FOV
+						<span class="tooltiptext">
+							The wider the FoV, the more stuff in the canvas and vice-versa.
+						</span>
+					</span>
+				</div>
+
+				<div class="col3 tooltip">
+					<input type="text" id="fov"	class="numInput top" min="0" max="180" value="90" unit="°">
+					<span class="tooltiptext">° or rad</span>
+				</div>
+
+				<div class="col4 doublerow">
+					<div id="bracket"></div>
+				</div>
+
+				<div class="col5 doublerow">
+					<button	id="fovLock" class="lock ml2 tltooltip" target="fov fLength">
+						<span class="tooltiptext">Disables input fields.</span>
+					</button>
+				</div>
+
+				<div class="col6 doublerow">
+					<button id="fovAxis" class="ml2 switch3 fovAxis a ltooltip">
+						<span class="tooltiptext">
+							If unlocked, changes the axis against which FoV value is matched.<br>
+							If locked ; changes the displayed FoV value to match the axis.
+						</span>
+					</button>
+				</div>
+			<!-- FOCAL LENGTH -->
+				<div class="label col2">
+					<span class="trtooltip">Focal length
+						<span class="tooltiptext">The conversion formula assumes a regular rectilinear lens (no cropping).</span>
+					</span></div>
+
+				<div class="col3 tooltip">
+					<input type="text" id="fLength" class="numInput bot" min="0" value="22" unit="mm">
+					<span class="tooltiptext">mm</span>
+				</div>
+
+				<!-- Brackets : double row FOV brackets, see previous row -->
+				<!-- Lock : double row FOV Lock, see previous row -->
+				<!-- Axis : double row FOV Axis, see previous row -->
+
+		<div class="separator"></div>
+
+		<!-- ROTATIONS -->
+			<!-- ROTATE X -->
+				<div class="label col2">
+					<span class="trtooltip">Rotation X
+						<span class="tooltiptext">Once a grid is set, rotate the 3D space anyway you want.</span></span></div>
+
+				<div class="col3 tooltip">
+					<input type="text" id="rx" class="numInput infinite top" min="-180" max="180" value="0" unit="°">
+					<span class="tooltiptext">° or rad</span>
+				</div>
+
+				<div class="col5">
+					<button id="rxLock" class="lock ml2 tltooltip" target="rx">
+						<span class="tooltiptext">Disables input field.</span>
+					</button>
+				</div>
+
+				<div class="col6 triplerow">
+					<button id="rotateVPs" class="ml2 switch4 rotateVPs a tltooltip">
+						<span class="tooltiptext">Cycles through grid orientations.</span>
+					</button>
+				</div>
+			<!-- ROTATE Y -->
+				<div class="label col2">Y</div>
+
+				<div class="col3 tooltip">
+					<input type="text" class="numInput infinite mid" id="ry" min="-180" max="180" value="0" unit="°">
+					<span class="tooltiptext">° or rad</span>
+					</div>
+
+				<div class="col5">
+					<button id="ryLock"	class="lock ml2 tltooltip" target="ry" >
+						<span class="tooltiptext">Disables input field.</span>
+					</button>
+				</div>
+
+				<!-- Triple Row rotateVPs, see Rotate x row -->
+			<!-- ROTATE Z -->
+				<div class="label col2">Z</div>
+
+				<div class="col3 tooltip">
+					<input type="text" class="numInput infinite bot" id="rz" min="-180" max="180" value="0" unit="°">
+					<span class="tooltiptext">° or rad</span>
+				</div>
+
+				<div class="col5">
+					<button id="rzLock" class="ml2 lock tltooltip" target="rz" >
+						<span class="tooltiptext">Disables input field.</span>
+					</button>
+				</div>
+
+		<div class="separator"></div>
+
+		<!-- SUBMIT BUTTONS -->
+			<!--WHEN NO GRID-->
+				<div class="whenNoGrid col3 h-center">
+					<button id="generate" class="submit tooltip">
+						Generate
+						<span class="tooltiptext">
+							Tweak settings then hit Generate (or use the Persp. Match method in the second tab).
+						</span>
+					</button>
+				</div>
+			<!--WHEN GRID-->
+				<div class="whenGrid hidden col3 h-center">
+					<button id="grabBtn" class="switch submitSwitch tooltip">
+						<div class="ico-grab"></div> 
+						Grab
+						<span class="tooltiptext">
+							Move one point at a time, then hit Grab again.
+						</span>
+					</button>
+				</div>
+
+				<div class="whenGrid hidden separator"></div>
+
+				<div class="whenGrid hidden col3 h-center">
+					<button id="print" class="print triggerBtn tooltip">
+						<span class="tooltiptext">Copies the grid to a new layer.</span>
+					</button>
+					<button id="visibility" class="visibility switch tooltip">
+						<span class="tooltiptext">Toggles Gridz pathItem visibility on and off.</span>
+					</button>
+					<button id="delete" class="delete triggerBtn tooltip">
+						<span class="tooltiptext">Deletes Gridz pathItem.</span>
+					</button>
+				</div>
+			<!--INSPECT (for debugging only)-->
+				<div class="col3 h-center"><button id="inspect" class="submit">Inspect</button></div>			
+	</div>
+
+<!------------------------------------------------------------------------------------------------------
+TAB #2 : PERSP. MATCH
+-------------------------------------------------------------------------------------------------------->
+	<div id="perspMatch" class="hidden tab">
+
+		<!-- ROTATE VPs -->
+			<div class='col23'>
+				<button id="rotateMatchVPs" class="ml2 switch4 rotateMatchVPs a tooltip">
+					<span class="tooltiptext">Cycles through grid orientations.</span>
+				</button>
+			</div>
+
+		<div class="separator"></div>
+
+		<!-- VP SLOTS -->
+			<div id="firstSlot" class="col2"><!--js content--></div>
+			<div id="firstSlotClear" class="col3"><!--js content--></div>
+
+			<div class="separator"></div>
+
+			<div id="secondSlot" class="col2"><!--js content--></div>
+			<div id="secondSlotClear" class="col3"><!--js content--></div>
+
+			<div class="separator"></div>
+
+			<div id="thirdSlot" class="col2"><!--js content--></div>
+			<div id="thirdSlotClear" class="col3"><!--js content--></div>
+
+		<div class="separator5"></div>
+
+		<!-- MATCH BUTTON -->
+			<div class="col14 h-center">
+				<button id="match" class="submit tooltip">Match
+					<span class="tooltiptext">
+						Input 3 vanishing points or their guide lines, then hit Match to generate the grid.
+					</span>
+				</button>
+				
+				<div class="separator"></div>
+				<button id="deleteVPs" class="delete triggerBtn tooltip">
+					<span class="tooltiptext">Deletes all Persp. Match pathItems.</span>
+				</button>
+			</div>
+
+	</div>
+</div>
+
+<!------------------------------------------------------------------------------------------------------
+SCRIPTS
+-------------------------------------------------------------------------------------------------------->
+	<script src="js/CSInterface.js"></script>
+	<script src="js/themeManager.js"></script>
+	<script src="js/numInput.js"></script>
+	<script src="js/UI.js"></script>
+	<script src="js/model.js"></script>
+	<script src="js/controller.js"></script>
+	<!--
+	<script src="js/main.js"></script>
+	-->
+</body>
+
+</html>

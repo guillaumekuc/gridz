@@ -1,0 +1,38 @@
+/* Panel bg color = 323232 */
+* {
+	color : #e1e1e1;
+}
+
+input {
+	background-color:#292929 !important; 
+	border-color : #474747 !important;
+}
+
+button.hover {
+	background-color:#292929 !important;
+    border-color:#474747 !important;
+}
+
+button.active {
+	background-color:#1f1f1f !important;
+    border-color:#3e3e3e !important;
+}
+
+input.disabled {
+	background-color: #323232 !important;
+	color: #737373 !important;
+}
+
+#bracket {
+	border-bottom-color: #474747;
+	border-top-color: #474747;
+	border-right-color : #474747;
+}
+
+button.submit {
+	border-color : #474747 !important;
+}
+
+button.submitSwitch {
+	border-color : #474747 !important;
+}
