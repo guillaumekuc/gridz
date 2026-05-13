@@ -214,10 +214,10 @@ FUNCTIONS
 
 	function deleteVPs()
 	{
-		app.activeDocument.pathItems.getByName(lVPPathName).remove();
-		app.activeDocument.pathItems.getByName(tVPPathName).remove();
-		app.activeDocument.pathItems.getByName(rVPPathName).remove();
-		app.activeDocument.pathItems.getByName(bVPPathName).remove();
+		try { app.activeDocument.pathItems.getByName(lVPPathName).remove(); } catch(e) {}
+		try { app.activeDocument.pathItems.getByName(tVPPathName).remove(); } catch(e) {}
+		try { app.activeDocument.pathItems.getByName(rVPPathName).remove(); } catch(e) {}
+		try { app.activeDocument.pathItems.getByName(bVPPathName).remove(); } catch(e) {}
 	}
 
 	function printGrid()
@@ -448,8 +448,7 @@ FUNCTIONS
 //CONSTRUCT
 	function update()
 	{
-		// Remove exisiting path before calling the construct method
-		app.activeDocument.pathItems.getByName(pathName).remove();
+		try { app.activeDocument.pathItems.getByName(pathName).remove(); } catch(e) {}
 		construct();
 	}
 
