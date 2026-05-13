@@ -852,22 +852,22 @@ FUNCTIONS
 				var firstCrossPoint={};
 				var secondCrossPoint={};
 
-				if (tCrossPoint.x && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w)
+				if (tCrossPoint.x !== undefined && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w)
 				{
 					firstCrossPoint.x = tCrossPoint.x;
 					firstCrossPoint.y = tCrossPoint.y;
 				}
-				else if (rCrossPoint.y && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h)
+				else if (rCrossPoint.y !== undefined && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h)
 				{
 					firstCrossPoint.x = rCrossPoint.x;
 					firstCrossPoint.y = rCrossPoint.y;
 				}
-				else if (bCrossPoint.x && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w) 
+				else if (bCrossPoint.x !== undefined && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w) 
 				{
 					firstCrossPoint.x = bCrossPoint.x;
 					firstCrossPoint.y = bCrossPoint.y;
 				}
-				else if (lCrossPoint.y && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h)
+				else if (lCrossPoint.y !== undefined && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h)
 				{
 					firstCrossPoint.x = lCrossPoint.x;
 					firstCrossPoint.y = lCrossPoint.y;
@@ -879,22 +879,22 @@ FUNCTIONS
 				}
 
 				// Second point coordinates finding (we do the same as above in reverse order to assure we will not find the same point twice)
-				if (lCrossPoint.y && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h)
+				if (lCrossPoint.y !== undefined && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h)
 				{
 					secondCrossPoint.x = lCrossPoint.x;
 					secondCrossPoint.y = lCrossPoint.y;
 				}
-				else if (bCrossPoint.x && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w)
+				else if (bCrossPoint.x !== undefined && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w)
 				{
 					secondCrossPoint.x = bCrossPoint.x;
 					secondCrossPoint.y = bCrossPoint.y;
 				}
-				else if (rCrossPoint.y && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h)
+				else if (rCrossPoint.y !== undefined && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h)
 				{
 					secondCrossPoint.x = rCrossPoint.x;
 					secondCrossPoint.y = rCrossPoint.y;
 				}
-				else if (tCrossPoint.x && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w)
+				else if (tCrossPoint.x !== undefined && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w)
 				{
 					secondCrossPoint.x = tCrossPoint.x;
 					secondCrossPoint.y = tCrossPoint.y;
@@ -1030,22 +1030,22 @@ FUNCTIONS
 
 			// First point coordinates finding
 			// We pick the first of the cross point that is within border segment (within canvas).
-			if (tCrossPoint.x && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w)
+			if (tCrossPoint.x !== undefined && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w)
 			{
 				firstCrossPoint.x = tCrossPoint.x;
 				firstCrossPoint.y = tCrossPoint.y;
 			}
-			else if (rCrossPoint.y && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h)
+			else if (rCrossPoint.y !== undefined && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h)
 			{
 				firstCrossPoint.x = rCrossPoint.x;
 				firstCrossPoint.y = rCrossPoint.y;
 			}
-			else if (bCrossPoint.x && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w) 
+			else if (bCrossPoint.x !== undefined && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w) 
 			{
 				firstCrossPoint.x = bCrossPoint.x;
 				firstCrossPoint.y = bCrossPoint.y;
 			}
-			else if (lCrossPoint.y && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h)
+			else if (lCrossPoint.y !== undefined && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h)
 			{
 				firstCrossPoint.x = lCrossPoint.x;
 				firstCrossPoint.y = lCrossPoint.y;
@@ -1058,22 +1058,22 @@ FUNCTIONS
 
 			// Second point coordinates finding 
 			// We do the same as above in reverse order to assure we will not find the same point twice).
-			if (lCrossPoint.y && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h)
+			if (lCrossPoint.y !== undefined && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h)
 			{
 				secondCrossPoint.x = lCrossPoint.x;
 				secondCrossPoint.y = lCrossPoint.y;
 			}
-			else if (bCrossPoint.x && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w)
+			else if (bCrossPoint.x !== undefined && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w)
 			{
 				secondCrossPoint.x = bCrossPoint.x;
 				secondCrossPoint.y = bCrossPoint.y;
 			}
-			else if (rCrossPoint.y && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h)
+			else if (rCrossPoint.y !== undefined && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h)
 			{
 				secondCrossPoint.x = rCrossPoint.x;
 				secondCrossPoint.y = rCrossPoint.y;
 			}
-			else if (tCrossPoint.x && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w)
+			else if (tCrossPoint.x !== undefined && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w)
 			{
 				secondCrossPoint.x = tCrossPoint.x;
 				secondCrossPoint.y = tCrossPoint.y;
