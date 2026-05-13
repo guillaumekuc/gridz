@@ -797,13 +797,13 @@ FUNCTIONS
 			{
 				var offset = i * canvas.w/numberOfRays;
 
-				firstPoint = new PathPointInfo;
+				var firstPoint = new PathPointInfo;
 		        firstPoint.kind = PointKind.CORNERPOINT;
 		        firstPoint.anchor = [offset,0];
 		        firstPoint.leftDirection = firstPoint.anchor;
 		        firstPoint.rightDirection = firstPoint.anchor;
 
-		        secondPoint = new PathPointInfo;
+		        var secondPoint = new PathPointInfo;
 		        secondPoint.kind = PointKind.CORNERPOINT;
 		        secondPoint.anchor = [offset, canvas.h];
 		        secondPoint.leftDirection = secondPoint.anchor;
@@ -906,13 +906,13 @@ FUNCTIONS
 				}
 
 				//create the PathPoints and subPath Infos
-		        firstPoint = new PathPointInfo;
+		        var firstPoint = new PathPointInfo;
 		        firstPoint.kind = PointKind.CORNERPOINT;
 		        firstPoint.anchor = [firstCrossPoint.x,firstCrossPoint.y];
 		        firstPoint.leftDirection = firstPoint.anchor;
 		        firstPoint.rightDirection = firstPoint.anchor;
 
-		        secondPoint = new PathPointInfo;
+		        var secondPoint = new PathPointInfo;
 		        secondPoint.kind = PointKind.CORNERPOINT;
 		        secondPoint.anchor = [secondCrossPoint.x, secondCrossPoint.y];
 		        secondPoint.leftDirection = secondPoint.anchor;
@@ -1085,13 +1085,13 @@ FUNCTIONS
 			}
 
 			//Create the PathPoints and SubPathInfos
-	        firstPoint = new PathPointInfo;
+	        var firstPoint = new PathPointInfo;
 	        firstPoint.kind = PointKind.CORNERPOINT;
 	        firstPoint.anchor = [firstCrossPoint.x,firstCrossPoint.y];
 	        firstPoint.leftDirection = firstPoint.anchor;
 	        firstPoint.rightDirection = firstPoint.anchor;
 
-	        secondPoint = new PathPointInfo;
+	        var secondPoint = new PathPointInfo;
 	        secondPoint.kind = PointKind.CORNERPOINT;
 	        secondPoint.anchor = [secondCrossPoint.x, secondCrossPoint.y];
 	        secondPoint.leftDirection = secondPoint.anchor;
