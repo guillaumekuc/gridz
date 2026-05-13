@@ -201,7 +201,7 @@ FUNCTIONS
 //UTILITIES
 	function setResolution()
 	{
-		if (!app.activeDocument.resolution==72)
+		if (app.activeDocument.resolution !== 72)
 		{
 			app.activeDocument.resizeImage(null,null,72,ResampleMethod.NONE);
 		}
