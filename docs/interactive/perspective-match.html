@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gridz Perspective Match</title>
+<style>
+  :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1f; --mute:#6b6b70; --line:#d8d8dc; --canvas:#ffffff;
+    --l:#d9480f; --r:#1971c2; --t:#2f9e44; --b:#9c36b5; --f:#111; --aux:#e8590c; --err:#c92a2a; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#141416; --panel:#1d1d20; --ink:#ececf0;
+    --mute:#9a9aa2; --line:#34343a; --canvas:#232327; --l:#ff8a50; --r:#5aa9ff; --t:#5fd47a; --b:#d38cf0; --f:#f2f2f2;
+    --aux:#ffa94d; --err:#ff6b6b; } }
+  :root[data-theme="dark"] { --bg:#141416; --panel:#1d1d20; --ink:#ececf0; --mute:#9a9aa2; --line:#34343a; --canvas:#232327;
+    --l:#ff8a50; --r:#5aa9ff; --t:#5fd47a; --b:#d38cf0; --f:#f2f2f2; --aux:#ffa94d; --err:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding:20px 16px 4px; max-width:1280px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; } header p { margin:0; color:var(--mute); }
+  main { display:grid; grid-template-columns: 300px 1fr; gap:16px; padding:16px; max-width:1280px; margin:0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric: tabular-nums; }
+  td { padding:3px 4px; border-top:1px solid var(--line); } td:last-child { text-align:right; }
+  svg { width:100%; height:auto; display:block; border-radius:10px; touch-action:none; }
+  .handle { cursor:grab; }
+  .err { color:var(--err); font-weight:600; min-height:1.5em; }
+  .hint { color:var(--mute); font-size:13px; }
+  .check { display:flex; gap:6px; align-items:center; font-size:14px; margin:10px 0 0; }
+  article { max-width:860px; margin:0 auto; padding:0 16px 40px; } article h2 { font-size:18px; margin-top:28px; }
+  .m, code { font-family: ui-monospace, Consolas, monospace; font-size:13px; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  button { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 10px; cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gridz perspective match</h1>
+  <p>Draw two guide lines per vanishing point (the <code>lVP</code>, <code>rVP</code>, <code>tVP [Gridz]</code> paths); Gridz recovers f, FoV, rx, ry, rz. "top" cycle shown.</p>
+</header>
+<main>
+  <section class="panel" aria-label="Result">
+    <div class="err" id="err"></div>
+    <table id="read"></table>
+    <div class="check"><input id="grid" type="checkbox" checked><label for="grid">Show the rebuilt grid</label></div>
+    <p><button id="reset">Reset guides</button></p>
+    <p class="hint">Drag the guide end points. Each pair of same-colour lines meets at one VP.</p>
+  </section>
+  <section aria-label="Guides">
+    <svg id="svg" role="img" aria-label="Guide lines, their vanishing points and the recovered focus point"></svg>
+  </section>
+</main>
+<article>
+  <h2>The construction, step by step</h2>
+  <p><b>1. VPs from guides.</b> Each VP is the crossing of its two guide lines (<span class="m">twoLinesCrossPoint</span>, slope/offset form; parallel guides are rejected). A single one-point path is taken as the VP itself.</p>
+  <p><b>2. Horizon.</b> lVP and rVP define the horizon axis; its angle is <span class="m">rz</span>.</p>
+  <p><b>3. Focus point.</b> f is the foot of the perpendicular dropped from tVP onto the horizon (dashed). It must land between lVP and rVP, else both points sit on the same side of f and cannot be a left/right pair: "Unable to match user perspective guides".</p>
+  <p><b>4. Radius and FoV.</b> In Gridz's model <span class="m">|f lVP| · |f rVP| = R²</span> (see the explorer), so <span class="m">R = √|dl · dr|</span> and <span class="m">FoV = 2·atan(canvasUnit / R)</span>. Geometrically R is the height of the right angle at the eye E: the semicircle on [lVP, rVP] meets the perpendicular at f exactly at E (Thales).</p>
+  <p><b>5. Angles.</b> <span class="m">ry = atan(dl / R) + 90°</span>, <span class="m">rx = atan(dt / R) + 90°</span>, with dl, dt the signed distances from f after rotating by −rz.</p>
+  <p><b>Model limit.</b> The three drawn VPs land exactly on your guides, so the grid fits the photo. What differs is the camera Gridz reports: it puts f on the horizon (the foot of the altitude from tVP), while a real pitched camera's centre is the orthocentre of the l/r/t triangle, above or below the horizon. Gridz's R is then the eye's distance to that foot, longer than the true focal distance, so FoV reads narrower. tVP's distance only sets rx. See <code>docs/04-inverse-problems.md</code>.</p>
+  <p>Other cycles are the same steps with roles turned 90°: "right" uses tVP–bVP as the axis and drops the perpendicular from rVP, and so on.</p>
+</article>
+<script src="gridz-math.js"></script>
+<script>
+(function () {
+  var G = window.GridzMath, $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg', svg = $('svg');
+  var base = { w: 1600, h: 1000, fx: 700, fy: 520, fov: 70, axis: 'h', rx: 60, ry: 35, rz: 5, cycle: 'top', rays: 48 };
+  var colors = { l: 'var(--l)', r: 'var(--r)', t: 'var(--t)', b: 'var(--b)' };
+  var guides;
+
+  function reset() {
+    var vp = G.vanishingPoints(base), W = base.w, H = base.h;
+    var targets = { l: [[0.55, 0.3], [0.6, 0.8]], r: [[0.35, 0.25], [0.3, 0.75]], t: [[0.25, 0.85], [0.8, 0.9]] };
+    guides = {};
+    ['l', 'r', 't'].forEach(function (k) {
+      guides[k] = targets[k].map(function (tg) {
+        var P = { x: tg[0] * W, y: tg[1] * H }, V = vp[k];
+        return [{ x: V.x + 0.55 * (P.x - V.x), y: V.y + 0.55 * (P.y - V.y) }, { x: P.x, y: P.y }];
+      });
+    });
+  }
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function fmt(v, n) { return isFinite(v) ? v.toFixed(n == null ? 0 : n) : '—'; }
+
+  function draw() {
+    var W = base.w, H = base.h, view = { x: -0.75 * W, y: -0.75 * H, w: 2.5 * W, h: 2.5 * H }, u = view.w / 900;
+    svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '));
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    el('rect', { x: 0, y: 0, width: W, height: H, fill: 'var(--canvas)', stroke: 'var(--line)', 'stroke-width': u });
+
+    var V = {};
+    ['l', 'r', 't'].forEach(function (k) { V[k] = G.cross(guides[k][0][0], guides[k][0][1], guides[k][1][0], guides[k][1][1]); });
+    var err = '', res = null;
+    if (!V.l || !V.r || !V.t) err = 'A guide pair is parallel: no VP.';
+    else { res = G.match(V.l, V.r, V.t, base); if (res.error) { err = res.error; res = null; } }
+    $('err').textContent = err;
+
+    if (res && $('grid').checked) {
+      var fam = G.families(res.state);
+      Object.keys(fam.lines).forEach(function (k) {
+        var g = el('g', { stroke: colors[k], 'stroke-width': 0.7 * u, 'stroke-opacity': 0.3 });
+        fam.lines[k].forEach(function (L) { el('line', { x1: L[0], y1: L[1], x2: L[2], y2: L[3] }, g); });
+      });
+    }
+    // guides extended to their VP
+    ['l', 'r', 't'].forEach(function (k) {
+      guides[k].forEach(function (seg) {
+        var a = seg[0], b = seg[1], v = V[k];
+        if (v) el('line', { x1: v.x, y1: v.y, x2: b.x, y2: b.y, stroke: colors[k], 'stroke-width': u, 'stroke-dasharray': (4 * u) + ' ' + (4 * u), 'stroke-opacity': 0.7 });
+        el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: colors[k], 'stroke-width': 3 * u });
+      });
+    });
+    if (V.l && V.r) el('line', { x1: V.l.x, y1: V.l.y, x2: V.r.x, y2: V.r.y, stroke: 'var(--mute)', 'stroke-width': 1.2 * u });
+    if (res) {
+      var f = { x: res.state.fx, y: res.state.fy }, R = res.R, z = res.state.rz * Math.PI / 180;
+      var E = { x: f.x - R * Math.sin(z), y: f.y + R * Math.cos(z) };
+      el('line', { x1: V.t.x, y1: V.t.y, x2: f.x, y2: f.y, stroke: 'var(--mute)', 'stroke-width': 1.2 * u, 'stroke-dasharray': (6 * u) + ' ' + (4 * u) });
+      // Thales semicircle on [lVP, rVP] through E
+      var mx = (V.l.x + V.r.x) / 2, my = (V.l.y + V.r.y) / 2, rad = Math.hypot(V.r.x - V.l.x, V.r.y - V.l.y) / 2;
+      el('circle', { cx: mx, cy: my, r: rad, fill: 'none', stroke: 'var(--aux)', 'stroke-width': u, 'stroke-dasharray': (2 * u) + ' ' + (4 * u) });
+      el('line', { x1: E.x, y1: E.y, x2: V.l.x, y2: V.l.y, stroke: 'var(--aux)', 'stroke-width': 1.2 * u });
+      el('line', { x1: E.x, y1: E.y, x2: V.r.x, y2: V.r.y, stroke: 'var(--aux)', 'stroke-width': 1.2 * u });
+      el('circle', { cx: E.x, cy: E.y, r: 4 * u, fill: 'var(--aux)' });
+      var te = el('text', { x: E.x + 8 * u, y: E.y + 5 * u, fill: 'var(--aux)', 'font-size': 13 * u }); te.textContent = 'E';
+      el('circle', { cx: f.x, cy: f.y, r: 7 * u, fill: 'var(--f)' });
+      var tf = el('text', { x: f.x + 10 * u, y: f.y - 8 * u, fill: 'var(--f)', 'font-size': 14 * u, 'font-weight': 600 }); tf.textContent = 'f';
+    }
+    ['l', 'r', 't'].forEach(function (k) {
+      if (V[k]) {
+        el('circle', { cx: V[k].x, cy: V[k].y, r: 6 * u, fill: 'none', stroke: colors[k], 'stroke-width': 2 * u });
+        var t = el('text', { x: V[k].x + 9 * u, y: V[k].y - 8 * u, fill: colors[k], 'font-size': 14 * u, 'font-weight': 600 }); t.textContent = k + 'VP';
+      }
+      guides[k].forEach(function (seg, i) { seg.forEach(function (p, j) {
+        var h = el('circle', { cx: p.x, cy: p.y, r: 8 * u, fill: colors[k], class: 'handle', 'fill-opacity': 0.85 });
+        h.dataset.ref = k + ',' + i + ',' + j;
+      }); });
+    });
+
+    var rows = res ? [['f', fmt(res.state.fx) + ', ' + fmt(res.state.fy)], ['rz', fmt(res.state.rz, 1) + '°'],
+      ['R = √|dl·dr|', fmt(res.R) + ' px'], ['FoV (axis h)', fmt(res.state.fov, 1) + '°'],
+      ['ry', fmt(res.state.ry, 1) + '°'], ['rx', fmt(res.state.rx, 1) + '°']] : [];
+    $('read').innerHTML = rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('');
+  }
+
+  var drag = null;
+  function svgPoint(ev) {
+    var pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    var q = pt.matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: q.y };
+  }
+  svg.addEventListener('pointerdown', function (ev) {
+    var r = ev.target.dataset && ev.target.dataset.ref; if (!r) return;
+    var p = r.split(','); drag = guides[p[0]][+p[1]][+p[2]]; svg.setPointerCapture(ev.pointerId); ev.preventDefault();
+  });
+  svg.addEventListener('pointermove', function (ev) { if (!drag) return; var q = svgPoint(ev); drag.x = q.x; drag.y = q.y; draw(); });
+  svg.addEventListener('pointerup', function () { drag = null; });
+  $('grid').addEventListener('change', draw);
+  $('reset').addEventListener('click', function () { reset(); draw(); });
+  reset(); draw();
+})();
+</script>
+</body>
+</html>

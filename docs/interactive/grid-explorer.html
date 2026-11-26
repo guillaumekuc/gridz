@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gridz Grid Explorer</title>
+<style>
+  :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1f; --mute:#6b6b70; --line:#d8d8dc;
+    --canvas:#ffffff; --grid:#8a8a92; --l:#d9480f; --r:#1971c2; --t:#2f9e44; --b:#9c36b5; --f:#111;
+    --aux:#e8590c; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#141416; --panel:#1d1d20; --ink:#ececf0;
+    --mute:#9a9aa2; --line:#34343a; --canvas:#232327; --grid:#76767e; --l:#ff8a50; --r:#5aa9ff; --t:#5fd47a;
+    --b:#d38cf0; --f:#f2f2f2; --aux:#ffa94d; } }
+  :root[data-theme="dark"] { --bg:#141416; --panel:#1d1d20; --ink:#ececf0; --mute:#9a9aa2; --line:#34343a;
+    --canvas:#232327; --grid:#76767e; --l:#ff8a50; --r:#5aa9ff; --t:#5fd47a; --b:#d38cf0; --f:#f2f2f2; --aux:#ffa94d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding:20px 16px 4px; max-width:1280px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; } header p { margin:0; color:var(--mute); }
+  main { display:grid; grid-template-columns: 320px 1fr; gap:16px; padding:16px; max-width:1280px; margin:0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  label { display:grid; grid-template-columns: 70px 1fr 56px; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
+  label output { text-align:right; font-variant-numeric: tabular-nums; }
+  select { width:100%; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:3px; }
+  input[type=range] { width:100%; }
+  .row { display:grid; grid-template-columns: 70px 1fr; gap:8px; align-items:center; margin:6px 0; font-size:14px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric: tabular-nums; margin-top:10px; }
+  td { padding:2px 4px; border-top:1px solid var(--line); } td:last-child { text-align:right; }
+  svg { width:100%; height:auto; display:block; background:var(--bg); border-radius:10px; touch-action:none; }
+  .handle { cursor:grab; } .handle:active { cursor:grabbing; }
+  .hint { color:var(--mute); font-size:13px; }
+  article { max-width:860px; margin:0 auto; padding:0 16px 40px; }
+  article h2 { font-size:18px; margin-top:28px; }
+  code, .m { font-family: ui-monospace, Consolas, monospace; font-size:13px; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:50%; vertical-align:middle; margin-right:4px; }
+  .check { display:flex; gap:6px; align-items:center; font-size:14px; margin:6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gridz grid explorer</h1>
+  <p>The plugin's own formulas (<code>hostScript.jsx</code>), live. Move sliders, or drag the focus point and vanishing points as in Grab mode.</p>
+</header>
+<main>
+  <section class="panel" aria-label="Controls">
+    <label>FoV <input id="fov" type="range" min="1" max="179" value="70"><output id="fovO"></output></label>
+    <label>rx <input id="rx" type="range" min="-180" max="180" value="60"><output id="rxO"></output></label>
+    <label>ry <input id="ry" type="range" min="-180" max="180" value="35"><output id="ryO"></output></label>
+    <label>rz <input id="rz" type="range" min="-180" max="180" value="0"><output id="rzO"></output></label>
+    <div class="row">FoV axis <select id="axis"><option value="h">h: canvas width</option><option value="v">v: canvas height</option><option value="k">k: diagonal</option></select></div>
+    <div class="row">VPs shown <select id="cycle"><option value="top">top: t · l · r</option><option value="right">right: r · t · b</option><option value="bottom">bottom: b · r · l</option><option value="left">left: l · b · t</option></select></div>
+    <div class="row">Rays <select id="rays"><option>32</option><option>48</option><option selected>72</option><option>108</option></select></div>
+    <div class="row">Canvas <select id="size"><option value="1600x1000">1600 × 1000</option><option value="1000x1000">1000 × 1000</option><option value="1000x1600">1000 × 1600</option></select></div>
+    <div class="check"><input id="cons" type="checkbox" checked><label for="cons" style="display:inline;margin:0">Show construction (eye points, radius circle)</label></div>
+    <table id="read"></table>
+    <p class="hint">Drag <span class="sw" style="background:var(--f)"></span>f or any VP handle. Off-view VPs show as hollow markers on the edge (not draggable).</p>
+  </section>
+  <section aria-label="Grid">
+    <svg id="svg" role="img" aria-label="Perspective grid on the canvas with vanishing points"></svg>
+  </section>
+</main>
+<article>
+  <h2>What you are looking at</h2>
+  <p>The white rectangle is the Photoshop canvas. <b>f</b> is the focus point (the panel's X/Y; Y sets the horizon). The dashed lines through f are the two screen axes Gridz works with: the <b>horizon axis</b> at angle <span class="m">rz</span>, holding <span style="color:var(--l)">lVP</span> and <span style="color:var(--r)">rVP</span>, and the perpendicular <b>vertical axis</b>, holding <span style="color:var(--t)">tVP</span> and <span style="color:var(--b)">bVP</span>.</p>
+  <h2>The three formulas that do everything</h2>
+  <p><b>1. Radius.</b> <span class="m">R = canvasUnit / tan(FoV/2)</span>: the distance from the eye to the picture plane, in pixels. canvasUnit is half the width, height or diagonal, depending on the FoV axis. The dashed circle has radius R.</p>
+  <p><b>2. VP distances.</b> Measured from f along each axis, in units of R: <span class="m">rVP = R·tan(ry)</span>, <span class="m">lVP = R·tan(ry − 90°) = −R·cot(ry)</span>, and the same with rx for bVP and tVP. So <span class="m">|f lVP| · |f rVP| = R²</span> for every ry: the two horizontal directions stay at right angles in 3D.</p>
+  <p><b>3. Placement.</b> <span class="m">VP = f + d·R·(cos rz, sin rz)</span> on the horizon axis, <span class="m">f + d·R·(−sin rz, cos rz)</span> on the vertical axis (y points down, as in Photoshop).</p>
+  <p>With construction on, the <span style="color:var(--aux)">orange</span> point <b>E</b> is the eye folded into the picture plane, at distance R from f across the horizon. Lines E→lVP and E→rVP always meet at 90°, and the angle between E→f and E→rVP is ry. That is formula 2 drawn: the classic two-point "station point" construction. E′ does the same for the vertical pair with rx.</p>
+  <h2>Grab mode, inverted</h2>
+  <p>Drag a VP: Gridz rotates the new position by −rz around f, reads the angle off the axis as a change of rz (<span class="m">asin</span> for l/r, <span class="m">acos</span> for t/b), and the signed distance <span class="m">d</span> as the new angle: <span class="m">ry = atan(d/R) (+90° for lVP)</span>. FoV and f stay fixed, so the partner VP jumps to keep <span class="m">dl·dr = R²</span>. Watch rVP move when you drag lVP.</p>
+  <p>Full derivations: <code>docs/02-vanishing-points.md</code>, <code>docs/04-inverse-problems.md</code>.</p>
+</article>
+<script src="gridz-math.js"></script>
+<script>
+(function () {
+  var G = window.GridzMath, $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg', svg = $('svg');
+  var FILM_K = Math.sqrt(36 * 36 + 24 * 24); // model.js filmFrame.k, mm
+  var s = { w: 1600, h: 1000, fx: 700, fy: 430, fov: 70, axis: 'h', rx: 60, ry: 35, rz: 0, cycle: 'top', rays: 72 };
+  var colors = { l: 'var(--l)', r: 'var(--r)', t: 'var(--t)', b: 'var(--b)' };
+  var view;
+
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function fmt(v, n) { return !isFinite(v) ? (v > 0 ? '+∞' : '−∞') : v.toFixed(n == null ? 0 : n); }
+  function inView(p) { return isFinite(p.x) && isFinite(p.y) && p.x >= view.x && p.x <= view.x + view.w && p.y >= view.y && p.y <= view.y + view.h; }
+  function clampToView(p, k) {
+    var z = s.rz * Math.PI / 180, dx, dy;
+    if (k === 'l' || k === 'r') { dx = Math.cos(z); dy = Math.sin(z); } else { dx = -Math.sin(z); dy = Math.cos(z); }
+    if (p.d < 0) { dx = -dx; dy = -dy; }
+    var seg = G.clipLine(s.fx - view.x, s.fy - view.y, dx, dy, view.w, view.h);
+    if (!seg) return null;
+    // the endpoint further along +direction
+    var a = { x: seg[0] + view.x, y: seg[1] + view.y }, b = { x: seg[2] + view.x, y: seg[3] + view.y };
+    var pa = (a.x - s.fx) * dx + (a.y - s.fy) * dy, pb = (b.x - s.fx) * dx + (b.y - s.fy) * dy;
+    var e = pa > pb ? a : b, m = 0.04 * view.w;
+    return { x: e.x - dx * m, y: e.y - dy * m };
+  }
+
+  function draw() {
+    view = { x: -0.75 * s.w, y: -0.75 * s.h, w: 2.5 * s.w, h: 2.5 * s.h };
+    svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '));
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var u = view.w / 900; // ~1 screen px at 900px wide
+    var fam = G.families(s), vp = fam.vp, R = vp.R, z = s.rz * Math.PI / 180;
+
+    el('rect', { x: 0, y: 0, width: s.w, height: s.h, fill: 'var(--canvas)', stroke: 'var(--line)', 'stroke-width': u });
+    Object.keys(fam.lines).forEach(function (k) {
+      var g = el('g', { stroke: colors[k], 'stroke-width': 0.8 * u, 'stroke-opacity': 0.55 });
+      fam.lines[k].forEach(function (L) { el('line', { x1: L[0], y1: L[1], x2: L[2], y2: L[3] }, g); });
+    });
+    // axes through f
+    var big = 10 * (view.w + view.h), c = Math.cos(z), sn = Math.sin(z);
+    var ax = { stroke: 'var(--mute)', 'stroke-width': u, 'stroke-dasharray': (6 * u) + ' ' + (5 * u), fill: 'none' };
+    el('line', Object.assign({ x1: s.fx - big * c, y1: s.fy - big * sn, x2: s.fx + big * c, y2: s.fy + big * sn }, ax));
+    el('line', Object.assign({ x1: s.fx + big * sn, y1: s.fy - big * c, x2: s.fx - big * sn, y2: s.fy + big * c }, ax));
+
+    if ($('cons').checked) {
+      el('circle', Object.assign({ cx: s.fx, cy: s.fy, r: R }, ax, { 'stroke-dasharray': (2 * u) + ' ' + (4 * u) }));
+      var E = { x: s.fx - R * sn, y: s.fy + R * c };      // eye folded below the horizon
+      var E2 = { x: s.fx + R * c, y: s.fy + R * sn };     // eye folded beside the vertical axis
+      var cs = { stroke: 'var(--aux)', 'stroke-width': 1.2 * u, fill: 'none' };
+      [['l', E], ['r', E], ['t', E2], ['b', E2]].forEach(function (pr) {
+        var p = vp[pr[0]], e = pr[1];
+        if (isFinite(p.x) && isFinite(p.y)) el('line', Object.assign({ x1: e.x, y1: e.y, x2: p.x, y2: p.y }, cs));
+        else { // parallel to the axis
+          var sg = pr[0] === 'l' || pr[0] === 'r' ? [c, sn] : [-sn, c], sign = p.d > 0 ? 1 : -1;
+          el('line', Object.assign({ x1: e.x, y1: e.y, x2: e.x + sign * big * sg[0], y2: e.y + sign * big * sg[1] }, cs));
+        }
+      });
+      el('line', Object.assign({ x1: E.x, y1: E.y, x2: s.fx, y2: s.fy }, cs, { 'stroke-dasharray': (3 * u) + ' ' + (3 * u) }));
+      el('line', Object.assign({ x1: E2.x, y1: E2.y, x2: s.fx, y2: s.fy }, cs, { 'stroke-dasharray': (3 * u) + ' ' + (3 * u) }));
+      [['E', E], ['E′', E2]].forEach(function (q) {
+        el('circle', { cx: q[1].x, cy: q[1].y, r: 4 * u, fill: 'var(--aux)' });
+        var t = el('text', { x: q[1].x + 7 * u, y: q[1].y + 5 * u, fill: 'var(--aux)', 'font-size': 13 * u }); t.textContent = q[0];
+      });
+    }
+    // handles
+    ['l', 'r', 't', 'b'].forEach(function (k) {
+      var p = vp[k], on = inView(p), pos = on ? p : clampToView(p, k);
+      if (!pos) return;
+      var h = el('circle', { cx: pos.x, cy: pos.y, r: 7 * u, fill: on ? colors[k] : 'var(--panel)', stroke: colors[k], 'stroke-width': 2 * u,
+        class: on ? 'handle' : '' });
+      if (on) h.dataset.key = k;
+      var t = el('text', { x: pos.x + 10 * u, y: pos.y - 8 * u, fill: colors[k], 'font-size': 14 * u, 'font-weight': 600 });
+      t.textContent = k + 'VP' + (on ? '' : ' ' + (isFinite(p.d) ? '(' + fmt(p.d * R) + ' px)' : '∞'));
+    });
+    var fh = el('circle', { cx: s.fx, cy: s.fy, r: 7 * u, fill: 'var(--f)', class: 'handle' }); fh.dataset.key = 'f';
+    var ft = el('text', { x: s.fx + 10 * u, y: s.fy - 8 * u, fill: 'var(--f)', 'font-size': 14 * u, 'font-weight': 600 }); ft.textContent = 'f';
+
+    // readouts
+    var cu = G.canvasUnit(s), fl = FILM_K / (2 * Math.tan(s.fov * Math.PI / 360));
+    var dl = vp.l.d * R, dr = vp.r.d * R, dt = vp.t.d * R, db = vp.b.d * R;
+    var rows = [['canvasUnit', fmt(cu) + ' px'], ['R (eye → plane)', fmt(R) + ' px'], ['focal length (diag. 43.3 mm)', fmt(fl) + ' mm'],
+      ['d lVP / rVP', fmt(dl) + ' / ' + fmt(dr)], ['d tVP / bVP', fmt(dt) + ' / ' + fmt(db)],
+      ['|dl·dr| / R²', isFinite(dl * dr) ? fmt(Math.abs(dl * dr) / (R * R), 4) : '∞·0'],
+      ['|dt·db| / R²', isFinite(dt * db) ? fmt(Math.abs(dt * db) / (R * R), 4) : '∞·0']];
+    $('read').innerHTML = rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('');
+    ['fov', 'rx', 'ry', 'rz'].forEach(function (k) { $(k).value = Math.round(s[k]); $(k + 'O').textContent = s[k].toFixed(1) + '°'; });
+  }
+
+  ['fov', 'rx', 'ry', 'rz'].forEach(function (k) {
+    $(k).addEventListener('input', function () { s[k] = +this.value; draw(); });
+  });
+  $('axis').addEventListener('change', function () { s.axis = this.value; draw(); });
+  $('cycle').addEventListener('change', function () { s.cycle = this.value; draw(); });
+  $('rays').addEventListener('change', function () { s.rays = +this.value; draw(); });
+  $('cons').addEventListener('change', draw);
+  $('size').addEventListener('change', function () {
+    var p = this.value.split('x'), ow = s.w, oh = s.h; s.w = +p[0]; s.h = +p[1];
+    s.fx = s.fx / ow * s.w; s.fy = s.fy / oh * s.h; draw();
+  });
+
+  var drag = null;
+  function svgPoint(ev) {
+    var pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    var q = pt.matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: q.y };
+  }
+  svg.addEventListener('pointerdown', function (ev) {
+    var k = ev.target.dataset && ev.target.dataset.key; if (!k) return;
+    drag = { key: k, base: Object.assign({}, s) }; svg.setPointerCapture(ev.pointerId); ev.preventDefault();
+  });
+  svg.addEventListener('pointermove', function (ev) {
+    if (!drag) return;
+    // Grab compares to the grid as it was when the drag started, like one pen-tool move in Photoshop.
+    s = G.grab(drag.base, drag.key, svgPoint(ev)); draw();
+  });
+  svg.addEventListener('pointerup', function () { drag = null; });
+  svg.addEventListener('pointercancel', function () { drag = null; });
+  draw();
+})();
+</script>
+</body>
+</html>
