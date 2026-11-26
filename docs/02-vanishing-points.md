@@ -1,6 +1,6 @@
 # 02 · Vanishing points
 
-From the panel values (f, FoV, rx, ry, rz) to the four vanishing points. Code: `calculatePointCoordinates()`, `hostScript.jsx:621`. Try it: [grid explorer](interactive/grid-explorer.html). GeoGebra: [02-vanishing-pair](geogebra/02-vanishing-pair.ggb), [03-four-vps](geogebra/03-four-vps.ggb), [06-fov-circle-by-hand](geogebra/06-fov-circle-by-hand.ggb).
+From the panel values (f, FoV, rx, ry, rz) to the four vanishing points. Code: `calculatePointCoordinates()`, `hostScript.jsx:621`. Try it: [grid explorer](interactive/grid-explorer.html). GeoGebra: [02-vanishing-pair](geogebra/02-vanishing-pair.ggb), [03-four-vps](geogebra/03-four-vps.ggb), [06-fov-circle-by-hand](geogebra/06-fov-circle-by-hand.ggb), [07-fov-circle-by-hand-3vp](geogebra/07-fov-circle-by-hand-3vp.ggb).
 
 ## Two axes through f
 
@@ -44,6 +44,8 @@ The method from the [Gridz retrospective](https://guillaumekuc.github.io/blog/gr
 
 - **Set square at the eye.** The folded eye E is on the circle, at right angles to the horizon from f. One edge of a set square through E and VP1, the other edge meets the horizon at VP2. The angle f–E–VP1 is the box's turn.
 - **Compass (inversion in the circle, then a half turn).** From the inner one of VP1 and its inverse VP1′, the perpendicular to the horizon meets the circle at T; the tangent at T meets the horizon at the outer one ($|fP|\,|fP'| = R^2$). Swing VP1′ around f to the other side: VP2.
+
+**Full version: tilt and the vertical pair.** [07-fov-circle-by-hand-3vp](geogebra/07-fov-circle-by-hand-3vp.ggb) lets VP1 move anywhere: the horizon through f follows it, so the view tilts (rz). The vertical axis is the perpendicular to the horizon at f; VP3 slides on it at m radii from f, and its pair VP4 sits on the other side at 1/m (same inverse rule, $d_t d_b = -R^2$). VP4 is drawn but has no vanishing line; the handle draws them from VP1, VP2 and VP3. The info box gives the three rotations: rx = atan(m), ry = atan(k), rz = the tilt.
 
 FoV only sets the circle's size: R = canvasUnit / tan(FoV/2), so at 90° the circle touches the canvas sides.
 

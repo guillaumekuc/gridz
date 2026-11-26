@@ -24,6 +24,7 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 | [04-grab](geogebra/04-grab.ggb) | drag one VP with R fixed; the partner jumps |
 | [05-perspective-match](geogebra/05-perspective-match.ggb) | three VPs → f (foot), R (Thales), FoV, angles |
 | [06-fov-circle-by-hand](geogebra/06-fov-circle-by-hand.ggb) | drawing by hand: 90° FoV delimiter, VP1 along a fixed horizontal horizon → VP2 at the inverse distance (k and 1/k on the segments), hideable handle for vanishing lines |
+| [07-fov-circle-by-hand-3vp](geogebra/07-fov-circle-by-hand-3vp.ggb) | drawing by hand, full version: VP1 free (tilt), VP3 on the perpendicular axis with its pair VP4 (m and 1/m, no vanishing line from VP4), handle for VP1–VP3 vanishing lines, rx, ry, rz in the info box |
 
 ## The model in five lines
 
