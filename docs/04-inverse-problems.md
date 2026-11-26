@@ -1,0 +1,64 @@
+# 04 · Inverse problems
+
+Three features run the model backwards, from points on the canvas to f, FoV, rx, ry, rz:
+
+| feature | input | code |
+|---|---|---|
+| Grab | one VP (or f) moved with the pen tool | `grab()`, `hostScript.jsx:1784` |
+| Perspective match | three user paths (guide-line pairs or points) | `perspectiveMatch()`, `:1129` |
+| Fetch from path | an existing `Gridz` path item | `fetchFromPath()`, `:365` |
+
+All three use the same step: **rotate back by −rz around f** (the `$` variables, e.g. `l$VP`):
+
+$$x' = \cos(-r_z)(x - f_x) - \sin(-r_z)(y - f_y) \qquad y' = \sin(-r_z)(x - f_x) + \cos(-r_z)(y - f_y)$$
+
+After it, the horizon axis is the x′ axis and the vertical axis the y′ axis; distances can be read directly: $d_l = x'_l$, $d_r = x'_r$, $d_t = y'_t$, $d_b = y'_b$.
+
+## Grab
+
+`grabInit()` copies the five anchor points into a `grab [Gridz]` path and switches to the pen tool. On exit, `grab()` compares old and new anchors: exactly one may have moved ("Grab one point at a time"). FoV, and so R, stay fixed. Try it: [grid explorer](interactive/grid-explorer.html), drag any VP.
+
+- **f moved**: new f, nothing else changes; the whole grid translates.
+- **lVP or rVP moved**: rotate the new point back by the current rz, giving $(x', y')$. Signed distance $d = \mathrm{sign}(x')\sqrt{x'^2 + y'^2}$. The point now sits off the old axis by angle $\Delta = \arcsin(y'/d)$, so $r_z \leftarrow r_z + \Delta$ (wrapped to ±180°). Then
+  $$r_y = \arctan(d/R) \;(\text{rVP}) \qquad r_y = \arctan(d/R) + 90° \;(\text{lVP})$$
+  rx is untouched.
+- **tVP or bVP moved**: same with the vertical axis: $d = \mathrm{sign}(y')\sqrt{x'^2 + y'^2}$, $\Delta = \pm\mathrm{sign}(x')\arccos(y'/d)$ (sign flipped by the side of f, since `acos` only returns 0…180°), $r_x = \arctan(d/R)$ (+90° for tVP).
+
+Because R is fixed and $d_l d_r = -R^2$, **the partner VP jumps**: drag lVP closer to f and rVP flies out. That is the model's constraint at work, not a bug. Users who want to move two VPs freely are asking to change FoV, which only perspective match does.
+
+**Quirk:** `arctan` returns (−90°, 90°), so rx from bVP lands in (−90°, 90°) and from tVP in (0°, 180°). Both describe the same grid (period 180°), but the panel number can jump.
+
+## Perspective match
+
+The user draws paths named `lVP [Gridz]`, `rVP [Gridz]`, `tVP [Gridz]`, `bVP [Gridz]`. `checkValid()` accepts one subpath with one point (the VP itself) or two subpaths of two points (two guide lines). Three valid paths are needed, which three depends on the match cycle. Try it: [perspective match](interactive/perspective-match.html).
+
+"top" cycle (others are the same rotated: "right" uses tVP–bVP as the axis and rVP for the foot, etc.):
+
+1. **VPs from guides**, `twoLinesCrossPoint()`: lines in slope/offset form $y = m x + b$, crossing at $x = \frac{b_2 - b_1}{m_1 - m_2}$. Vertical guides are special-cased; parallel guides return no point.
+2. **Horizon** = line lVP–rVP, slope $m$. $r_z = \arctan m$, plus or minus 180° when rVP is left of f, so rz covers the full turn.
+3. **f** = foot of the perpendicular from tVP to the horizon: intersection of the horizon with the line through tVP of slope $\tan(\arctan m + 90°)$. f must lie between lVP and rVP (bounding-box test), else both VPs are on the same side and cannot be a left/right pair: "Unable to match user perspective guides".
+4. **R and FoV**: rotate back, then $R = \sqrt{|d_l\,d_r|}$ (the relation from [02](02-vanishing-points.md#distances), solved for R), $\text{FoV} = 2\arctan(\text{canvasUnit}/R)$.
+5. **Angles**: $r_y = \arctan(d_l/R) + 90°$, $r_x = \arctan(d_t/R) + 90°$.
+
+Geometrically, step 4 is Thales: the circle on diameter [lVP, rVP] meets the perpendicular through f at the folded eye E, and $|fE| = R$.
+
+## Fetch from path
+
+`fetchFromPath()` re-derives everything from an existing `Gridz` path (five anchors), so the panel can sync to a document saved earlier. Same steps as perspective match, with f read directly:
+
+- rz from the lVP–rVP slope (quadrant fixed by rVP's side, as above)
+- $R = \sqrt{|d_l d_r|}$, falling back to $\sqrt{|d_t d_b|}$ when the horizontal pair has a VP at infinity (product 0·∞ → NaN), then to canvasUnit
+- $r_y = \arctan(d_l/R) + 90°$, falling back to $\arctan(d_r/R)$; $r_x = \arctan(d_b/R)$, falling back to $\arctan(d_t/R) + 90°$
+
+## Gridz camera vs a real camera
+
+In a real pinhole photo with three finite VPs (three mutually perpendicular directions), the principal point (image of the line of sight) is the **orthocentre** of the VP triangle, and
+
+$$\vec{PV_i} \cdot \vec{PV_j} = -R^2 \quad \text{for every pair } i \ne j$$
+
+Gridz puts lVP, rVP on one line through f and tVP on the perpendicular through f. Then f is the foot of the altitude from tVP, and it is the orthocentre only if one VP is at f or at infinity. So:
+
+- **The grid is valid.** Any acute triangle of VPs is a real three-point perspective, and Gridz draws its fans exactly through the VPs. Perspective match therefore fits a photo perfectly: the three VPs land on the guides.
+- **The reported camera is not the real one.** For a pitched camera with principal point P off the horizon, Gridz finds $f$ = foot F of the altitude and $R_{Gridz} = \sqrt{|FL|\cdot|FR|} = \sqrt{R^2 + |PF|^2} > R$. FoV reads narrower than the lens, f is on the horizon instead of at the image centre, and the 4th VP (bVP in the "top" cycle) is placed with $R_{Gridz}$.
+
+For two-point grids (one VP at infinity or at f) the two coincide. For a v2 that exports camera data (3D apps, Krita's assistants, a standalone tool), a true camera model is the fix: yaw/pitch/roll and focal length → rotation matrix → VPs as projections of the three axes, principal point fixed at the canvas centre (or f). The current behaviour can be kept as an "artist mode" since it lets f and the horizon move freely.
