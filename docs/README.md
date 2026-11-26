@@ -16,7 +16,7 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 - [Perspective match](interactive/perspective-match.html): drag guide lines, watch f, FoV and angles being recovered.
 - [Curved grid](interactive/curved-grid.html): the same camera with a curvature dial k (linear → stereographic → fisheye), drag to turn the camera; formulas in [`curved-math.js`](interactive/curved-math.js).
 
-**GeoGebra models**, one geometric problem each (rays and clipping left out): all on [one page](geogebra/index.html), or open the `.ggb` in GeoGebra Classic. Generated from [`constructions.js`](geogebra/constructions.js) by [`build.js`](geogebra/build.js).
+**GeoGebra models**, one geometric problem each (rays and clipping left out; 08–12 walk through doc 05 step by step): all on [one page](geogebra/index.html), or open the `.ggb` in GeoGebra Classic. Generated from [`constructions.js`](geogebra/constructions.js) by [`build.js`](geogebra/build.js).
 
 | Model | Shows |
 |---|---|
@@ -27,6 +27,11 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 | [05-perspective-match](geogebra/05-perspective-match.ggb) | three VPs → f (foot), R (Thales), FoV, angles |
 | [06-fov-circle-by-hand](geogebra/06-fov-circle-by-hand.ggb) | drawing by hand: 90° FoV delimiter, VP1 along a fixed horizontal horizon → VP2 at the inverse distance (k and 1/k on the segments), hideable handle for vanishing lines |
 | [07-fov-circle-by-hand-3vp](geogebra/07-fov-circle-by-hand-3vp.ggb) | drawing by hand, full version: VP1 free (tilt), VP3 on the perpendicular axis with its pair VP4 (m and 1/m, no vanishing line from VP4), handle for VP1–VP3 vanishing lines, rx, ry, rz in the info box |
+| [08-sphere-to-page](geogebra/08-sphere-to-page.ggb) | curvilinear 1: one direction θ → r on the page, linear / stereographic / equidistant / any k (doc 05) |
+| [09-g-curves](geogebra/09-g-curves.ggb) | curvilinear 2: the g(θ) curves, same slope at f |
+| [10-vp-and-anti-vp](geogebra/10-vp-and-anti-vp.ggb) | curvilinear 3: VP and anti-VP per projection (product (2R)², sum πR) |
+| [11-stereographic-compass](geogebra/11-stereographic-compass.ggb) | curvilinear 4: one family of circles by compass, anti-VP by inversion in the 2R ring |
+| [12-stereographic-grid](geogebra/12-stereographic-grid.ggb) | curvilinear 5: the full stereographic grid with rx, ry, rz, horizon bending with rx |
 
 ## The model in five lines
 

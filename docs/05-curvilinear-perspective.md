@@ -2,6 +2,20 @@
 
 From Gridz's straight grid to a curved one that still turns with rx, ry, rz. Starts from [02](02-vanishing-points.md) (VPs at R·tan) and changes one step. Try it: [curved grid](interactive/curved-grid.html) (formulas in [`curved-math.js`](interactive/curved-math.js)). Not in the plugin yet; see [Porting to Gridz](#porting-to-gridz).
 
+## Step by step in GeoGebra
+
+One model per step, each building on the previous one (all on [one page](geogebra/index.html), or open the `.ggb` in GeoGebra Classic):
+
+| Step | Model | Shows |
+|---|---|---|
+| 1 | [08-sphere-to-page](geogebra/08-sphere-to-page.ggb) | side view: one direction θ, three ways to put it on the page (ray from the eye, ray from the back of the sphere, arc unrolled) → r = R·g(θ) |
+| 2 | [09-g-curves](geogebra/09-g-curves.ggb) | the three g curves and any k: same slope at f, different edges |
+| 3 | [10-vp-and-anti-vp](geogebra/10-vp-and-anti-vp.ggb) | a line's two ends: never both (linear), product (2R)² (stereographic), sum πR (equidistant) |
+| 4 | [11-stereographic-compass](geogebra/11-stereographic-compass.ggb) | one family drawn with a compass: anti-VP by inversion, centres on the bisector, opposite points on the 2R ring |
+| 5 | [12-stereographic-grid](geogebra/12-stereographic-grid.ggb) | the full rotatable grid with rx, ry, rz: three pencils of circles, the horizon bending with rx |
+
+Then the [curved grid](interactive/curved-grid.html) page for any k.
+
 ## Where we are: tan
 
 Every number in 02 comes from one rule: a 3D direction at angle θ from the line of sight vanishes at distance **R·tan θ** from f, in the direction it leans (its azimuth φ around f). rVP = R·tan(ry) is that rule with θ = ry.
@@ -21,7 +35,7 @@ Linear perspective flattens by central projection onto the tangent plane at f: t
 
 ## Changing one step: r = R·g(θ)
 
-Keep the azimuth φ and the camera, change only the distance from f:
+Steps 1 and 2: [08](geogebra/08-sphere-to-page.ggb), [09](geogebra/09-g-curves.ggb). Keep the azimuth φ and the camera, change only the distance from f:
 
 $$\text{point} = f + R\,g(\theta)\,(\cos\varphi, \sin\varphi) \qquad g_k(\theta) = \frac{\tan(k\theta)}{k}$$
 
@@ -43,9 +57,13 @@ One difference with today's plugin: this is a real camera. With rx ≠ 0 the hor
 
 ## Five and six VPs
 
+Step 3: [10](geogebra/10-vp-and-anti-vp.ggb).
+
 With k < 1 the anti-VPs can come onto the page. Three box axes × two ends = up to **six VPs**. Equidistant, FoV 180° on a square canvas, looking straight down one box axis (rx = 0, ry = 0): that axis's VP is at f, the four side ends sit on the 90° ring, the last one is behind you (θ = 180°, on the outer edge of the disc). That is the classic **five-point** fisheye grid. Turn the box (ry = 45°) and both horizontal anti-VPs come in: [six-point](interactive/curved-grid.html?k=0&fov=180&rx=0&ry=45&w=1000&h=1000&fx=500&fy=500).
 
 ## Drawing it by hand
+
+Steps 4 and 5: [11](geogebra/11-stereographic-compass.ggb) (one family), [12](geogebra/12-stereographic-grid.ggb) (the full grid, rotatable).
 
 The 02 rules have curved twins:
 
