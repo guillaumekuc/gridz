@@ -6,7 +6,7 @@
  * showIf: { checkbox: [objects shown only while it is ticked] }.
  * Rays and canvas clipping are left out on purpose: they are a late-stage problem.
  */
-var BLUE = [33, 102, 172], ORANGE = [217, 95, 2], GREY = [120, 120, 120], GREEN = [27, 158, 119], RED = [200, 40, 40], PURPLE = [117, 112, 179];
+var BLUE = [33, 102, 172], ORANGE = [217, 95, 2], GREY = [120, 120, 120], GREEN = [27, 158, 119], RED = [200, 40, 40], PURPLE = [117, 112, 179], BROWN = [166, 86, 40], MAGENTA = [231, 41, 138];
 
 function slider(name, min, max, value) {
   return [name + ' = Slider(' + min + ', ' + max + ', ' + (max - min > 20 ? 1 : 0.1) + ', 1, 160, false, true, false, false)',
@@ -200,5 +200,75 @@ module.exports = [
       ['setFixed', 'F', true], ['setFixed', 'M1', true], ['setFixed', 'M2', true]]),
     showIf: { showH: ['H', 'van1', 'van2'] },
     layout: { FoV: [20, 30], showH: [20, 70], info: [640, 520] }
+  },
+  {
+    name: '07-fov-circle-by-hand-3vp',
+    title: 'Drawing by hand, full version: tilt and the third vanishing point',
+    doc: '02-vanishing-points.md',
+    blurb: 'Model 06 with the full complexity. Drag VP1 anywhere: the horizon through f follows it, so the view can tilt, and VP2 stays on it at the inverse distance (k → 1/k circle radii). The vertical axis is the perpendicular to the horizon at f: drag VP3 along it; its pair VP4 lies on the other side at the inverse distance (m → 1/m radii) and draws no vanishing line. The handle shows the vanishing lines from VP1, VP2 and VP3 (the checkbox hides them). The info box gives the three rotations: rx = atan(m), ry = atan(k), rz = the horizon\'s tilt. The FoV slider sets R (drawn as a radius); the canvas width C is drawn above the page.',
+    view: [-12, 12, -7.5, 7.5],
+    steps: [].concat(
+      slider('FoV', 30, 150, 90), [
+      'c = 5',
+      'page = Polygon((-c, -c), (c, -c), (c, c), (-c, c))',
+      'R = c / tan(FoV° / 2)',
+      'F = (0, 0)',
+      'fov = Circle(F, R)',
+      'tfov = Text("90° FoV delimiter", (-8.3, -4.4))',
+      // VP1 is free: its direction from f sets the horizon (tilt rz), its distance sets ry
+      'V1 = (2.2, 0.4)',
+      's = If(x(V1) >= 0, 1, -1)',
+      'd = s Distance(F, V1)',
+      'k = d / R',
+      'u = s UnitVector(Vector(F, V1))',
+      'w = Vector((y(u), -x(u)))',
+      'horizon = Line(F, V1)',
+      'V2 = F - R^2 / d u',
+      'M1 = F + R u', 'M2 = F - R u',
+      // vertical axis: perpendicular to the horizon at f; VP3 slides on it, VP4 is its inverse pair
+      'vert = PerpendicularLine(F, horizon)',
+      'V3 = Point(vert)',
+      'd3 = Vector(F, V3) * w',
+      'm = d3 / R',
+      'V4 = F - R^2 / d3 w',
+      'M3 = F + R w', 'M4 = F - R w',
+      'rx = atan(m) / °', 'ry = atan(k) / °', 'rz = -atan2(y(u), x(u)) / °',
+      // k, 1/k, m, 1/m written on their segments
+      'seg1 = Segment(F, V1)', 'seg2 = Segment(F, V2)', 'seg3 = Segment(F, V3)', 'seg4 = Segment(F, V4)',
+      'tk = Text("k = " + abs(k), Midpoint(F, V1) - 0.9 w - 0.5 u)',
+      'tik = Text("1/k = " + abs(1 / k), F + 0.6 (V2 - F) - 0.9 w)',
+      'tm = Text("m = " + abs(m), Midpoint(F, V3) + 0.3 u)',
+      'tim = Text("1/m = " + abs(1 / m), Midpoint(F, V4) + 0.3 u)',
+      // free handle: vanishing segments from VP1, VP2 and VP3 (none from VP4), hidden with the checkbox
+      'showH = Checkbox()', ['setValue', 'showH', 1], ['setCaption', 'showH', 'handle and vanishing lines'], ['setLabelVisible', 'showH', true], ['setLabelStyle', 'showH', 3],
+      'dimC = Segment((-c, c + 0.6), (c, c + 0.6))', 'tC = Text("C", (-0.15, c + 1.2))',
+      'radR = Segment(F, F + R (-sqrt(0.5), sqrt(0.5)))', 'tR = Text("R", F + R / 2 (-sqrt(0.5), sqrt(0.5)) + (-0.6, -0.4))',
+      'H = (-2.5, -2.5)',
+      'van1 = Segment(V1, H)', 'van2 = Segment(V2, H)', 'van3 = Segment(V3, H)',
+      'info = Text("FoV = " + FoV + "°" + UnicodeToLetter(10) + "R = C / (2 tan(FoV/2)) = " + (R / (2 c)) + " C" + UnicodeToLetter(10) + "Rotation x: rx = atan(m) = " + rx + "°" + UnicodeToLetter(10) + "Rotation y: ry = atan(k) = " + ry + "°" + UnicodeToLetter(10) + "Rotation z: rz = tilt = " + rz + "°")',
+      ['setCaption', 'F', 'f'], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'V3', 'VP3 (drag me)'], ['setCaption', 'V4', 'VP4'], ['setCaption', 'H', 'handle'],
+      ['setCoords', 'V3', 1.15, -6.4],
+      ['setCaption', 'M1', '45°'], ['setCaption', 'M2', '45°'], ['setCaption', 'M3', '45°'], ['setCaption', 'M4', '45°'],
+      ['setVisible', 'u', false], ['setVisible', 'w', false]],
+      [['setColor', 'tfov', GREEN]], [
+      ['setColor', 'page', [200, 200, 200]], ['setFilling', 'page', 0.04], ['setLineThickness', 'page', 2],
+      ['setColor', 'fov', GREEN], ['setLineThickness', 'fov', 6],
+      ['setColor', 'dimC', [120, 120, 120]], ['setLineThickness', 'dimC', 3], ['setColor', 'tC', [120, 120, 120]],
+      ['setColor', 'radR', GREEN], ['setLineThickness', 'radR', 4], ['setColor', 'tR', GREEN],
+      ['setColor', 'horizon', BLUE], ['setLineThickness', 'horizon', 5],
+      ['setColor', 'vert', GREY], ['setLineThickness', 'vert', 4],
+      ['setColor', 'seg1', RED], ['setLineThickness', 'seg1', 7], ['setColor', 'seg2', PURPLE], ['setLineThickness', 'seg2', 7],
+      ['setColor', 'seg3', BROWN], ['setLineThickness', 'seg3', 7], ['setColor', 'seg4', MAGENTA], ['setLineThickness', 'seg4', 7],
+      ['setColor', 'tk', RED], ['setColor', 'tik', PURPLE], ['setColor', 'tm', BROWN], ['setColor', 'tim', MAGENTA],
+      ['setColor', 'M1', GREEN], ['setColor', 'M2', GREEN], ['setColor', 'M3', GREEN], ['setColor', 'M4', GREEN],
+      ['setPointSize', 'M1', 4], ['setPointSize', 'M2', 4], ['setPointSize', 'M3', 4], ['setPointSize', 'M4', 4],
+      ['setColor', 'van1', ORANGE], ['setColor', 'van2', ORANGE], ['setColor', 'van3', ORANGE],
+      ['setLineThickness', 'van1', 4], ['setLineThickness', 'van2', 4], ['setLineThickness', 'van3', 4],
+      ['setColor', 'H', ORANGE], ['setPointSize', 'H', 6],
+      ['setColor', 'V1', RED], ['setPointSize', 'V1', 7], ['setColor', 'V2', RED], ['setPointSize', 'V2', 6],
+      ['setColor', 'V3', RED], ['setPointSize', 'V3', 7], ['setColor', 'V4', RED], ['setPointSize', 'V4', 6],
+      ['setFixed', 'F', true], ['setFixed', 'M1', true], ['setFixed', 'M2', true], ['setFixed', 'M3', true], ['setFixed', 'M4', true]]),
+    showIf: { showH: ['H', 'van1', 'van2', 'van3'] },
+    layout: { FoV: [20, 30], showH: [20, 70], info: [755, 520] }
   }
 ];
