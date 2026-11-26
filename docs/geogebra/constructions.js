@@ -152,7 +152,7 @@ module.exports = [
     name: '06-fov-circle-by-hand',
     title: 'Drawing by hand: the 90° FoV delimiter and the inverse pair',
     doc: '02-vanishing-points.md',
-    blurb: 'The mental method from the Gridz retrospective, for someone drawing: a focus point f and a circle of radius R (the 90° FoV delimiter, its points are the 45° landmarks) are all you need. Drag VP1 along the horizon (kept horizontal: the tilt is left out, only distances along it change): its partner VP2 lies on the other side of f, at the inverse distance (k of the way to the circle → 1/k past it; both written on their segments and in the info box). Drag the handle to see the vanishing lines from VP1 and VP2 meeting at any point (the checkbox hides them). The FoV slider sets R against the square page: at 90° the delimiter touches all four sides.',
+    blurb: 'The mental method from the Gridz retrospective, for someone drawing: a focus point f and a circle of radius R (the 90° FoV delimiter, its points are the 45° landmarks) are all you need. Drag VP1 along the horizon (kept horizontal: the tilt is left out, only distances along it change): its partner VP2 lies on the other side of f, at the inverse distance (k circle radii from f → 1/k radii; both written on their segments and in the info box). Drag the handle to see the vanishing lines from VP1 and VP2 meeting at any point (the checkbox hides them). The FoV slider sets R (drawn vertically) against the square page of width C: at 90° the delimiter touches all four sides.',
     view: [-12, 12, -7.5, 7.5],
     steps: [].concat(
       slider('FoV', 30, 150, 90), [
@@ -176,15 +176,20 @@ module.exports = [
       'tik = Text("1/k = " + (1 / k), F + 0.7 (V2 - F) + 0.7 n - 0.8 u)',
       // free handle: vanishing segments from both VPs to it (nothing past the VP or the handle), hidden with the checkbox
       'showH = Checkbox()', ['setValue', 'showH', 1], ['setCaption', 'showH', 'handle and vanishing lines'], ['setLabelVisible', 'showH', true], ['setLabelStyle', 'showH', 3],
+      // C (canvas width) and R written on the drawing, not defined in the text
+      'dimC = Segment((-c, c + 0.6), (c, c + 0.6))', 'tC = Text("C", (-0.15, c + 1.2))',
+      'radR = Segment(F, F + (0, R))', 'tR = Text("R", (0.3, R / 2))',
       'H = (-1.5, -3.5)',
       'van1 = Segment(V1, H)', 'van2 = Segment(V2, H)',
-      'info = Text("FoV = " + FoV + "°   W = page width" + UnicodeToLetter(10) + "R = W / (2 tan(FoV/2)) = " + (R / (2 c)) + " W" + UnicodeToLetter(10) + "VP1 is k = " + k + " of the way to the circle" + UnicodeToLetter(10) + "VP2 is 1/k = " + (1 / k) + " circle radii from f, other side" + UnicodeToLetter(10) + "Object rotation: " + (atan(k) / °) + "°")',
+      'info = Text("FoV = " + FoV + "°" + UnicodeToLetter(10) + "R = C / (2 tan(FoV/2)) = " + (R / (2 c)) + " C" + UnicodeToLetter(10) + "VP1 is k = " + k + " circle radii from f" + UnicodeToLetter(10) + "VP2 is 1/k = " + (1 / k) + " circle radii from f, other side" + UnicodeToLetter(10) + "Object rotation: " + (atan(k) / °) + "°")',
       ['setCaption', 'F', 'f'], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'H', 'handle'], ['setCoords', 'V1', 2.2, 0],
       ['setCaption', 'M1', '45°'], ['setCaption', 'M2', '45°'],
       ['setVisible', 'u', false], ['setVisible', 'n', false]],
       label('fov', '90° FoV delimiter'), [
       ['setColor', 'page', [200, 200, 200]], ['setFilling', 'page', 0.04], ['setLineThickness', 'page', 2],
       ['setColor', 'fov', GREEN], ['setLineThickness', 'fov', 6],
+      ['setColor', 'dimC', [120, 120, 120]], ['setLineThickness', 'dimC', 3], ['setColor', 'tC', [120, 120, 120]],
+      ['setColor', 'radR', GREEN], ['setLineThickness', 'radR', 4], ['setColor', 'tR', GREEN],
       ['setColor', 'horizon', BLUE], ['setLineThickness', 'horizon', 5],
       ['setColor', 'seg1', RED], ['setLineThickness', 'seg1', 7], ['setColor', 'seg2', PURPLE], ['setLineThickness', 'seg2', 7],
       ['setColor', 'tk', RED], ['setColor', 'tik', PURPLE],
