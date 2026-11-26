@@ -205,8 +205,8 @@ module.exports = [
     name: '07-fov-circle-by-hand-3vp',
     title: 'Drawing by hand, full version: tilt and the third vanishing point',
     doc: '02-vanishing-points.md',
-    blurb: 'Model 06 with the full complexity. Drag VP1 anywhere: the horizon through f follows it, so the view can tilt, and VP2 stays on it at the inverse distance (k → 1/k circle radii). The vertical axis is the perpendicular to the horizon at f: drag VP3 along it; its pair VP4 lies on the other side at the inverse distance (m → 1/m radii) and draws no vanishing line. The handle shows the vanishing lines from VP1, VP2 and VP3 (the checkbox hides them). The info box gives the three rotations: rx = atan(m), ry = atan(k), rz = the horizon\'s tilt. The FoV slider sets R (drawn as a radius); the canvas width C is drawn above the page.',
-    view: [-12, 12, -7.5, 7.5],
+    blurb: 'Model 06 with the full complexity. Drag VP1 anywhere: the horizon through f follows it, so the view can tilt, and VP2 stays on it at the inverse distance (k → 1/k circle radii). The vertical axis is the perpendicular to the horizon at f: drag VP4 along it (VP3 is usually far away, so VP4 is the handier one); VP3 lies on the other side at the inverse distance (1/m → m radii). Dragging VP1 only tilts that axis: the distances from f to VP3 and VP4 stay. VP4 draws no vanishing line. The handle shows the vanishing lines from VP1, VP2 and VP3 (the checkbox hides them). The info box gives the three rotations: rx = atan(m), ry = atan(k), rz = the horizon\'s tilt. The FoV slider sets R (drawn as a radius); the canvas width C is drawn above the page.',
+    view: [-12.5, 12.5, -8, 8],
     steps: [].concat(
       slider('FoV', 30, 150, 90), [
       'c = 5',
@@ -225,12 +225,13 @@ module.exports = [
       'horizon = Line(F, V1)',
       'V2 = F - R^2 / d u',
       'M1 = F + R u', 'M2 = F - R u',
-      // vertical axis: perpendicular to the horizon at f; VP3 slides on it, VP4 is its inverse pair
-      'vert = PerpendicularLine(F, horizon)',
-      'V3 = Point(vert)',
-      'd3 = Vector(F, V3) * w',
+      // vertical axis: perpendicular to the horizon at f, built on the unit vector w so a point on it keeps its distance
+      // from f when VP1 moves (only the tilt turns it). VP4 is the handle (VP3 is usually far away); VP3 is its inverse pair
+      'vert = Line(F, F + w)',
+      'V4 = Point(vert)',
+      'd3 = -R^2 / (Vector(F, V4) * w)',
       'm = d3 / R',
-      'V4 = F - R^2 / d3 w',
+      'V3 = F + d3 w',
       'M3 = F + R w', 'M4 = F - R w',
       'rx = atan(m) / °', 'ry = atan(k) / °', 'rz = -atan2(y(u), x(u)) / °',
       // k, 1/k, m, 1/m written on their segments
@@ -246,8 +247,8 @@ module.exports = [
       'H = (-2.5, -2.5)',
       'van1 = Segment(V1, H)', 'van2 = Segment(V2, H)', 'van3 = Segment(V3, H)',
       'info = Text("FoV = " + FoV + "°" + UnicodeToLetter(10) + "R = C / (2 tan(FoV/2)) = " + (R / (2 c)) + " C" + UnicodeToLetter(10) + "Rotation x: rx = atan(m) = " + rx + "°" + UnicodeToLetter(10) + "Rotation y: ry = atan(k) = " + ry + "°" + UnicodeToLetter(10) + "Rotation z: rz = tilt = " + rz + "°")',
-      ['setCaption', 'F', 'f'], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'V3', 'VP3 (drag me)'], ['setCaption', 'V4', 'VP4'], ['setCaption', 'H', 'handle'],
-      ['setCoords', 'V3', 1.15, -6.4],
+      ['setCaption', 'F', 'f'], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'V3', 'VP3'], ['setCaption', 'V4', 'VP4 (drag me)'], ['setCaption', 'H', 'handle'],
+      ['setCoords', 'V4', -0.59, 3.25],
       ['setCaption', 'M1', '45°'], ['setCaption', 'M2', '45°'], ['setCaption', 'M3', '45°'], ['setCaption', 'M4', '45°'],
       ['setVisible', 'u', false], ['setVisible', 'w', false]],
       [['setColor', 'tfov', GREEN]], [
