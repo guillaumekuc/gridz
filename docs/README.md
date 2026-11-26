@@ -8,11 +8,13 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 | [02 · Vanishing points](02-vanishing-points.md) | rx, ry, rz → the four VPs; points at infinity; the station-point construction |
 | [03 · Rays and clipping](03-rays-and-clipping.md) | fans, parallel families, clipping to the canvas, VP cycles |
 | [04 · Inverse problems](04-inverse-problems.md) | Grab, perspective match, reading a grid back from its path; Gridz camera vs a real camera |
+| [05 · Curvilinear perspective](05-curvilinear-perspective.md) | beyond Gridz today: the view sphere, r = R·g(θ) from straight (k = 1) to stereographic (½) and fisheye (0), five/six VPs, compass rules, porting notes |
 
 **Interactive** (open in a browser, no install, same formulas ported to [`gridz-math.js`](interactive/gridz-math.js)):
 
 - [Grid explorer](interactive/grid-explorer.html): sliders for FoV, rx, ry, rz; drag f and the VPs as in Grab mode; shows R and the eye points.
 - [Perspective match](interactive/perspective-match.html): drag guide lines, watch f, FoV and angles being recovered.
+- [Curved grid](interactive/curved-grid.html): the same camera with a curvature dial k (linear → stereographic → fisheye), drag to turn the camera; formulas in [`curved-math.js`](interactive/curved-math.js).
 
 **GeoGebra models**, one geometric problem each (rays and clipping left out): all on [one page](geogebra/index.html), or open the `.ggb` in GeoGebra Classic. Generated from [`constructions.js`](geogebra/constructions.js) by [`build.js`](geogebra/build.js).
 
