@@ -178,7 +178,7 @@ module.exports = [
       'showH = Checkbox()', ['setValue', 'showH', 1], ['setCaption', 'showH', 'handle and vanishing lines'], ['setLabelVisible', 'showH', true], ['setLabelStyle', 'showH', 3],
       'H = (-1.5, -3.5)',
       'van1 = Segment(V1, H)', 'van2 = Segment(V2, H)',
-      'info = Text("FoV = " + FoV + "°   R = c / tan(FoV/2) = " + R + UnicodeToLetter(10) + "VP1 is k = " + k + " of the way to the circle" + UnicodeToLetter(10) + "VP2 is 1/k = " + (1 / k) + " circle radii from f, other side" + UnicodeToLetter(10) + "Object rotation: " + (atan(k) / °) + "°")',
+      'info = Text("FoV = " + FoV + "°   W = page width" + UnicodeToLetter(10) + "R = W / (2 tan(FoV/2)) = " + (R / (2 c)) + " W" + UnicodeToLetter(10) + "VP1 is k = " + k + " of the way to the circle" + UnicodeToLetter(10) + "VP2 is 1/k = " + (1 / k) + " circle radii from f, other side" + UnicodeToLetter(10) + "Object rotation: " + (atan(k) / °) + "°")',
       ['setCaption', 'F', 'f'], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'H', 'handle'], ['setCoords', 'V1', 2.2, 0],
       ['setCaption', 'M1', '45°'], ['setCaption', 'M2', '45°'],
       ['setVisible', 'u', false], ['setVisible', 'n', false]],
@@ -194,6 +194,6 @@ module.exports = [
       ['setColor', 'V1', RED], ['setPointSize', 'V1', 7], ['setColor', 'V2', RED], ['setPointSize', 'V2', 6],
       ['setFixed', 'F', true], ['setFixed', 'M1', true], ['setFixed', 'M2', true]]),
     showIf: { showH: ['H', 'van1', 'van2'] },
-    layout: { FoV: [20, 30], showH: [20, 70], info: [640, 540] }
+    layout: { FoV: [20, 30], showH: [20, 70], info: [640, 520] }
   }
 ];
