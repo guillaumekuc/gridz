@@ -152,7 +152,7 @@ module.exports = [
     name: '06-fov-circle-by-hand',
     title: 'Drawing by hand: the 90° FoV delimiter and the inverse pair',
     doc: '02-vanishing-points.md',
-    blurb: 'The mental method from the Gridz retrospective, for someone drawing: a focus point f and a circle of radius R (the 90° FoV delimiter, its points are the 45° landmarks) are all you need. Drag VP1 anywhere: its partner VP2 lies on the line through f, on the other side, at the inverse distance (k of the way to the circle → 1/k past it; both written on their segments). Drag the handle to see the vanishing lines from VP1 and VP2 meeting at any point (the checkbox hides them). The FoV slider sets R against the square page: at 90° the delimiter touches all four sides.',
+    blurb: 'The mental method from the Gridz retrospective, for someone drawing: a focus point f and a circle of radius R (the 90° FoV delimiter, its points are the 45° landmarks) are all you need. Drag VP1 along the horizon (kept horizontal: the tilt is left out, only distances along it change): its partner VP2 lies on the other side of f, at the inverse distance (k of the way to the circle → 1/k past it; both written on their segments). Drag the handle to see the vanishing lines from VP1 and VP2 meeting at any point (the checkbox hides them). The FoV slider sets R against the square page: at 90° the delimiter touches all four sides.',
     view: [-12, 12, -7.5, 7.5],
     steps: [].concat(
       slider('FoV', 30, 150, 90), [
@@ -161,7 +161,8 @@ module.exports = [
       'R = c / tan(FoV° / 2)',
       'F = (0, 0)',
       'fov = Circle(F, R)',
-      'V1 = (2.2, 0.9)',
+      // VP1 slides on the fixed horizontal horizon: no tilt
+      'V1 = Point(xAxis)',
       'd = Distance(F, V1)',
       'k = d / R',
       'u = UnitVector(Vector(F, V1))',
@@ -178,7 +179,7 @@ module.exports = [
       'H = (-1.5, -3.5)',
       'van1 = Segment(V1, H)', 'van2 = Segment(V2, H)',
       'info = Text("FoV = " + FoV + "°   R = c / tan(FoV/2) = " + R + UnicodeToLetter(10) + "|f VP1| · |f VP2| = " + (d Distance(F, V2)) + " = R² = " + (R^2) + UnicodeToLetter(10) + "box turned by " + (atan(k) / °) + "° from facing the viewer")',
-      ['setCaption', 'F', 'f'], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'H', 'handle (drag me)'],
+      ['setCaption', 'F', 'f'], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'H', 'handle'], ['setCoords', 'V1', 2.2, 0],
       ['setCaption', 'M1', '45°'], ['setCaption', 'M2', '45°'],
       ['setVisible', 'u', false], ['setVisible', 'n', false]],
       label('fov', '90° FoV delimiter'), [
