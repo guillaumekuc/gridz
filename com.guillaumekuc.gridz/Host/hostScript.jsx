@@ -9,6 +9,7 @@ CONSTANTS
 	var PRINT_STROKE_WIDTH   = 0.5;   // px stroke width for printed grid layers
 	var BEZIER_CIRCLE_RATIO  = 0.552284749831; // cubic Bézier approximation of a circular arc
 	var NEAR_ZERO_EPSILON    = 0.0001; // threshold for treating a float as zero
+	var ANGLE_EPSILON        = 0.01 * Math.PI / 180; // 0.01°: angles this close count as equal (VP at f or at infinity)
 
 /* ----------------------------------------------------------------
 VARIABLES
@@ -535,25 +536,25 @@ FUNCTIONS
 		var vpArray = [focusPointSubPath, leftPointSubPath, topPointSubPath, rightPointSubPath, bottomPointSubPath];
 
 		// emit Rays from VP or draw paralell lines at an angle if VP located at infinite distance.
-		if (r.y.rad==0 || r.y.rad==Math.PI || r.y.rad==-Math.PI){
+		if (isAngle(r.y.rad, 0) || isAngle(r.y.rad, Math.PI) || isAngle(r.y.rad, -Math.PI)){
 			var lVPRays = paralellRaysTracing(r.z.rad);
 		} else {
 			var lVPRays = rayTracing(lVP.x.px, lVP.y.px);
 		}
 	   	
-	   	if (r.x.rad==0 || r.x.rad==Math.PI || r.x.rad==-Math.PI){
+	   	if (isAngle(r.x.rad, 0) || isAngle(r.x.rad, Math.PI) || isAngle(r.x.rad, -Math.PI)){
 			var tVPRays = paralellRaysTracing(r.z.rad+Math.PI/2);
 		} else {
 			var tVPRays = rayTracing(tVP.x.px, tVP.y.px);
 		} 
 
-		if (r.y.rad==Math.PI/2 || r.y.rad==-Math.PI/2){
+		if (isAngle(r.y.rad, Math.PI/2) || isAngle(r.y.rad, -Math.PI/2)){
 			var rVPRays = paralellRaysTracing(r.z.rad);
 		} else {
 	    	var rVPRays = rayTracing(rVP.x.px, rVP.y.px);
 		}
 
-		if (r.x.rad==Math.PI/2 || r.x.rad==-Math.PI/2){
+		if (isAngle(r.x.rad, Math.PI/2) || isAngle(r.x.rad, -Math.PI/2)){
 	    	var bVPRays = paralellRaysTracing(r.z.rad+Math.PI/2);
 	    } else {
 	    	var bVPRays = rayTracing(bVP.x.px, bVP.y.px);
@@ -603,6 +604,22 @@ FUNCTIONS
 		return rad * 180 / Math.PI;
 	}
 
+	// Angles compared with a tolerance: after a Grab they come from atan, never exactly 0 or ±90°.
+	function isAngle(a, target)
+	{
+		return Math.abs(a - target) < ANGLE_EPSILON;
+	}
+
+	// rx and rx ± 180° give the same grid: keep the one closest to the previous value, within ±180°.
+	function nearestHalfTurn(a, previous)
+	{
+		while (a - previous > Math.PI/2) a -= Math.PI;
+		while (a - previous < -Math.PI/2) a += Math.PI;
+		if (a > Math.PI + ANGLE_EPSILON) a -= 2 * Math.PI;
+		if (a < -Math.PI - ANGLE_EPSILON) a += 2 * Math.PI;
+		return a;
+	}
+
 	function calculateCanvasUnit()
 	{
 		if (fov.axis == 'h')
@@ -629,33 +646,33 @@ FUNCTIONS
 		radius.px = radiusUnit;
 
 		// calculate points to focus point distances
-		if(r.y.rad==0){
+		if(isAngle(r.y.rad, 0)){
 			lVP.d.radiusUnit=-Infinity;
-		} else if (r.y.rad == Math.PI || r.y.rad==-Math.PI){
+		} else if (isAngle(r.y.rad, Math.PI) || isAngle(r.y.rad, -Math.PI)){
 			lVP.d.radiusUnit=Infinity;
 		} else {
 			lVP.d.radiusUnit= Math.tan(r.y.rad - Math.PI/2);
 		}
 		
-		if(r.x.rad==0){
+		if(isAngle(r.x.rad, 0)){
 			tVP.d.radiusUnit=-Infinity;
-		} else if (r.x.rad == Math.PI || r.x.rad==-Math.PI){
+		} else if (isAngle(r.x.rad, Math.PI) || isAngle(r.x.rad, -Math.PI)){
 			tVP.d.radiusUnit=Infinity;
 		} else {
 			tVP.d.radiusUnit= Math.tan(r.x.rad - Math.PI/2);
 		}
 		
-		if(r.y.rad==Math.PI/2){
+		if(isAngle(r.y.rad, Math.PI/2)){
 			rVP.d.radiusUnit= Infinity;
-		} else if (r.y.rad==-Math.PI/2) {
+		} else if (isAngle(r.y.rad, -Math.PI/2)) {
 			rVP.d.radiusUnit= -Infinity;
 		} else {
 			rVP.d.radiusUnit= Math.tan(r.y.rad);
 		}
 
-		if(r.x.rad==Math.PI/2){
+		if(isAngle(r.x.rad, Math.PI/2)){
 			bVP.d.radiusUnit= Infinity;
-		} else if (r.x.rad==-Math.PI/2) {
+		} else if (isAngle(r.x.rad, -Math.PI/2)) {
 			bVP.d.radiusUnit= -Infinity;
 		} else {
 			bVP.d.radiusUnit= Math.tan(r.x.rad);	
@@ -695,8 +712,8 @@ FUNCTIONS
 	 	var minOffset = undefined;
 
 	 	// Calculate the slope of the rays
-	 	if (radAngle==Math.PI/2){ var slope = Infinity;} 
-	 	else if (radAngle==-Math.PI/2){ var slope = -Infinity;} 
+	 	// vertical rays: radAngle is rz + 90°, so ±90° or 270°; test the cosine, not the angle
+	 	if (Math.abs(Math.cos(radAngle)) < Math.sin(ANGLE_EPSILON)){ var slope = Infinity;} 
 	 	else 
 	 	{
 	 		var slope = Math.tan(radAngle);
@@ -871,16 +888,19 @@ FUNCTIONS
 		var maxAngle = {};
 		var numberOfRays= undefined;
 		var originalMinAngle = {};
+		var skipLastRay = false;
 		
 
 		if (0 <= x && x <= canvas.w && 0 <= y && y <= canvas.h)
 		// variable definitions if point is located within canvas area.
 		{
-			//rays will be emited in all directions every 5°.
-			deltaAngle.deg = 360;
+			//rays will be emited in all directions every 5°. Each ray is drawn as a full line across the canvas,
+			//so 180° covers every direction; the ray at 180° is the same line as the one at 0° and is skipped.
+			deltaAngle.deg = 180;
 			minAngle.deg = 0;
-			maxAngle.deg = 360;
-			numberOfRays = maxNumberOfRays;
+			maxAngle.deg = 180;
+			numberOfRays = maxNumberOfRays/2;
+			skipLastRay = true;
 			originalMinAngle.deg = 0;
 		} 
 		else
@@ -926,7 +946,7 @@ FUNCTIONS
 		var incr = deltaAngle.deg/numberOfRays;
 
 
-		for(var i =numberOfRays; i>=0; i--)
+		for(var i = skipLastRay ? numberOfRays - 1 : numberOfRays; i>=0; i--)
 		// Loop calculates where each ray intersects with the canvas and define coordinates for 2 points for each segment.
 		{
 			var angle = {};
@@ -1885,8 +1905,8 @@ FUNCTIONS
 				r.z.deg = Math.round(deg(r.z.rad));
 
 				//Find r.y
-				r.y.rad = Math.atan(l$VP.d.radiusUnit) + Math.PI/2;
-				r.y.deg = deg(r.y.rad);
+				r.y.rad = nearestHalfTurn(Math.atan(l$VP.d.radiusUnit) + Math.PI/2, r.y.rad);
+				r.y.deg = Math.round(deg(r.y.rad));
 
 				//r.x unchanged
 			} 
@@ -1932,8 +1952,8 @@ FUNCTIONS
 				r.z.deg = Math.round(deg(r.z.rad));
 
 				//Find r.x
-				r.x.rad = Math.atan(t$VP.d.radiusUnit) + Math.PI/2;
-				r.x.deg = deg(r.x.rad);
+				r.x.rad = nearestHalfTurn(Math.atan(t$VP.d.radiusUnit) + Math.PI/2, r.x.rad);
+				r.x.deg = Math.round(deg(r.x.rad));
 
 				//r.y unchanged
 			} 
@@ -1971,7 +1991,7 @@ FUNCTIONS
 				r.z.deg = Math.round(deg(r.z.rad));
 
 				//Find r.y
-				r.y.rad = Math.atan(r$VP.d.radiusUnit);
+				r.y.rad = nearestHalfTurn(Math.atan(r$VP.d.radiusUnit), r.y.rad);
 				r.y.deg = Math.round(deg(r.y.rad));
 
 				//r.x unchanged
@@ -2015,7 +2035,7 @@ FUNCTIONS
 				r.z.deg = Math.round(deg(r.z.rad));
 
 				//Find r.x
-				r.x.rad = Math.atan(b$VP.d.radiusUnit);
+				r.x.rad = nearestHalfTurn(Math.atan(b$VP.d.radiusUnit), r.x.rad);
 				r.x.deg = Math.round(deg(r.x.rad));
 
 				//r.y unchanged
