@@ -26,7 +26,7 @@ After it, the horizon axis is the x′ axis and the vertical axis the y′ axis;
 
 Because R is fixed and $d_l d_r = -R^2$, **the partner VP jumps**: drag lVP closer to f and rVP flies out. That is the model's constraint at work, not a bug. Users who want to move two VPs freely are asking to change FoV, which only perspective match does.
 
-**Quirk:** `arctan` returns (−90°, 90°), so rx from bVP lands in (−90°, 90°) and from tVP in (0°, 180°). Both describe the same grid (period 180°), but the panel number can jump.
+`arctan` returns (−90°, 90°), so rx from bVP lands in (−90°, 90°) and from tVP in (0°, 180°). Both describe the same grid (period 180°); `nearestHalfTurn()` picks the one closest to the previous value (within ±180°), so the panel number does not jump. **Fixed (was a quirk):** it used to jump by 180°.
 
 ## Perspective match
 

@@ -49,7 +49,7 @@ So rz rolls the camera, ry turns the horizontal pair, rx turns the vertical pair
 | tVP | $r_x \in \{0, \pm180°\}$ | $r_z + 90°$ |
 | bVP | $r_x = \pm 90°$ | $r_z + 90°$ |
 
-**Quirk:** these tests compare radians with `==` (`r.y.rad == Math.PI/2`). Panel input is integer degrees converted exactly, so it works there. After a Grab, `construct()` runs on the raw radians from `atan`, so 89.9999° slips past the test and gives a VP ~10¹⁵ px away, drawn as a fan of nearly parallel lines. Visually close, numerically fragile. Grab also sends unrounded degrees to the panel for lVP and tVP (`hostScript.jsx:1889`, `:1936`) but rounded ones for rVP and bVP. A tolerance in the test would fix both.
+These tests use `isAngle(a, target)`: equal within `ANGLE_EPSILON` (0.01°). **Fixed (was a quirk):** they used to compare radians with `==`, so after a Grab (raw radians from `atan`) 89.9999° slipped past and gave a VP ~10¹⁵ px away. Grab now also rounds the degrees it sends to the panel for every VP (it used to skip lVP and tVP).
 
 When $d$ is ±∞ and a coordinate multiplies it by 0 (e.g. $\sin 0$), JavaScript gives NaN; the code then falls back to f's coordinate (`if (isNaN(...)) lVP.x.px = f.x.px`). The VP path point is stored at ±Infinity otherwise.
 

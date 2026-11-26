@@ -22,12 +22,15 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 4. Each pair is two directions at right angles in 3D: **rVP = R·tan(ry)**, **lVP = −R·cot(ry)** from f, so **dl·dr = −R²**. Same for bVP/tVP with rx.
 5. Three of the four VPs are drawn (the "VP cycle"), each as a fan of lines, or as parallels when it is at infinity.
 
-## Known quirks (found while documenting)
+## Quirks found while documenting
 
-Details and line numbers in each doc.
+Fixed in the plugin and in `gridz-math.js` (details in each doc):
 
-- **Focal length always uses the 36×24 mm diagonal** (43.27 mm), whatever the FoV axis. A focal length matches the photo's lens only when the FoV axis is the diagonal (`k`). → [01](01-camera-and-fov.md#focal-length)
-- **A VP inside the canvas draws every line twice**: its fan spans 360° but each ray is drawn as a full line across the canvas. → [03](03-rays-and-clipping.md#fan-from-a-finite-vp)
-- **Points at infinity are found by exact float equality** on radians (`r.y.rad == Math.PI/2`). Fine for integer degrees typed in the panel; after a Grab the raw radians are used, so a near-90° angle gives a huge finite VP instead of parallels. → [02](02-vanishing-points.md#points-at-infinity)
-- **rx and rx ± 180° give the same grid**; Grab returns rx in (0°, 180°) from tVP and (−90°, 90°) from bVP, so the panel value can jump by 180° with no visible change. → [04](04-inverse-problems.md#grab)
+- **Focal length** now uses the film-frame side of the FoV axis (36 mm `h`, 24 mm `v`, 43.27 mm `k`); it always used the diagonal. → [01](01-camera-and-fov.md#focal-length)
+- **A VP inside the canvas** drew every line twice (fan over 360°); now 180°. → [03](03-rays-and-clipping.md#fan-from-a-finite-vp)
+- **Points at infinity** were found by exact float equality on radians, so near-90° angles after a Grab gave a huge finite VP; now a 0.01° tolerance. Grab also rounds the panel degrees for every VP. → [02](02-vanishing-points.md#points-at-infinity)
+- **rx ± 180° jump** after a Grab: the new angle now stays the one closest to the previous value. → [04](04-inverse-problems.md#grab)
+
+Not a bug, by design:
+
 - **Gridz's camera is not a physical camera** once three VPs are finite: f sits on the horizon, not at the orthocentre of the VP triangle. The grid itself is a valid three-point perspective; the reported FoV and f are not those of a real lens. → [04](04-inverse-problems.md#gridz-camera-vs-a-real-camera)

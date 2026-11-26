@@ -34,10 +34,12 @@ So the grid does not move; only the number shown changes. With the lock off, FoV
 
 ## Focal length
 
-`fovToF()` / `fToFov()` (`model.js:179`, `:195`) use the 35 mm film frame, 36 × 24 mm, diagonal $k = \sqrt{36^2+24^2} \approx 43.27$ mm:
+`fovToF()` / `fToFov()` (`model.js:179`, `:195`) use the 35 mm film frame, 36 × 24 mm, and its extent $k$ along the FoV axis (`filmFrameFor()`): 36 mm for `h`, 24 mm for `v`, the diagonal $\sqrt{36^2+24^2} \approx 43.27$ mm for `k`:
 
 $$f_{mm} = \frac{k}{2\tan(\text{FoV}/2)} \qquad \text{FoV} = 2\arctan\frac{k}{2 f_{mm}}$$
 
-**Quirk:** $k$ is the diagonal whatever the FoV axis. A real lens of $f_{mm}$ on full frame has a horizontal FoV of $2\arctan(36/2f_{mm})$, not the formula above. So the focal length agrees with the photo's lens only with FoV axis `k` (and a canvas cropped like full frame). A fix: use 36 for `h`, 24 for `v`, 43.27 for `k`.
+So with the FoV lock on, switching the axis keeps R and the focal length; only the FoV number changes.
+
+**Fixed (was a quirk):** $k$ used to be the diagonal whatever the FoV axis, so the focal length matched a real lens only with FoV axis `k`.
 
 FoV 0 is shown as focal length ∞.

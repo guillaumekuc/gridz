@@ -6,6 +6,16 @@
 (function (global) {
   'use strict';
   var D2R = Math.PI / 180;
+  var ANGLE_EPS = 0.01; // degrees: as ANGLE_EPSILON in hostScript.jsx
+  function near(a, b) { return Math.abs(a - b) < ANGLE_EPS; }
+  // rx and rx ± 180° give the same grid: keep the one closest to the previous value (hostScript nearestHalfTurn()).
+  function nearestHalfTurn(a, prev) {
+    while (a - prev > 90) a -= 180;
+    while (a - prev < -90) a += 180;
+    if (a > 180 + ANGLE_EPS) a -= 360;
+    if (a < -180 - ANGLE_EPS) a += 360;
+    return a;
+  }
 
   // calculateCanvasUnit(): the half-extent the FoV is measured across.
   function canvasUnit(s) {
@@ -23,10 +33,10 @@
   function distances(s) {
     var ry = s.ry, rx = s.rx;
     return {
-      l: ry === 0 ? -Infinity : (Math.abs(ry) === 180 ? Infinity : Math.tan((ry - 90) * D2R)),
-      r: ry === 90 ? Infinity : (ry === -90 ? -Infinity : Math.tan(ry * D2R)),
-      t: rx === 0 ? -Infinity : (Math.abs(rx) === 180 ? Infinity : Math.tan((rx - 90) * D2R)),
-      b: rx === 90 ? Infinity : (rx === -90 ? -Infinity : Math.tan(rx * D2R))
+      l: near(ry, 0) ? -Infinity : (near(Math.abs(ry), 180) ? Infinity : Math.tan((ry - 90) * D2R)),
+      r: near(ry, 90) ? Infinity : (near(ry, -90) ? -Infinity : Math.tan(ry * D2R)),
+      t: near(rx, 0) ? -Infinity : (near(Math.abs(rx), 180) ? Infinity : Math.tan((rx - 90) * D2R)),
+      b: near(rx, 90) ? Infinity : (near(rx, -90) ? -Infinity : Math.tan(rx * D2R))
     };
   }
 
@@ -62,9 +72,9 @@
 
   // rayTracing(x,y): a fan of lines through a finite VP.
   function fan(x, y, w, h, maxRays) {
-    var minA, dA, n;
+    var minA, dA, n, first;
     if (x >= 0 && x <= w && y >= 0 && y <= h) {
-      minA = 0; dA = 360; n = maxRays;            // inside: full turn (lines repeat after 180°)
+      minA = 0; dA = 180; n = maxRays / 2;        // inside: full lines, so 180° covers every direction
     } else {
       function slope(dy, dx) {
         return Math.abs(dx) < 1e-4 ? (dy >= 0 ? Math.PI / 2 : -Math.PI / 2) : Math.atan(dy / dx);
@@ -75,8 +85,9 @@
       var mx = Math.max(tl, tr, bl, br), mn = Math.min(tl, tr, bl, br);
       minA = mn / D2R; dA = (mx - mn) / D2R; n = maxRays / 2;
     }
+    first = dA === 180 ? n - 1 : n;               // the 180° ray is the 0° line again
     var out = [], inc = dA / n;
-    for (var i = n; i >= 0; i--) {
+    for (var i = first; i >= 0; i--) {
       var a = (minA + i * inc) * D2R;
       var seg = clipLine(x, y, Math.cos(a), Math.sin(a), w, h);
       if (seg) out.push(seg);
@@ -107,10 +118,10 @@
   function families(s) {
     var vp = vanishingPoints(s), z = s.rz * D2R, n = s.rays || 72;
     var atInf = {
-      l: s.ry === 0 || Math.abs(s.ry) === 180,
-      t: s.rx === 0 || Math.abs(s.rx) === 180,
-      r: Math.abs(s.ry) === 90,
-      b: Math.abs(s.rx) === 90
+      l: near(s.ry, 0) || near(Math.abs(s.ry), 180),
+      t: near(s.rx, 0) || near(Math.abs(s.rx), 180),
+      r: near(Math.abs(s.ry), 90),
+      b: near(Math.abs(s.rx), 90)
     };
     var angle = { l: z, r: z, t: z + Math.PI / 2, b: z + Math.PI / 2 };
     var res = {};
@@ -140,11 +151,11 @@
     if (key === 'l' || key === 'r') {
       d = Math.sign(q.x) * Math.hypot(q.x, q.y);
       dz = Math.asin(q.y / d);
-      n.ry = (Math.atan(d / R) + (key === 'l' ? Math.PI / 2 : 0)) / D2R;
+      n.ry = nearestHalfTurn((Math.atan(d / R) + (key === 'l' ? Math.PI / 2 : 0)) / D2R, s.ry);
     } else {
       d = Math.sign(q.y) * Math.hypot(q.x, q.y);
       dz = (q.y < 0 ? 1 : -1) * Math.sign(q.x) * Math.acos(q.y / d);
-      n.rx = (Math.atan(d / R) + (key === 't' ? Math.PI / 2 : 0)) / D2R;
+      n.rx = nearestHalfTurn((Math.atan(d / R) + (key === 't' ? Math.PI / 2 : 0)) / D2R, s.rx);
     }
     if (!isFinite(dz)) dz = 0;
     n.rz = wrapRad(z + dz) / D2R;
@@ -182,6 +193,6 @@
   global.GridzMath = {
     canvasUnit: canvasUnit, radius: radius, distances: distances,
     vanishingPoints: vanishingPoints, families: families, fan: fan, parallels: parallels,
-    clipLine: clipLine, grab: grab, cross: cross, match: match, CYCLES: CYCLES
+    clipLine: clipLine, grab: grab, nearestHalfTurn: nearestHalfTurn, cross: cross, match: match, CYCLES: CYCLES
   };
 })(this);

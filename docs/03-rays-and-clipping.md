@@ -27,7 +27,7 @@ Each cycle is one VP of a pair plus both VPs of the other pair: a three-point pe
 
 `rayTracing(x, y)`:
 
-**VP inside the canvas.** Angles 0°, 5°, … 360° (for 72). Each angle gives a full line across the canvas (see clipping), so the line at $a$ and the one at $a + 180°$ are the same. **Quirk: every line is drawn twice** (73 subpaths for 36 distinct lines). Spanning 180° with n/2 steps would give the same picture with half the path points.
+**VP inside the canvas.** Angles 0°, 5°, … 175° (for 72): n/2 steps over 180°, the 180° ray skipped. Each angle gives a full line across the canvas (see clipping), so the line at $a$ and the one at $a + 180°$ are the same. **Fixed (was a quirk):** the fan used to span 360° with n steps, drawing every line twice (73 subpaths for 36 distinct lines).
 
 **VP outside the canvas.** Only the angles that hit the canvas matter. For each corner $c$, the slope angle $\arctan\frac{y - c_y}{x - c_x}$; rays sweep from the smallest to the largest. `atan` returns (−90°, 90°), i.e. a line's direction modulo 180°. That breaks when the VP is straight above or below the canvas (the corner angles straddle ±90°), so the code adds 180° to the two corners on one side:
 
