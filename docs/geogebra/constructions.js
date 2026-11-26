@@ -205,7 +205,7 @@ module.exports = [
     name: '07-fov-circle-by-hand-3vp',
     title: 'Drawing by hand, full version: tilt and the third vanishing point',
     doc: '02-vanishing-points.md',
-    blurb: 'Model 06 with the full complexity. It starts untilted (VP1–VP2 horizontal). Drag VP1 anywhere: the horizon through f follows it, so the view can tilt, and VP2 stays on it at the inverse distance (k → 1/k circle radii). The vertical axis is the perpendicular to the horizon at f: drag VP4 along it (VP3 is usually far away, so VP4 is the handier one); VP3 lies on the other side at the inverse distance (1/m → m radii). Dragging VP1 only tilts that axis: the distances from f to VP3 and VP4 stay. VP4 draws no vanishing line. The handle shows the vanishing lines from VP1, VP2 and VP3 (the checkbox hides them). The info box gives the three rotations: rx = atan(m), ry = atan(k), rz = the horizon\'s tilt. The FoV slider sets R (drawn as a radius); the canvas width C is drawn above the page.',
+    blurb: 'Model 06 with the full complexity. It starts untilted (VP1–VP2 horizontal) with VP3 far off the page at rx = 80°. Drag VP1 anywhere: the horizon through f follows it, so the view can tilt, and VP2 stays on it at the inverse distance (k → 1/k circle radii). The vertical axis is the perpendicular to the horizon at f: drag VP4 along it (VP3 is usually far away, so VP4 is the handier one); VP3 lies on the other side at the inverse distance (1/m → m radii). Dragging VP1 only tilts that axis: the distances from f to VP3 and VP4 stay. VP4 draws no vanishing line. The handle shows the vanishing lines from VP1, VP2 and VP3 (the checkbox hides them). The info box gives the three rotations: rx = atan(m), ry = atan(k), rz = the horizon\'s tilt. The FoV slider sets R (drawn as a radius); the canvas width C is drawn above the page.',
     view: [-12.5, 12.5, -8, 8],
     steps: [].concat(
       slider('FoV', 30, 150, 90), [
@@ -236,10 +236,10 @@ module.exports = [
       'rx = atan(m) / °', 'ry = atan(k) / °', 'rz = -atan2(y(u), x(u)) / °',
       // k, 1/k, m, 1/m written on their segments
       'seg1 = Segment(F, V1)', 'seg2 = Segment(F, V2)', 'seg3 = Segment(F, V3)', 'seg4 = Segment(F, V4)',
-      'tk = Text("k = " + abs(k), Midpoint(F, V1) - 0.9 w - 0.5 u)',
+      'tk = Text("k = " + abs(k), Midpoint(F, V1) - 0.45 w - 0.5 u)',
       'tik = Text("1/k = " + abs(1 / k), F + 0.6 (V2 - F) - 0.9 w)',
       'tm = Text("m = " + abs(m), Midpoint(F, V3) + 0.3 u)',
-      'tim = Text("1/m = " + abs(1 / m), Midpoint(F, V4) + 0.3 u)',
+      'tim = Text("1/m = " + abs(1 / m), Midpoint(F, V4) - 2.4 u)',
       // free handle: vanishing segments from VP1, VP2 and VP3 (none from VP4), hidden with the checkbox
       'showH = Checkbox()', ['setValue', 'showH', 1], ['setCaption', 'showH', 'handle and vanishing lines'], ['setLabelVisible', 'showH', true], ['setLabelStyle', 'showH', 3],
       'dimC = Segment((-c, c + 0.6), (c, c + 0.6))', 'tC = Text("C", (-0.15, c + 1.2))',
@@ -248,7 +248,7 @@ module.exports = [
       'van1 = Segment(V1, H)', 'van2 = Segment(V2, H)', 'van3 = Segment(V3, H)',
       'info = Text("FoV = " + FoV + "°" + UnicodeToLetter(10) + "R = C / (2 tan(FoV/2)) = " + (R / (2 c)) + " C" + UnicodeToLetter(10) + "Rotation x: rx = atan(m) = " + rx + "°" + UnicodeToLetter(10) + "Rotation y: ry = atan(k) = " + ry + "°" + UnicodeToLetter(10) + "Rotation z: rz = tilt = " + rz + "°")',
       ['setCaption', 'F', 'f'], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'V3', 'VP3'], ['setCaption', 'V4', 'VP4 (drag me)'], ['setCaption', 'H', 'handle'],
-      ['setCoords', 'V4', 0, 3.3],
+      ['setCoords', 'V4', 0, 0.88163], // R / tan 80° at FoV 90: VP3 starts far away, rx = 80°
       ['setCaption', 'M1', '45°'], ['setCaption', 'M2', '45°'], ['setCaption', 'M3', '45°'], ['setCaption', 'M4', '45°'],
       ['setVisible', 'u', false], ['setVisible', 'w', false]],
       [['setColor', 'tfov', GREEN]], [
