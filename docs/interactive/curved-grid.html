@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gridz Curved Grid</title>
+<style>
+  :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1f; --mute:#6b6b70; --line:#d8d8dc;
+    --canvas:#ffffff; --l:#d9480f; --r:#1971c2; --t:#2f9e44; --f:#111; --aux:#e8590c; --ghost:#adb5bd; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#141416; --panel:#1d1d20; --ink:#ececf0;
+    --mute:#9a9aa2; --line:#34343a; --canvas:#232327; --l:#ff8a50; --r:#5aa9ff; --t:#5fd47a; --f:#f2f2f2; --aux:#ffa94d; --ghost:#5c5f66; } }
+  :root[data-theme="dark"] { --bg:#141416; --panel:#1d1d20; --ink:#ececf0; --mute:#9a9aa2; --line:#34343a;
+    --canvas:#232327; --l:#ff8a50; --r:#5aa9ff; --t:#5fd47a; --f:#f2f2f2; --aux:#ffa94d; --ghost:#5c5f66; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding:20px 16px 4px; max-width:1280px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; } header p { margin:0; color:var(--mute); }
+  main { display:grid; grid-template-columns: 330px 1fr; gap:16px; padding:16px; max-width:1280px; margin:0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  label.s { display:grid; grid-template-columns: 70px 1fr 60px; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
+  label.s output { text-align:right; font-variant-numeric: tabular-nums; }
+  select { width:100%; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:3px; }
+  input[type=range] { width:100%; }
+  .row { display:grid; grid-template-columns: 70px 1fr; gap:8px; align-items:center; margin:6px 0; font-size:14px; }
+  .presets { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 8px 78px; }
+  .presets button { font:inherit; font-size:12px; padding:2px 8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; }
+  table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric: tabular-nums; margin-top:10px; }
+  td { padding:2px 4px; border-top:1px solid var(--line); } td:last-child { text-align:right; }
+  svg { width:100%; height:auto; display:block; background:var(--bg); border-radius:10px; touch-action:none; cursor:move; }
+  .handle { cursor:grab; }
+  .hint { color:var(--mute); font-size:13px; }
+  article { max-width:860px; margin:0 auto; padding:0 16px 40px; }
+  article h2 { font-size:18px; margin-top:28px; }
+  code, .m { font-family: ui-monospace, Consolas, monospace; font-size:13px; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  .check { display:flex; gap:6px; align-items:center; font-size:14px; margin:6px 0; }
+  .check label { margin:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gridz curved grid</h1>
+  <p>Same camera as the grid explorer, one step changed: how the view sphere is flattened onto the page. Slide <b>k</b> from 1 (Gridz today) to 0 (fisheye). Drag the grid to turn the camera, drag f to move it.</p>
+</header>
+<main>
+  <section class="panel" aria-label="Controls">
+    <label class="s">k <input id="k" type="range" min="0" max="1" step="0.01" value="0.5"><output id="kO"></output></label>
+    <div class="presets"><button data-k="1">linear 1</button><button data-k="0.75">0.75</button><button data-k="0.5">stereo ½</button><button data-k="0">fisheye 0</button></div>
+    <label class="s">FoV <input id="fov" type="range" min="10" max="360" value="140"><output id="fovO"></output></label>
+    <label class="s">rx <input id="rx" type="range" min="-90" max="90" value="15"><output id="rxO"></output></label>
+    <label class="s">ry <input id="ry" type="range" min="-180" max="180" value="35"><output id="ryO"></output></label>
+    <label class="s">rz <input id="rz" type="range" min="-180" max="180" value="0"><output id="rzO"></output></label>
+    <div class="row">Lines <select id="n"><option>12</option><option selected>24</option><option>36</option><option>48</option></select></div>
+    <div class="row">Canvas <select id="size"><option value="1600x1000">1600 × 1000</option><option value="1000x1000">1000 × 1000</option><option value="1000x1600">1000 × 1600</option></select></div>
+    <div class="check"><input id="ghost" type="checkbox"><label for="ghost">Linear grid behind (same R at f)</label></div>
+    <div class="check"><input id="rings" type="checkbox" checked><label for="rings">Rings: R, 90° from f, edge of the sphere</label></div>
+    <div class="check"><input id="anti" type="checkbox" checked><label for="anti">Anti-VPs (r′ l′ t′, the other end of each line)</label></div>
+    <div class="check"><input id="compass" type="checkbox"><label for="compass">Compass centres (exact at k = ½)</label></div>
+    <table id="read"></table>
+    <p class="hint">Drag empty space: left/right turns the box (ry), up/down tilts the camera (rx). FoV is the angle across the canvas width; above 180° only k &lt; ½ can show it.</p>
+  </section>
+  <section aria-label="Grid">
+    <svg id="svg" role="img" aria-label="Curved perspective grid on the canvas"></svg>
+  </section>
+</main>
+<article>
+  <h2>What changed from the straight grid</h2>
+  <p>In the grid explorer every VP sits at <span class="m">R·tan θ</span> from f, θ being the angle between that direction and the line of sight. Here it sits at <span class="m">R·g(θ)</span>, with <span class="m">g(θ) = tan(kθ)/k</span>. Nothing else changes: the camera (rx, ry, rz) turns the box the same way, f is still where the line of sight lands, and near f all values of k agree (they all start with slope R), so the middle of the picture looks the same. The curvature grows towards the edge.</p>
+  <ul>
+    <li><b>k = 1</b>: <span class="m">tan θ</span>, linear perspective, Gridz today. Lines straight, FoV &lt; 180°, things stretch near the edge.</li>
+    <li><b>k = ½</b>: <span class="m">2 tan(θ/2)</span>, stereographic. Every straight line becomes an exact <b>circle</b> (compass-drawable), angles are kept, FoV &lt; 360°.</li>
+    <li><b>k = 0</b>: <span class="m">θ</span>, equidistant fisheye. Equal angles, equal distances from f; lines are curves close to circles (not exact); the whole sphere fits in a disc of radius πR.</li>
+  </ul>
+  <h2>Why lines curve</h2>
+  <p>A 3D line, seen from the eye, sweeps a half great circle on the view sphere, from its VP to the opposite point (its anti-VP). Linear perspective is the one map that turns great circles into straight lines (the plane of the circle cuts the picture plane in a line). Any other <span class="m">g</span> bends them. Each colour is one family of parallel lines: they all share the same VP and the same anti-VP, now both on the page when the FoV is wide enough. Three families × two ends = up to six VPs: with k = 0 and FoV 180°, looking straight along one box axis, you get the classic five-point fisheye (four VPs on the 90° ring, one at f).</p>
+  <h2>Rules you can draw by hand</h2>
+  <p><b>Linear</b>: two VPs of directions at 90° multiply to R² (<span class="m">dl·dr = R²</span>, the 90° FoV circle). <b>Stereographic</b>: a VP and its anti-VP are on opposite sides of f and multiply to (2R)², the same inverse-distance rule on a circle twice as big; the ring at 2R is where the 90° directions land. Every line of a family is a circle through its VP and anti-VP, and it crosses the 2R ring at the two ends of a diameter. <b>Equidistant</b>: a VP and its anti-VP add up to πR.</p>
+  <p>Full derivation and the link to Kim Jung Gi's look: <code>docs/05-curvilinear-perspective.md</code>.</p>
+</article>
+<script src="curved-math.js"></script>
+<script>
+(function () {
+  var C = window.CurvedMath, $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg', svg = $('svg');
+  var s = { w: 1600, h: 1000, fx: 800, fy: 500, k: 0.5, fov: 140, rx: 15, ry: 35, rz: 0, n: 24 };
+  // ?k=0&fov=180&rx=0&ry=0 sets the start values (links from the docs)
+  new URLSearchParams(location.search).forEach(function (v, key) { if (key in s && isFinite(+v)) s[key] = +v; });
+  if ($('size').querySelector('option[value="' + s.w + 'x' + s.h + '"]')) $('size').value = s.w + 'x' + s.h;
+  var colors = { r: 'var(--r)', l: 'var(--l)', t: 'var(--t)' }, view, R;
+
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var a in attrs) e.setAttribute(a, attrs[a]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function fmt(v, n) { return !isFinite(v) ? '∞' : v.toFixed(n == null ? 0 : n); }
+  function pathOf(lines) {
+    var lim = 50 * (view.w + view.h), d = '';
+    lines.forEach(function (L) {
+      var pen = false;
+      L.forEach(function (p) {
+        if (Math.abs(p[0]) > lim || Math.abs(p[1]) > lim) { pen = false; return; }
+        d += (pen ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); pen = true;
+      });
+    });
+    return d;
+  }
+
+  function draw() {
+    s.fov = Math.min(s.fov, Math.floor(C.maxFov(s.k)));
+    view = { x: -0.6 * s.w, y: -0.6 * s.h, w: 2.2 * s.w, h: 2.2 * s.h };
+    svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '));
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var u = view.w / 900, cu = s.w / 2;
+    R = C.radius(cu, s.fov, s.k);
+    var defs = el('defs', {}), cp = el('clipPath', { id: 'v' }, defs);
+    el('rect', { x: view.x, y: view.y, width: view.w, height: view.h }, cp);
+    el('rect', { x: 0, y: 0, width: s.w, height: s.h, fill: 'var(--canvas)', stroke: 'var(--line)', 'stroke-width': u });
+    var A = C.axes(s), root = el('g', { 'clip-path': 'url(#v)' });
+
+    if ($('ghost').checked && s.k < 0.995) {
+      var gs = Object.assign({}, s, { k: 1 });
+      ['r', 'l', 't'].forEach(function (key) {
+        el('path', { d: pathOf(C.family(A[key], gs, R, s.n, 120)), fill: 'none', stroke: 'var(--ghost)', 'stroke-width': 0.8 * u, 'stroke-dasharray': (4 * u) + ' ' + (4 * u) }, root);
+      });
+    }
+    ['r', 'l', 't'].forEach(function (key) {
+      el('path', { d: pathOf(C.family(A[key], s, R, s.n, 240)), fill: 'none', stroke: colors[key], 'stroke-width': 0.9 * u, 'stroke-opacity': 0.6 }, root);
+    });
+
+    var ring = { fill: 'none', stroke: 'var(--mute)', 'stroke-width': u };
+    if ($('rings').checked) {
+      el('circle', Object.assign({ cx: s.fx, cy: s.fy, r: R, 'stroke-dasharray': (2 * u) + ' ' + (4 * u) }, ring), root);
+      var r90 = R * C.g(s.k, Math.PI / 2);
+      if (isFinite(r90) && s.k < 0.995) el('circle', Object.assign({ cx: s.fx, cy: s.fy, r: r90, 'stroke-dasharray': (8 * u) + ' ' + (5 * u) }, ring), root);
+      var mt = C.maxTheta(s.k);
+      if (s.k < 0.5 - 1e-6) el('circle', Object.assign({ cx: s.fx, cy: s.fy, r: R * C.g(s.k, mt) }, ring), root);
+    }
+    if ($('compass').checked) {
+      ['r', 'l', 't'].forEach(function (key) {
+        C.family(A[key], s, R, s.n, 240).forEach(function (L) {
+          if (L.length < 9) return;
+          var cc = C.circumcircle(L[2], L[Math.floor(L.length / 2)], L[L.length - 3]);
+          if (!cc || cc.r > 20 * (view.w + view.h)) return;
+          el('circle', { cx: cc.x, cy: cc.y, r: 3 * u, fill: colors[key] }, root);
+        });
+      });
+    }
+    // VPs and anti-VPs
+    var rows = [], show = $('anti').checked;
+    ['r', 'l', 't'].forEach(function (key) {
+      [[A[key], key + 'VP', true], [A[key].map(function (x) { return -x; }), key + '′', false]].forEach(function (e) {
+        var p = C.project(e[0], s, R);
+        rows.push([e[1] + ' (θ = ' + fmt(Math.acos(Math.max(-1, Math.min(1, e[0][2]))) * 180 / Math.PI, 1) + '°)', p ? fmt(p.r) + ' px' : 'off the map']);
+        if (!p || (!e[2] && !show)) return;
+        el('circle', { cx: p.x, cy: p.y, r: 6 * u, fill: e[2] ? colors[key] : 'var(--panel)', stroke: colors[key], 'stroke-width': 2 * u }, root);
+        var t = el('text', { x: p.x + 9 * u, y: p.y - 7 * u, fill: colors[key], 'font-size': 14 * u, 'font-weight': 600 }, root);
+        t.textContent = e[1];
+      });
+    });
+    var fh = el('circle', { cx: s.fx, cy: s.fy, r: 7 * u, fill: 'var(--f)', class: 'handle' }); fh.dataset.key = 'f';
+    var ft = el('text', { x: s.fx + 10 * u, y: s.fy + 18 * u, fill: 'var(--f)', 'font-size': 14 * u, 'font-weight': 600 }); ft.textContent = 'f';
+
+    var pr = C.project(A.r, s, R), pa = C.project(A.r.map(function (x) { return -x; }), s, R);
+    var head = [['projection', C.projName(s.k)], ['g(θ) / R', s.k < 0.005 ? 'θ' : 'tan(' + s.k.toFixed(2) + 'θ) / ' + s.k.toFixed(2)],
+      ['R (px)', fmt(R)], ['90° ring (px)', s.k > 0.995 ? '∞' : fmt(R * C.g(s.k, Math.PI / 2))], ['max FoV', fmt(C.maxFov(s.k)) + '°']];
+    if (pr && pa) head.push(['|f rVP|·|f r′| / (2R)²', fmt(pr.r * pa.r / (4 * R * R), 3)], ['(|f rVP|+|f r′|) / πR', fmt((pr.r + pa.r) / (Math.PI * R), 3)]);
+    $('read').innerHTML = head.concat(rows).map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('');
+    $('fov').max = Math.floor(C.maxFov(s.k));
+    ['fov', 'rx', 'ry', 'rz', 'k'].forEach(function (key) {
+      $(key).value = s[key]; $(key + 'O').textContent = key === 'k' ? s.k.toFixed(2) : s[key].toFixed(0) + '°';
+    });
+  }
+
+  ['fov', 'rx', 'ry', 'rz', 'k'].forEach(function (key) {
+    $(key).addEventListener('input', function () { s[key] = +this.value; draw(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.presets button'), function (b) {
+    b.addEventListener('click', function () { s.k = +b.dataset.k; draw(); });
+  });
+  $('n').addEventListener('change', function () { s.n = +this.value; draw(); });
+  ['ghost', 'rings', 'anti', 'compass'].forEach(function (id) { $(id).addEventListener('change', draw); });
+  $('size').addEventListener('change', function () {
+    var p = this.value.split('x'), ow = s.w, oh = s.h; s.w = +p[0]; s.h = +p[1];
+    s.fx = s.fx / ow * s.w; s.fy = s.fy / oh * s.h; draw();
+  });
+
+  var drag = null;
+  function svgPoint(ev) {
+    var pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    var q = pt.matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: q.y };
+  }
+  function wrap(a) { return ((a + 180) % 360 + 360) % 360 - 180; }
+  svg.addEventListener('pointerdown', function (ev) {
+    var p = svgPoint(ev);
+    drag = { key: ev.target.dataset && ev.target.dataset.key === 'f' ? 'f' : 'orbit', p: p, base: Object.assign({}, s) };
+    svg.setPointerCapture(ev.pointerId); ev.preventDefault();
+  });
+  svg.addEventListener('pointermove', function (ev) {
+    if (!drag) return;
+    var p = svgPoint(ev), dx = p.x - drag.p.x, dy = p.y - drag.p.y, b = drag.base;
+    if (drag.key === 'f') { s.fx = b.fx + dx; s.fy = b.fy + dy; }
+    else { // orbit: one radius of drag = one radian of turn
+      s.ry = Math.round(wrap(b.ry - dx / R * 180 / Math.PI));
+      s.rx = Math.round(Math.max(-90, Math.min(90, b.rx + dy / R * 180 / Math.PI)));
+    }
+    draw();
+  });
+  svg.addEventListener('pointerup', function () { drag = null; });
+  svg.addEventListener('pointercancel', function () { drag = null; });
+  draw();
+})();
+</script>
+</body>
+</html>
