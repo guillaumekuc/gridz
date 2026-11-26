@@ -31,6 +31,11 @@ function build(c) {
     var args = s.slice(1).reduce(function (a, x) { return a.concat(x); }, []);
     if (typeof api[s[0]] !== 'function') errors.push('no api.' + s[0]); else api[s[0]].apply(api, args);
   });
+  Object.keys(c.showIf || {}).forEach(function (box) {
+    c.showIf[box].forEach(function (n) {
+      api.evalXML(api.getXML(n).replace('</element>', '<condition showObject="' + box + '"/></element>'));
+    });
+  });
   Object.keys(c.layout).forEach(function (n) {
     var p = c.layout[n], xml = api.getXML(n);
     if (/<slider /.test(xml)) {

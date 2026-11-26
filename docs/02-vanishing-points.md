@@ -1,6 +1,6 @@
 # 02 · Vanishing points
 
-From the panel values (f, FoV, rx, ry, rz) to the four vanishing points. Code: `calculatePointCoordinates()`, `hostScript.jsx:621`. Try it: [grid explorer](interactive/grid-explorer.html). GeoGebra: [02-vanishing-pair](geogebra/02-vanishing-pair.ggb), [03-four-vps](geogebra/03-four-vps.ggb).
+From the panel values (f, FoV, rx, ry, rz) to the four vanishing points. Code: `calculatePointCoordinates()`, `hostScript.jsx:621`. Try it: [grid explorer](interactive/grid-explorer.html). GeoGebra: [02-vanishing-pair](geogebra/02-vanishing-pair.ggb), [03-four-vps](geogebra/03-four-vps.ggb), [06-fov-circle-by-hand](geogebra/06-fov-circle-by-hand.ggb).
 
 ## Two axes through f
 
@@ -37,6 +37,15 @@ Fold the eye down into the picture plane: put **E** at distance R from f, perpen
 $d_l d_r = -R^2$ is then the altitude theorem in the right triangle lVP–E–rVP: the altitude from the right angle (length R) is the geometric mean of the two segments it cuts.
 
 So rz rolls the camera, ry turns the horizontal pair, rx turns the vertical pair. Each pair is a two-point perspective of its own; FoV scales both.
+
+## Drawing by hand: the FoV circle
+
+The method from the [Gridz retrospective](https://guillaumekuc.github.io/blog/gridz-retrospective/), for someone drawing. Draw f and a circle of radius R around it (the **FoV circle**; its points are the 45° landmarks, where a VP sits when the box is turned 45°). Put VP1 anywhere. Its partner VP2 is on the line through f, on the other side, at the inverse distance: VP1 at k radii from f puts VP2 at 1/k radii ($d_l d_r = -R^2$ in radius units). Two ruler constructions, both in [06-fov-circle-by-hand](geogebra/06-fov-circle-by-hand.ggb):
+
+- **Set square at the eye.** The folded eye E is on the circle, at right angles to the horizon from f. One edge of a set square through E and VP1, the other edge meets the horizon at VP2. The angle f–E–VP1 is the box's turn.
+- **Compass (inversion in the circle, then a half turn).** From the inner one of VP1 and its inverse VP1′, the perpendicular to the horizon meets the circle at T; the tangent at T meets the horizon at the outer one ($|fP|\,|fP'| = R^2$). Swing VP1′ around f to the other side: VP2.
+
+FoV only sets the circle's size: R = canvasUnit / tan(FoV/2), so at 90° the circle touches the canvas sides.
 
 ## Points at infinity
 

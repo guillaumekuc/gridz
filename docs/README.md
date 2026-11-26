@@ -23,6 +23,7 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 | [03-four-vps](geogebra/03-four-vps.ggb) | rx, ry, rz, f → the four VPs on two rotated axes |
 | [04-grab](geogebra/04-grab.ggb) | drag one VP with R fixed; the partner jumps |
 | [05-perspective-match](geogebra/05-perspective-match.ggb) | three VPs → f (foot), R (Thales), FoV, angles |
+| [06-fov-circle-by-hand](geogebra/06-fov-circle-by-hand.ggb) | drawing by hand: FoV circle, VP1 anywhere → VP2 at the inverse distance (set square or compass) |
 
 ## The model in five lines
 
