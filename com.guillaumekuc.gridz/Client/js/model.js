@@ -98,6 +98,14 @@ var filmFrame={};
 	filmFrame.w = FILM_FRAME_W_MM;
 	filmFrame.k = Math.sqrt(Math.pow(filmFrame.h, 2) + Math.pow(filmFrame.w, 2));
 
+// Film-frame extent matching the FoV axis: 36 mm across (h), 24 mm up (v), diagonal (k).
+filmFrameFor = function(axis)
+{
+	if (axis == 'h') return filmFrame.h;
+	if (axis == 'v') return filmFrame.w;
+	return filmFrame.k;
+}
+
 var vpCycle= 'top';
 var vpMatchCycle = 'top';
 
@@ -187,7 +195,7 @@ fovToF = function()
 		document.querySelector('#fLength').value = '∞';
 	} else 
 	{
-		fLength.mm = Math.round(filmFrame.k/(2 * Math.tan(fov.rad/2)))
+		fLength.mm = Math.round(filmFrameFor(fov.axis)/(2 * Math.tan(fov.rad/2)))
 		document.querySelector('#fLength').value = fLength.mm + fLength.unit;
 	}		
 }
@@ -202,7 +210,7 @@ fToFov = function()
 	else {
 		fLength.mm = parseInt(document.querySelector('#fLength').value);
 	}
-	fov.rad = 2 * Math.atan(filmFrame.k / (2 * fLength.mm));
+	fov.rad = 2 * Math.atan(filmFrameFor(fov.axis) / (2 * fLength.mm));
 	fov.deg = Math.round(deg(fov.rad));
 	document.querySelector('#fov').value = fov.deg + fov.unit;
 }
@@ -469,7 +477,7 @@ setDefaultValues = function(event)
 	fov.axis='h';
 	document.querySelector('#fovAxis').classList.remove('b','c');
 	document.querySelector('#fovAxis').classList.add('a');
-	fLength.mm = Math.round(filmFrame.k/(2 * Math.tan(fov.rad/2)));
+	fLength.mm = Math.round(filmFrameFor(fov.axis)/(2 * Math.tan(fov.rad/2)));
 
 	r.x.deg = 0;
 	r.x.rad = rad(r.x.deg);
