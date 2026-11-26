@@ -1,5 +1,7 @@
 # 01 · Camera and FoV
 
+GeoGebra: [01-fov-and-radius](geogebra/01-fov-and-radius.ggb) ([preview](geogebra/01-fov-and-radius.png)).
+
 Gridz models a pinhole camera looking at the canvas. Everything is scaled by one length, **R**, the distance from the eye to the picture plane, in pixels.
 
 ## Canvas unit

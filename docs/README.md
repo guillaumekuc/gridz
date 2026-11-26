@@ -14,6 +14,16 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 - [Grid explorer](interactive/grid-explorer.html): sliders for FoV, rx, ry, rz; drag f and the VPs as in Grab mode; shows R and the eye points.
 - [Perspective match](interactive/perspective-match.html): drag guide lines, watch f, FoV and angles being recovered.
 
+**GeoGebra models**, one geometric problem each (rays and clipping left out): all on [one page](geogebra/index.html), or open the `.ggb` in GeoGebra Classic. Generated from [`constructions.js`](geogebra/constructions.js) by [`build.js`](geogebra/build.js).
+
+| Model | Shows |
+|---|---|
+| [01-fov-and-radius](geogebra/01-fov-and-radius.ggb) | FoV and canvasUnit → R, side view |
+| [02-vanishing-pair](geogebra/02-vanishing-pair.ggb) | ry → lVP, rVP via the folded eye; dl·dr = −R² |
+| [03-four-vps](geogebra/03-four-vps.ggb) | rx, ry, rz, f → the four VPs on two rotated axes |
+| [04-grab](geogebra/04-grab.ggb) | drag one VP with R fixed; the partner jumps |
+| [05-perspective-match](geogebra/05-perspective-match.ggb) | three VPs → f (foot), R (Thales), FoV, angles |
+
 ## The model in five lines
 
 1. Work in document pixels, origin top-left, **y down**. Angles in degrees in the panel, radians in the maths.

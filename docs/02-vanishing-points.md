@@ -1,6 +1,6 @@
 # 02 · Vanishing points
 
-From the panel values (f, FoV, rx, ry, rz) to the four vanishing points. Code: `calculatePointCoordinates()`, `hostScript.jsx:621`. Try it: [grid explorer](interactive/grid-explorer.html).
+From the panel values (f, FoV, rx, ry, rz) to the four vanishing points. Code: `calculatePointCoordinates()`, `hostScript.jsx:621`. Try it: [grid explorer](interactive/grid-explorer.html). GeoGebra: [02-vanishing-pair](geogebra/02-vanishing-pair.ggb), [03-four-vps](geogebra/03-four-vps.ggb).
 
 ## Two axes through f
 

@@ -16,7 +16,7 @@ After it, the horizon axis is the x′ axis and the vertical axis the y′ axis;
 
 ## Grab
 
-`grabInit()` copies the five anchor points into a `grab [Gridz]` path and switches to the pen tool. On exit, `grab()` compares old and new anchors: exactly one may have moved ("Grab one point at a time"). FoV, and so R, stay fixed. Try it: [grid explorer](interactive/grid-explorer.html), drag any VP.
+`grabInit()` copies the five anchor points into a `grab [Gridz]` path and switches to the pen tool. On exit, `grab()` compares old and new anchors: exactly one may have moved ("Grab one point at a time"). FoV, and so R, stay fixed. Try it: [grid explorer](interactive/grid-explorer.html), drag any VP. GeoGebra: [04-grab](geogebra/04-grab.ggb).
 
 - **f moved**: new f, nothing else changes; the whole grid translates.
 - **lVP or rVP moved**: rotate the new point back by the current rz, giving $(x', y')$. Signed distance $d = \mathrm{sign}(x')\sqrt{x'^2 + y'^2}$. The point now sits off the old axis by angle $\Delta = \arcsin(y'/d)$, so $r_z \leftarrow r_z + \Delta$ (wrapped to ±180°). Then
@@ -30,7 +30,7 @@ Because R is fixed and $d_l d_r = -R^2$, **the partner VP jumps**: drag lVP clos
 
 ## Perspective match
 
-The user draws paths named `lVP [Gridz]`, `rVP [Gridz]`, `tVP [Gridz]`, `bVP [Gridz]`. `checkValid()` accepts one subpath with one point (the VP itself) or two subpaths of two points (two guide lines). Three valid paths are needed, which three depends on the match cycle. Try it: [perspective match](interactive/perspective-match.html).
+The user draws paths named `lVP [Gridz]`, `rVP [Gridz]`, `tVP [Gridz]`, `bVP [Gridz]`. `checkValid()` accepts one subpath with one point (the VP itself) or two subpaths of two points (two guide lines). Three valid paths are needed, which three depends on the match cycle. Try it: [perspective match](interactive/perspective-match.html). GeoGebra: [05-perspective-match](geogebra/05-perspective-match.ggb).
 
 "top" cycle (others are the same rotated: "right" uses tVP–bVP as the axis and rVP for the foot, etc.):
 
