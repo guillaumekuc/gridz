@@ -308,51 +308,61 @@
 	}
 
 	returnAllowedChars = function(item) {
+		const PIXEL_INPUT_CHARS = /[0-9/+/\-/%/p/x/ ]+/;
+		const ANGLE_INPUT_CHARS = /[0-9/+/\-/°/r/a/d/ /\.]+/;
+		const MILLIMETRE_INPUT_CHARS = /[0-9/+/\-/m/ ]+/;
 		if (item.unit == ' px') {
-			return /[0-9/+/\-/%/p/x/ ]+/;
+			return PIXEL_INPUT_CHARS;
 		}
 		if (item.unit == '°') {
-			return /[0-9/+/\-/°/r/a/d/ /\.]+/;
+			return ANGLE_INPUT_CHARS;
 		}
 		if (item.unit == ' mm') {
-			return /[0-9/+/\-/m/ ]+/;
+			return MILLIMETRE_INPUT_CHARS;
 		}
 	}
 
 	interpretValue = function(item) {
+		const DIGITS_ONLY = /^[0-9]+$/;
+		const PERCENT_VALUE = /^[-\+]*[0-9]+[ ]?%$/;
+		const PIXEL_VALUE = /^[-\+]*[0-9]+[ ]?px?$/;
+		const RADIAN_VALUE = /^[-\+]*[0-9]+\.?[0-9]*[ ]?rad$/;
+		const WHOLE_DEGREE_VALUE = /^[-\+]*[0-9]*[ ]?°?$/;
+		const MILLIMETRE_VALUE = /^[-\+]*[0-9]*,?[0-9]*[ ]?mm?$/;
+		const DECIMAL_DEGREE_VALUE = /^[-\+]*[0-9]*\.?[0-9]*[ ]?°?$/;
 		//if item.value is only numbers
-		if (/^[0-9]+$/.test(item.value)) {
+		if (DIGITS_ONLY.test(item.value)) {
 			item.value=parseInt(item.value) + item.unit;
 		} else if (item.id == 'fx') {
-			if (/^[-\+]*[0-9]+[ ]?%$/.test(item.value)) {
+			if (PERCENT_VALUE.test(item.value)) {
 				item.value= Math.round(parseInt(item.value)/100 * canvas.w) + item.unit;
 			}
-			if (/^[-\+]*[0-9]+[ ]?px?$/.test(item.value)) {
+			if (PIXEL_VALUE.test(item.value)) {
 				item.value=parseInt(item.value) + item.unit;
 			} else {
 				item.value= 0 +item.unit
 			}
 		} else if (item.id == 'fy') {
-			if (/^[-\+]*[0-9]+[ ]?%$/.test(item.value)) {
+			if (PERCENT_VALUE.test(item.value)) {
 				item.value= Math.round(parseInt(item.value)/100 * canvas.h) + item.unit;
 			}
-			if (/^[-\+]*[0-9]+[ ]?px?$/.test(item.value)) {
+			if (PIXEL_VALUE.test(item.value)) {
 				item.value=parseInt(item.value) + item.unit;
 			} else {
 				item.value=0 + item.unit;
 			}
 		} else if (item.id == 'fov') {
-			if (/^[-\+]*[0-9]+\.?[0-9]*[ ]?rad$/.test(item.value)) {
+			if (RADIAN_VALUE.test(item.value)) {
 				item.value=deg(parseFloat(item.value)) + item.unit;
 				document.querySelector('#fov').dispatchEvent(new Event('change'));
-			} else if (/^[-\+]*[0-9]*[ ]?°?$/.test(item.value)) {
+			} else if (WHOLE_DEGREE_VALUE.test(item.value)) {
 				item.value=parseInt(item.value) + item.unit;
 			} else {
 				item.value=90 + item.unit;
 				item.dispatchEvent(new Event('change'));
 			}
 		} else if (item.id == 'fLength') {
-			if (/^[-\+]*[0-9]*,?[0-9]*[ ]?mm?$/.test(item.value)) {
+			if (MILLIMETRE_VALUE.test(item.value)) {
 				item.value=parseInt(item.value) + item.unit;
 
 			} else {
@@ -360,9 +370,9 @@
 				document.querySelector('#fov').dispatchEvent(new Event('change'));
 			}
 		} else if (item.id == 'rx' || item.id == 'ry' || item.id == 'rz') {
-			if (/^[-\+]*[0-9]*\.?[0-9]*[ ]?°?$/.test(item.value)) {
+			if (DECIMAL_DEGREE_VALUE.test(item.value)) {
 				item.value=parseInt(item.value) + item.unit;
-			} else if (/^[-\+]*[0-9]+\.?[0-9]*[ ]?rad$/.test(item.value)) {
+			} else if (RADIAN_VALUE.test(item.value)) {
 				var itemNewValue = deg(parseFloat(item.value));
 				if (itemNewValue>item.max) {
 					item.value=item.max + item.unit;

@@ -200,10 +200,10 @@ FUNCTIONS
 	    //Try one by one, with safety limit to prevent infinite loop
 	    var maxIterations = 10000; // Safety limit to prevent infinite loop
 	    for (var i = 0 ; i < maxIterations ; i++) {
-	    	var layerNameRegEx = new RegExp("("+ pathName + ")( )"+i+"( ).*");
+	    	var PRINTED_LAYER_NAME = new RegExp("("+ pathName + ")( )"+i+"( ).*");
 	    	var layerFound = false;
 	    	for (var j = app.activeDocument.layers.length-1  ; j >= 0  ; j--) {
-		    	if (layerNameRegEx.test(app.activeDocument.layers[j].name)) {
+		    	if (PRINTED_LAYER_NAME.test(app.activeDocument.layers[j].name)) {
 		    		layerFound = true;
 		    		break;
 		    	} else {
