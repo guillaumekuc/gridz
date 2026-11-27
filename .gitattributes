@@ -1,0 +1,2 @@
+# Shell hooks break with CRLF.
+hooks/* text eol=lf
