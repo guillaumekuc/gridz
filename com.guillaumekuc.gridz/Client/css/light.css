@@ -23,10 +23,14 @@ input.disabled {
 	color: #808080 !important;
 }
 
-#bracket {
+#bracket, .groupBracket {
 	border-bottom-color: #949494;
 	border-top-color: #949494;
 	border-right-color : #949494;
+}
+
+.groupBracket {
+	border-left-color : #949494;
 }
 
 button.submit {

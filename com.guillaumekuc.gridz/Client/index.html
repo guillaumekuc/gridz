@@ -27,14 +27,17 @@ TAB #1 : SETTINGS
 	
 		<!-- FOCUS POINT COORDINATES -->
 			<!-- FOCUS POINT X -->
-				<div class="label col2">
-					<span class="brtooltip">Focus point X
+				<div class="groupLabel col1 doublerow">
+					<span class="brtooltip">Focus point
 						<span class="tooltiptext"> 
 							Origin of the grid.<br>
 							Y defines the height of the horizon line.
 						</span>
 					</span>
+					<div class="groupBracket"></div>
 				</div>
+
+				<div class="label col2">X</div>
 				
 				<div class="col3 tooltip">
 					<input type="text" class="numInput top" id="fx" value="0" unit=" px">
@@ -67,7 +70,7 @@ TAB #1 : SETTINGS
 
 		<!-- FOV SETTINGS -->
 			<!-- FOV -->
-				<div class="label col2">
+				<div class="label col12">
 					<span class="tooltip">FOV
 						<span class="tooltiptext">
 							The wider the FoV, the more stuff in the canvas and vice-versa.
@@ -99,7 +102,7 @@ TAB #1 : SETTINGS
 					</button>
 				</div>
 			<!-- FOCAL LENGTH -->
-				<div class="label col2">
+				<div class="label col12">
 					<span class="trtooltip">Focal length
 						<span class="tooltiptext">The conversion formula assumes a regular rectilinear lens (no cropping).</span>
 					</span></div>
@@ -117,9 +120,13 @@ TAB #1 : SETTINGS
 
 		<!-- ROTATIONS -->
 			<!-- ROTATE X -->
-				<div class="label col2">
-					<span class="trtooltip">Rotation X
-						<span class="tooltiptext">Once a grid is set, rotate the 3D space anyway you want.</span></span></div>
+				<div class="groupLabel col1 triplerow">
+					<span class="trtooltip">Rotation
+						<span class="tooltiptext">Once a grid is set, rotate the 3D space anyway you want.</span></span>
+					<div class="groupBracket"></div>
+				</div>
+
+				<div class="label col2">X</div>
 
 				<div class="col3 tooltip">
 					<input type="text" id="rx" class="numInput infinite top" min="-180" max="180" value="0" unit="°">
