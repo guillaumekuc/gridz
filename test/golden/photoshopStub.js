@@ -73,9 +73,14 @@ function createGlobals(app, recorded) {
     recorded.events.push({ type: this.type, data: this.data });
   };
   function ExternalObject() {}
+  function alertUser(message) {
+    recorded.events.push({ type: 'alert', data: message });
+  }
 
   return {
     app,
+    alert: alertUser,
+    ...createActionManagerStub(app),
     CSXSEvent,
     ExternalObject,
     PathPointInfo: function PathPointInfo() {},
@@ -90,6 +95,28 @@ function createGlobals(app, recorded) {
     parseInt,
     Infinity,
     RegExp,
+  };
+}
+
+// Action Manager calls (tool switching) do nothing here: no Photoshop tool.
+function createActionManagerStub(app) {
+  function ActionStub() {}
+  ActionStub.prototype.putClass = function putClass() {};
+  ActionStub.prototype.putReference = function putReference() {};
+  ActionStub.prototype.putEnumerated = function putEnumerated() {};
+  function toTypeId(name) {
+    return name;
+  }
+  app.charIDToTypeID = toTypeId;
+  app.stringIDToTypeID = toTypeId;
+
+  return {
+    ActionDescriptor: ActionStub,
+    ActionReference: ActionStub,
+    DialogModes: { NO: 'no' },
+    charIDToTypeID: toTypeId,
+    stringIDToTypeID: toTypeId,
+    executeAction() {},
   };
 }
 
