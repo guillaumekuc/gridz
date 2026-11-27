@@ -1,9 +1,8 @@
-// The host script as Photoshop reads it: `//@include` lines replaced by the
-// files they name, relative to the including file, as ExtendScript does.
+// The host script as Photoshop loads it: the built Host/hostScript.jsx
+// (npm run build joins the sources into it).
 const fileSystem = require('fs');
 const path = require('path');
 
-const INCLUDE_LINE = /^\s*\/\/@include\s+"([^"]+)"\s*$/gm;
 const hostFile = path.join(
   __dirname,
   '..',
@@ -13,17 +12,8 @@ const hostFile = path.join(
   'hostScript.jsx',
 );
 
-function inline(file) {
-  const source = fileSystem.readFileSync(file, 'utf8');
-  const folder = path.dirname(file);
-
-  return source.replace(INCLUDE_LINE, (line, included) =>
-    inline(path.join(folder, included)),
-  );
-}
-
 function readHostSource() {
-  return inline(hostFile);
+  return fileSystem.readFileSync(hostFile, 'utf8');
 }
 
 module.exports = { readHostSource };

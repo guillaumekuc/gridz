@@ -1,5 +1,7 @@
 // Code quality pass: each rule maps to one of User's Coding QC cards. Not
 // automatable, so reviewed by hand: comments explain why, GoF patterns named.
+// Scope (round 1): core/ (the maths, reused by later hosts), tests and build
+// get every rule; the CEP glue (panel, Photoshop calls) the cheap ones.
 const globals = require('globals');
 const stylePlugin = require('./style/plugin.js');
 const glossary = require('./style/glossary.js');
@@ -37,6 +39,18 @@ const qualityRules = {
   'style/function-blocks': 'error',
 };
 
+// CEP is replaced by UXP later: its glue keeps long functions.
+const glueRules = { ...qualityRules, 'max-lines-per-function': 'off' };
+
+const photoshopGlobals = {
+  app: 'readonly', ActionReference: 'readonly', ActionDescriptor: 'readonly',
+  executeAction: 'readonly', executeActionGet: 'readonly', DialogModes: 'readonly',
+  charIDToTypeID: 'readonly', stringIDToTypeID: 'readonly', typeIDToStringID: 'readonly',
+  CSXSEvent: 'readonly', ExternalObject: 'writable', PathPointInfo: 'readonly',
+  SubPathInfo: 'readonly', PointKind: 'readonly', ShapeOperation: 'readonly',
+  Units: 'readonly', TypeUnits: 'readonly', ResampleMethod: 'readonly', alert: 'readonly',
+};
+
 module.exports = [
   {
     ignores: [
@@ -45,6 +59,8 @@ module.exports = [
       'style/**',
       'eslint.config.js',
       '**/CSInterface.js',
+      // Built from Host/gridz.jsx, Host/photoshop.jsx and core/.
+      'com.guillaumekuc.gridz/Host/hostScript.jsx',
     ],
   },
   {
@@ -52,32 +68,39 @@ module.exports = [
     languageOptions: {
       ecmaVersion: 2017,
       sourceType: 'script',
-      globals: { ...globals.browser, CSInterface: 'readonly', SystemPath: 'readonly', CSEvent: 'readonly', $: 'readonly', jQuery: 'readonly' },
+      globals: {
+        ...globals.browser,
+        CSInterface: 'readonly',
+        CSEvent: 'readonly',
+        GridzPanel: 'writable',
+      },
+    },
+    plugins: { style: stylePlugin },
+    rules: glueRules,
+  },
+  {
+    files: ['core/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 3,
+      sourceType: 'script',
+      globals: { Gridz: 'writable' },
     },
     plugins: { style: stylePlugin },
     rules: qualityRules,
   },
   {
     files: ['com.guillaumekuc.gridz/Host/**/*.jsx'],
+    ignores: ['com.guillaumekuc.gridz/Host/hostScript.jsx'],
     languageOptions: {
       ecmaVersion: 3,
       sourceType: 'script',
-      parserOptions: { ecmaFeatures: { jsx: false } },
-      globals: {
-        app: 'readonly', ActionReference: 'readonly', ActionDescriptor: 'readonly',
-        executeAction: 'readonly', executeActionGet: 'readonly', DialogModes: 'readonly',
-        charIDToTypeID: 'readonly', stringIDToTypeID: 'readonly', typeIDToStringID: 'readonly',
-        CSXSEvent: 'readonly', ExternalObject: 'writable', PathPointInfo: 'readonly',
-        SubPathInfo: 'readonly', PointKind: 'readonly', ShapeOperation: 'readonly',
-        ToolType: 'readonly', Units: 'readonly', ResampleMethod: 'readonly',
-        ActionList: 'readonly', UnitValue: 'readonly', $: 'readonly', alert: 'readonly',
-      },
+      globals: { ...photoshopGlobals, Gridz: 'writable' },
     },
     plugins: { style: stylePlugin },
-    rules: qualityRules,
+    rules: glueRules,
   },
   {
-    files: ['test/**/*.js'],
+    files: ['test/**/*.js', 'build/**/*.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: globals.node },
     plugins: { style: stylePlugin },
     rules: qualityRules,

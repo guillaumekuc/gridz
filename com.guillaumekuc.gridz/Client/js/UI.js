@@ -246,9 +246,9 @@
 					</Menu>\
 					';
 				csInterface.setPanelFlyoutMenu(flyoutXML);
-				csInterface.evalScript('maxNumberOfRays=108');
+				csInterface.evalScript('Gridz.setRayCount(108)');
 				syncVars();
-				csInterface.evalScript('update();');
+				csInterface.evalScript('Gridz.update()');
 				break;
 			case '72Rays':
 				var flyoutXML = '\
@@ -264,9 +264,9 @@
 					</Menu>\
 					';
 				csInterface.setPanelFlyoutMenu(flyoutXML);
-				csInterface.evalScript('maxNumberOfRays=72');
+				csInterface.evalScript('Gridz.setRayCount(72)');
 				syncVars();
-				csInterface.evalScript('update();');
+				csInterface.evalScript('Gridz.update()');
 				break;
 			case '48Rays':
 				var flyoutXML = '\
@@ -282,9 +282,9 @@
 					</Menu>\
 					';
 				csInterface.setPanelFlyoutMenu(flyoutXML);
-				csInterface.evalScript('maxNumberOfRays=48');
+				csInterface.evalScript('Gridz.setRayCount(48)');
 				syncVars();
-				csInterface.evalScript('update();');
+				csInterface.evalScript('Gridz.update()');
 				break;
 			case '32Rays':
 				var flyoutXML = '\
@@ -300,9 +300,9 @@
 					</Menu>\
 					';
 				csInterface.setPanelFlyoutMenu(flyoutXML);
-				csInterface.evalScript('maxNumberOfRays=32');
+				csInterface.evalScript('Gridz.setRayCount(32)');
 				syncVars();
-				csInterface.evalScript('update();');
+				csInterface.evalScript('Gridz.update()');
 				break;
 		}
 	}
@@ -407,9 +407,9 @@
 					if (   !vpMatchArray[0].classList.contains('active') 
 					 	&& !vpMatchArray[1].classList.contains('active')
 						&& !vpMatchArray[2].classList.contains('active')) {
-						csInterface.evalScript('storedTool = getTool();')
+						csInterface.evalScript('Gridz.storeTool()')
 						debug('current tool stored');
-						csInterface.evalScript('setTool("penTool")');
+						csInterface.evalScript("Gridz.selectTool('penTool')");
 						debug("current tool set to 'penTool'");
 						document.querySelector('#visibility').classList.add('active');
 					}
@@ -420,7 +420,7 @@
 					item.classList.add('active');
 				} else if (item.classList.contains('active')) {
 					item.classList.remove('active');
-					csInterface.evalScript('setTool(storedTool);')
+					csInterface.evalScript('Gridz.restoreTool()')
 					debug('user tool restored');
 				}
 
@@ -454,7 +454,7 @@
 
 	settingBtnEventHandler = function() {
 		document.querySelector('#settingsBtn').addEventListener('click', e => {
-			csInterface.evalScript('setTool(storedTool)');
+			csInterface.evalScript('Gridz.restoreTool()');
 			if (storedVisibilityState==false) {
 				document.querySelector('#visibility').classList.remove('active');
 			} else if (storedVisibilityState==true) {
@@ -463,11 +463,11 @@
 			}
 			//if a Perspective Match Btn was clicked (grid visibility has been previously disabled) and if grid is supposed to be visible
 			if (!document.querySelector('#visibility').classList.contains('active') && perspMatchBtnClicked==true) {
-				csInterface.evalScript('deselectVPMatch()');
-				csInterface.evalScript('revealGrid()');
+				csInterface.evalScript('Gridz.deselectMatchPaths()');
+				csInterface.evalScript('Gridz.revealGrid()');
 				perspMatchBtnClicked=false;
 			} else if (document.querySelector('#visibility').classList.contains('active') && perspMatchBtnClicked==true) {
-				csInterface.evalScript('deselectVPMatch()');
+				csInterface.evalScript('Gridz.deselectMatchPaths()');
 				perspMatchBtnClicked=false;
 			}
 		})
@@ -478,13 +478,13 @@
 			storedVisibilityState = document.querySelector('#visibility').classList.contains('active');
 
 			if (document.querySelector('#LVP').classList.contains('active')) {
-				csInterface.evalScript('lVPMatch()');
+				csInterface.evalScript("Gridz.selectMatchPath('lVP')");
 				perspMatchBtnClicked=true;
 			} else if (document.querySelector('#TVP').classList.contains('active')) {
-				csInterface.evalScript('tVPMatch()');
+				csInterface.evalScript("Gridz.selectMatchPath('tVP')");
 				perspMatchBtnClicked=true;
 			} else if (document.querySelector('#RVP').classList.contains('active')) {
-				csInterface.evalScript('rVPMatch()');
+				csInterface.evalScript("Gridz.selectMatchPath('rVP')");
 				perspMatchBtnClicked=true;
 			} else {
 

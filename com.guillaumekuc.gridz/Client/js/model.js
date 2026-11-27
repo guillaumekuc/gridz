@@ -110,7 +110,7 @@ deg = function(rad) {
 }
 
 setResolution = function() {
-	csInterface.evalScript("setResolution()");
+	csInterface.evalScript('Gridz.setResolution()');
 	debug('document resolution set to 72dpi');
 }
 
@@ -140,10 +140,10 @@ whenGrid = function() {
 
 hideRevealGrid = function() {
 	if (document.querySelector('#visibility').classList.contains('active')) {
-		csInterface.evalScript('hideGrid()');
+		csInterface.evalScript('Gridz.hideGrid()');
 		debug('Gridz pathItem deselected');
 	} else {
-		csInterface.evalScript('revealGrid()');
+		csInterface.evalScript('Gridz.revealGrid()');
 		debug('Gridz pathItem selected');
 	}
 }
@@ -273,7 +273,7 @@ sendVars = function() {
 		rzDeg:       r.z.deg,
 		rzRad:       r.z.rad
 	};
-	csInterface.evalScript('receiveVars(' + JSON.stringify(vars) + ')');
+	csInterface.evalScript('Gridz.receiveVars(' + JSON.stringify(vars) + ')');
 
 	debug('sent variables to hostScript');
 }
@@ -352,11 +352,11 @@ initGridz = function (event) {
 	setResolution();
 	csInterface.addEventListener('gridExists', gridCheckHandler);  // → Step 2
 	debug('waiting for event gridExists');
-	csInterface.evalScript("gridCheck()");
+	csInterface.evalScript('Gridz.gridCheck()');
 	document.querySelectorAll(".vpMatch").forEach(item => {
 		item.classList.remove('active');
 		perspMatchBtnClicked=false;
-		csInterface.evalScript('setTool(storedTool);')
+		csInterface.evalScript('Gridz.restoreTool()')
 	})
 }
 
@@ -380,7 +380,7 @@ gridCheckHandler = function (event) {
 			debug('method : setDefaultValues');
 			csInterface.addEventListener('canvasArray', setDefaultValues);  // → Step 5b
 			debug('waiting for event canvasInfo');
-			csInterface.evalScript('getCanvas()');
+			csInterface.evalScript('Gridz.getCanvas()');
 		}
 	}
 
@@ -388,7 +388,7 @@ gridCheckHandler = function (event) {
 	debug('waiting for cookiesLoaded');
 	document.addEventListener('cookiesLoaded', fetchOrDefault);
 	csInterface.addEventListener('docId', loadCookies);  // → Step 3
-	csInterface.evalScript('setDocId()');
+	csInterface.evalScript('Gridz.sendDocId()');
 }
 
 // Step 5b
@@ -437,11 +437,11 @@ fetchFromPath = function() {
 	} else if (document.querySelector('#fovAxis').classList.contains('c')){
 		fov.axis='k';
 	}
-	csInterface.evalScript("fov.axis='"+fov.axis+"';");
+	csInterface.evalScript("Gridz.setFovAxis('" + fov.axis + "')");
 
 	csInterface.addEventListener('varArray', displayVarArray);
 	debug('waiting for event varArray');
-	csInterface.evalScript("fetchFromPath()");
+	csInterface.evalScript('Gridz.fetchFromPath()');
 }
 
 /*------------------------------------------------------------------
@@ -450,10 +450,10 @@ GRID CONSTRUCTION
 generate = function() {
 	syncVars();
 	debug("call hostScript's construct method");
-	csInterface.evalScript("construct()", function() {
+	csInterface.evalScript('Gridz.construct()', function() {
 		debug('Gridz pathItem created');
 		csInterface.addEventListener('gridExists', generateGridCheckHandler);
-		csInterface.evalScript("gridCheck()");
+		csInterface.evalScript('Gridz.gridCheck()');
 	});
 }
 
@@ -467,7 +467,7 @@ generateGridCheckHandler = function(event) {
 del = function() {
 	var okToDelete = confirm('Deleting Gridz pathItem will reset all values to their default','Title?');
 	if (okToDelete) {
-		csInterface.evalScript("deleteGrid()");
+		csInterface.evalScript('Gridz.deleteGrid()');
 		debug('Gridz pathItem deleted')
 		whenNoGrid();
 		initGridz();
@@ -475,7 +475,7 @@ del = function() {
 }
 
 delVPs = function() {
-	csInterface.evalScript("deleteVPs()");
+	csInterface.evalScript('Gridz.deleteVPs()');
 	debug('VPs pathItems deleted')
 }
 
@@ -490,7 +490,7 @@ update = function() {
 	updateInProgress = true;
 	debug('method : Update called');
 	syncVars();
-	csInterface.evalScript('update()', function() {
+	csInterface.evalScript('Gridz.update()', function() {
 		updateInProgress = false;
 		debug('Gridz pathItem updated');
 	});
@@ -504,7 +504,7 @@ update = function() {
 print = function() {
 	if (!inGrabMode) {
 		document.querySelector('.visibility').classList.add('active');
-		csInterface.evalScript("printGrid()");
+		csInterface.evalScript('Gridz.printGrid()');
 		debug("call hostScript's printGrid method");
 		debug('updated panel state');
 	}
@@ -516,15 +516,15 @@ PERSPECTIVE MATCH
 vpMatch= function() {
 	if (document.querySelector('#LVP') && document.querySelector('#LVP').classList.contains('active')) {
 		debug('lVP pathItem selected');
-		csInterface.evalScript('lVPMatch()');
+		csInterface.evalScript("Gridz.selectMatchPath('lVP')");
 	} else if (document.querySelector('#RVP') && document.querySelector('#RVP').classList.contains('active')) {
 		debug('rVP pathItem selected');
-		csInterface.evalScript('rVPMatch()');
+		csInterface.evalScript("Gridz.selectMatchPath('rVP')");
 	} else if (document.querySelector('#TVP') && document.querySelector('#TVP').classList.contains('active')) {
 		debug('tVP pathItem selected');
-		csInterface.evalScript('tVPMatch()');
+		csInterface.evalScript("Gridz.selectMatchPath('tVP')");
 	} else { //if none selected
-		csInterface.evalScript('deselectVPMatch()');
+		csInterface.evalScript('Gridz.deselectMatchPaths()');
 	}
 }
 
@@ -536,9 +536,9 @@ perspMatch = function() {
 	csInterface.addEventListener('varArray', displayVarArray)
 	debug('waiting for event varArray');
 	debug("called HostScript's perspectiveMatch method")
-	csInterface.evalScript('perspectiveMatch()');
-	csInterface.evalScript('setTool(storedTool);')
-	csInterface.evalScript('storedTool=false;')
+	csInterface.evalScript('Gridz.perspectiveMatch()');
+	csInterface.evalScript('Gridz.restoreTool()')
+	csInterface.evalScript('Gridz.forgetTool()')
 	debug('user tool restored');
 	whenGrid();
 	debug('updated panel state');
@@ -546,21 +546,21 @@ perspMatch = function() {
 
 clearVPMatch = function(item) {
 	if(item.id=='LVPclear') {
-		csInterface.evalScript('clear("lVP")');
+		csInterface.evalScript("Gridz.clearMatchPath('lVP')");
 		debug('lVP pathItem cleared');
 		document.querySelectorAll('.vpMatch').forEach(item => {
 				item.classList.remove('active');
 			})
 		document.querySelector('#LVP').classList.add('active');
 	} else if(item.id=='RVPclear') {
-		csInterface.evalScript('clear("rVP")');
+		csInterface.evalScript("Gridz.clearMatchPath('rVP')");
 		debug('rVP pathItem cleared');
 		document.querySelectorAll('.vpMatch').forEach(item => {
 			item.classList.remove('active');
 		})
 		document.querySelector('#RVP').classList.add('active');
 	} else if(item.id=='TVPclear') {
-		csInterface.evalScript('clear("tVP")');
+		csInterface.evalScript("Gridz.clearMatchPath('tVP')");
 		debug('tVP pathItem cleared');
 		document.querySelectorAll('.vpMatch').forEach(item => {
 			item.classList.remove('active');
@@ -700,22 +700,21 @@ grab = function() {
 		document.querySelector('#perspMatchBtn').disabled = true;
 
 		//first store current tool
-		csInterface.evalScript('getTool()');
+		csInterface.evalScript('Gridz.storeTool()');
 		//then store all vanishing points locations
-		csInterface.evalScript('grabInit()');
+		csInterface.evalScript('Gridz.grabInit()');
 		document.querySelector('#visibility').classList.add('active');
 		//then construct path Item with just VP (handles) and select it
 		//then set current tool to penTool
 		//then user should move a point around.
 	} else {
 		syncVars();
-		csInterface.evalScript('calculatePointCoordinates()')
-		csInterface.evalScript('setTool("storedTool")');
+		csInterface.evalScript('Gridz.restoreTool()');
 		csInterface.addEventListener('varArray', displayVarArray);
 		debug('waiting for event varArray');
 		csInterface.addEventListener('grabExit', exitGrabMode);
 		debug('waiting for event grabExit');
-		csInterface.evalScript('grab()');
+		csInterface.evalScript('Gridz.grab()');
 	}
 }
 
@@ -730,7 +729,7 @@ exitGrabMode = function(event) {
 		document.querySelectorAll('button').forEach(item => {
 			item.disabled=false;
 		})
-		csInterface.evalScript('revealGrid()');
+		csInterface.evalScript('Gridz.revealGrid()');
 	}
 }
 

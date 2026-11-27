@@ -1,1403 +1,1507 @@
-// TARGET_DPI is declared below in CONSTANTS — this line runs on first script load
-app.activeDocument.resizeImage(null,null,72,ResampleMethod.NONE);
-
-/* ----------------------------------------------------------------
-CONSTANTS
-------------------------------------------------------------------*/
-	var TARGET_DPI           = 72;
-	var PRINT_LAYER_OPACITY  = 30;    // % opacity for printed grid layers
-	var PRINT_STROKE_WIDTH   = 0.5;   // px stroke width for printed grid layers
-	var BEZIER_CIRCLE_RATIO  = 0.552284749831; // cubic Bézier approximation of a circular arc
-	var NEAR_ZERO_EPSILON    = 0.0001; // threshold for treating a float as zero
-	var ANGLE_EPSILON        = 0.01 * Math.PI / 180; // 0.01°: angles this close count as equal (VP at f or at infinity)
-
-/* ----------------------------------------------------------------
-VARIABLES
-------------------------------------------------------------------*/
-
-//NAMING VARIABLES
-	var pathName= "Gridz";
-	var grabPathName= 'grab ['+ pathName +']';
-	var lVPPathName = 'lVP [' + pathName +']';
-	var rVPPathName = 'rVP [' + pathName +']';
-	var tVPPathName = 'tVP [' + pathName +']';
-	var bVPPathName = 'bVP [' + pathName +']';
-
-//PANEL VARIABLES
-	var f={};
-		f.x={};
-			f.x.px = undefined;
-		f.y={};
-			f.y.px = undefined;
-	var fov = {};
-		fov.deg = undefined ;
-		fov.rad = undefined;
-		fov.axis = undefined;
-	var fLength = {};
-		fLength.mm = undefined;
-	var r = {};
-		r.x = {};
-			r.x.deg = undefined;
-		    r.x.rad = undefined;
-		r.y = {};
-			r.y.deg = undefined;
-		    r.y.rad = undefined;
-		r.z = {};
-			r.z.deg = undefined;
-		    r.z.rad = undefined;
-
-//ADDITIONNAL VARIABLES
-	var maxNumberOfRays = 72;
-
-	var storedTool = false;
-
-	var canvas = {};
-		canvas.h = undefined;
-		canvas.w = undefined;
-	var radius = {};
-		radius.canvasUnit = undefined;
-		radius.px = undefined;
-
-	var canvasUnit = undefined;
-	var radiusUnit = undefined;
-
-	var lVP = {};
-		lVP.x={};
-			lVP.x.px= undefined;
-		lVP.y={};
-			lVP.y.px= undefined;
-		lVP.d={};
-			lVP.d.radiusUnit= undefined;
-	var tVP = {};
-		tVP.x = {};
-			tVP.x.px= undefined;
-		tVP.y = {};
-			tVP.y.px= undefined;
-		tVP.d={};
-			tVP.d.radiusUnit= undefined;
-	var rVP = {};
-		rVP.x = {};
-			rVP.x.px = undefined;
-		rVP.y = {};
-			rVP.y.px = undefined;
-		rVP.d={};
-			rVP.d.radiusUnit= undefined;
-
-//CALCULATION VARIABLES
-	var l$VP = {};
-		l$VP.x = {};
-			l$VP.x.px= undefined;
-		l$VP.y = {};
-			l$VP.y.px= undefined;
-		l$VP.d = {};
-			l$VP.d.px= undefined;
-	var r$VP = {};
-		r$VP.x = {};
-			r$VP.x.px = undefined;
-		r$VP.y = {};
-			r$VP.y.px = undefined;
-		r$VP.d = {};
-			r$VP.d.px = undefined;
-	var t$VP = {};
-		t$VP.x = {};
-			t$VP.x.px = undefined;
-		t$VP.y = {};
-			t$VP.y.px = undefined;
-		t$VP.d = {};
-			t$VP.d.px = undefined;
-
-	var r$ = {};
-		r$.x = {};
-			r$.x.rad = undefined;
-			r$.x.deg = undefined;
-		r$.y = {};
-			r$.y.rad = undefined;
-			r$.y.deg = undefined;
-		r$.z = {};
-			r$.z.rad = undefined;
-			r$.z.deg = undefined;
-
-	var focusPointInfo = undefined;
-	var leftPointInfo = undefined;
-	var topPointInfo = undefined;
-	var rightPointInfo = undefined;
-
-	var bezierRatio = BEZIER_CIRCLE_RATIO;
-
-//CSXSEVENTS DEFINITIONS
-	if (ExternalObject.PlugPlugExternalObject == undefined) {
-		ExternalObject.PlugPlugExternalObject = new ExternalObject("lib:PlugPlugExternalObject");
-	}
-
-	var sendGridExists = new CSXSEvent();
-	sendGridExists.type = 'gridExists';
-
-	var sendCanvas = new CSXSEvent();
-	sendCanvas.type = 'canvasArray';
-
-	var sendVarArray = new CSXSEvent();
-	sendVarArray.type = 'varArray';
-
-	var sendDocId = new CSXSEvent();
-	sendDocId.type = 'docId';
-
-	var sendGrabExit = new CSXSEvent();
-	sendGrabExit.type = 'grabExit';
-
-/* ----------------------------------------------------------------
-FUNCTIONS
-------------------------------------------------------------------*/
-
-//TOOL MANAGEMENT
-	function getTool() {  
-	    var ref = new ActionReference();   
-	    ref.putEnumerated( charIDToTypeID("capp"), charIDToTypeID("Ordn"), charIDToTypeID("Trgt") );   
-	    var cTool = typeIDToStringID(executeActionGet(ref).getEnumerationType(stringIDToTypeID('tool')));
-  
-	    return cTool;  
-	}
-
-	function setTool(tool) {
-		//penTool
-		// see list of available tools :
-		//https://stackoverflow.com/questions/29109677/photoshop-javascript-how-to-get-set-current-tool
-	    if (tool) {
-		    var toolDesc = new ActionDescriptor();
-		    var toolStringRef = new ActionReference();
-		    toolStringRef.putClass( app.stringIDToTypeID(tool) );
-		    toolDesc.putReference( app.charIDToTypeID('null'), toolStringRef );
-		    executeAction( app.charIDToTypeID('slct'), toolDesc, DialogModes.NO );
-	    }
-	}
-
-//UTILITIES
-	function setResolution() {
-		if (app.activeDocument.resolution !== 72) {
-			app.activeDocument.resizeImage(null,null,TARGET_DPI,ResampleMethod.NONE);
-		}
-	}
-
-	function deleteGrid() {
-		app.activeDocument.pathItems.getByName(pathName).remove();
-	}
-
-	function deleteVPs() {
-		try { app.activeDocument.pathItems.getByName(lVPPathName).remove(); } catch(e) {}
-		try { app.activeDocument.pathItems.getByName(tVPPathName).remove(); } catch(e) {}
-		try { app.activeDocument.pathItems.getByName(rVPPathName).remove(); } catch(e) {}
-		try { app.activeDocument.pathItems.getByName(bVPPathName).remove(); } catch(e) {} // left over from older versions (VP cycles)
-	}
-
-	function printGrid() {
-		app.activeDocument.pathItems.getByName(pathName).select();
-
-	    //create a shape object in the layerstack at low opacity.
-	    pathToShape(PRINT_STROKE_WIDTH);
-	    app.activeDocument.activeLayer.opacity = PRINT_LAYER_OPACITY;
-
-	    // increment the layer naming to prevent doubles in the layerstack.
-
-	    //Try one by one, with safety limit to prevent infinite loop
-	    var maxIterations = 10000; // Safety limit to prevent infinite loop
-	    for (var i = 0 ; i < maxIterations ; i++) {
-	    	var PRINTED_LAYER_NAME = new RegExp("("+ pathName + ")( )"+i+"( ).*");
-	    	var layerFound = false;
-	    	for (var j = app.activeDocument.layers.length-1  ; j >= 0  ; j--) {
-		    	if (PRINTED_LAYER_NAME.test(app.activeDocument.layers[j].name)) {
-		    		layerFound = true;
-		    		break;
-		    	} else {
-		    		layerFound = false;
-		    		continue;
-		    	}
-	    	}
-	    	if (layerFound) {continue;} else {
-	    		var layerName = pathName + ' ' + i +' ['+Math.round(r.x.deg) + ',' + Math.round(r.y.deg) + ',' + Math.round(r.z.deg) +']';
-				app.activeDocument.activeLayer.name = layerName; 
-	    		break;
-	    	}
-	    }
-		//hide the grid
-	    app.activeDocument.pathItems.getByName(pathName).deselect();
-	}
-
-	function hideGrid() {
-		app.activeDocument.pathItems.getByName(pathName).deselect();
-	}
-
-	function revealGrid() {	
-	    app.activeDocument.pathItems.getByName(pathName).select();
-	}
-
-	function pathToShape(strokeLineWidth) {
-		// Some Action Descriptor fun..
-
-		var colorObjectDesc = new ActionDescriptor(); 
-	    var colorDesc = new ActionDescriptor(); 
-
-	    colorDesc.putDouble(charIDToTypeID("Rd  "), 0);
-	    colorDesc.putDouble(charIDToTypeID("Grn "), 0);
-	    colorDesc.putDouble(charIDToTypeID("Bl  "), 0);
-	    colorObjectDesc.putObject(charIDToTypeID("Clr "), charIDToTypeID("RGBC"), colorDesc); 
-
-		var pathRef = new ActionReference();
-		var shapeLayerDesc = new ActionDescriptor(); 
-	    var fillDesc = new ActionDescriptor(); 
-
-	    pathRef.putClass(stringIDToTypeID("contentLayer")); 
-
-	    fillDesc.putObject(charIDToTypeID("Type"), stringIDToTypeID("solidColorLayer"), colorObjectDesc); 
-	    shapeLayerDesc.putReference(charIDToTypeID("null"), pathRef); 
-	    shapeLayerDesc.putObject(charIDToTypeID("Usng"), stringIDToTypeID("contentLayer"), fillDesc); 
-
-	    executeAction(charIDToTypeID("Mk  "), shapeLayerDesc, DialogModes.NO);
-
-	    var shapeRef = new ActionReference();
-		var changeShapeStyleDesc = new ActionDescriptor();
-		var shapeStyleDesc = new ActionDescriptor();
-		var strokeStyleDesc = new ActionDescriptor();
-
-		shapeRef.putEnumerated( stringIDToTypeID( "contentLayer" ), charIDToTypeID( "Ordn" ), charIDToTypeID( "Trgt" ) );
-
-		strokeStyleDesc.putEnumerated( stringIDToTypeID( "strokeStyleLineAlignment" ), stringIDToTypeID( "strokeStyleLineAlignment" ), stringIDToTypeID( "strokeStyleAlignCenter" ) );
-		strokeStyleDesc.putObject( stringIDToTypeID( "strokeStyleContent" ), stringIDToTypeID( "solidColorLayer" ), colorObjectDesc );
-		strokeStyleDesc.putInteger( stringIDToTypeID( "strokeStyleVersion" ), 2 );
-		strokeStyleDesc.putBoolean( stringIDToTypeID( "fillEnabled" ), false );
-		strokeStyleDesc.putBoolean( stringIDToTypeID( "strokeEnabled" ), true );
-		strokeStyleDesc.putUnitDouble( stringIDToTypeID( "strokeStyleLineWidth" ), charIDToTypeID( "#Pxl" ), strokeLineWidth);
-
-		shapeStyleDesc.putObject( stringIDToTypeID( "strokeStyle" ), stringIDToTypeID( "strokeStyle" ), strokeStyleDesc );
-		
-		changeShapeStyleDesc.putReference( charIDToTypeID( "null" ), shapeRef );
-		changeShapeStyleDesc.putObject( charIDToTypeID( "T   " ), stringIDToTypeID( "shapeStyle" ), shapeStyleDesc );
-		
-		executeAction( charIDToTypeID( "setd" ), changeShapeStyleDesc, DialogModes.NO );
-	}
-
-//VARS SYNCH
-	function receiveVars(vars) {
-		f.x.px       = vars.fx;
-		f.y.px       = vars.fy;
-		fov.deg      = vars.fovDeg;
-		fov.rad      = vars.fovRad;
-		fov.axis     = vars.fovAxis;
-		fLength.mm   = vars.fLengthMm;
-		r.x.deg      = vars.rxDeg;
-		r.x.rad      = vars.rxRad;
-		r.y.deg      = vars.ryDeg;
-		r.y.rad      = vars.ryRad;
-		r.z.deg      = vars.rzDeg;
-		r.z.rad      = vars.rzRad;
-	}
-
-	function setDocId() {
-		sendDocId.data = app.activeDocument.id;
-		sendDocId.dispatch();
-	}
-
-	function gridCheck() {
-		try {
-			var nameHolder=app.activeDocument.pathItems.getByName(pathName).name;
-			sendGridExists.data = true;
-		} catch (e) {
-			sendGridExists.data = false;
-		}
-		sendGridExists.dispatch();
-	}
-
-	function getCanvas() {
-		if (app.documents.length == 0) {
-			canvas.h = 0;
-			canvas.w = 0;
-		} else {
-			canvas.h = parseInt(app.activeDocument.height);
-			canvas.w = parseInt(app.activeDocument.width);
-		}
-
-		sendCanvas.data = [canvas.w, canvas.h];
-		sendCanvas.dispatch();
-	}
-
-	function fetchFromPath() {
-		//Get point infos from existing pathItem in document.
-		focusPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[0].pathPoints[0].anchor;
-		leftPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[1].pathPoints[0].anchor;
-		topPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[2].pathPoints[0].anchor;
-		rightPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[3].pathPoints[0].anchor;
-		
-		//Update point coordinates according to existing pathItem.
-		f.x.px = focusPointInfo[0];
-		f.y.px = focusPointInfo[1];
-		lVP.x.px = leftPointInfo[0];
-		lVP.y.px = leftPointInfo[1];
-		rVP.x.px = rightPointInfo[0];
-		rVP.y.px = rightPointInfo[1];
-		tVP.x.px = topPointInfo[0];
-		tVP.y.px = topPointInfo[1];
-
-		//calculate canvas unit
-		getCanvas();
-		calculateCanvasUnit();
-
-		// Find r.z
-		var yAxis = {};
-		
-		yAxis.slope = (rVP.y.px - lVP.y.px)/(rVP.x.px - lVP.x.px) || 0;
-		r.z.rad = Math.atan(yAxis.slope);
-
-		//to cover the full 360
-		if (rVP.x.px < f.x.px && rVP.y.px > f.y.px){ 
-			r.z.rad = r.z.rad + Math.PI; 
-		} else if (rVP.x.px < f.x.px && rVP.y.px < f.y.px){
-			r.z.rad = r.z.rad - Math.PI;
-		}
-
-		r.z.deg = Math.round(deg(r.z.rad));
-
-		//Rotate points a r.z angle back. Store in intermediate variables.
-		l$VP.x.px = Math.cos(-r.z.rad) * (lVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (lVP.y.px - f.y.px);
-		l$VP.y.px = Math.sin(-r.z.rad) * (lVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (lVP.y.px - f.y.px);
-
-		t$VP.x.px = Math.cos(-r.z.rad) * (tVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (tVP.y.px - f.y.px);
-		t$VP.y.px = Math.sin(-r.z.rad) * (tVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (tVP.y.px - f.y.px);
-
-		r$VP.x.px = Math.cos(-r.z.rad) * (rVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (rVP.y.px - f.y.px);
-		r$VP.y.px = Math.sin(-r.z.rad) * (rVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (rVP.y.px - f.y.px);
-
-		// Distances to Focus Point
-		l$VP.d.px = l$VP.x.px;
-		r$VP.d.px = r$VP.x.px;
-		t$VP.d.px = t$VP.y.px;
-
-		// Calculate radius so that both l$VP.d and r$VP.d are inverts of eachother 
-		//(or keep the current FoV's radius when one of them is at infinite distance, or fallback canvasUnit(radius.px=1) in case not enough info to know for sure).
-		radius.px = Math.sqrt(Math.abs(l$VP.d.px * r$VP.d.px)) || (canvasUnit / Math.tan(fov.rad / 2)) || canvasUnit; 
-		// Check for division by zero
-		if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
-			canvasUnit = 1; // Fallback to prevent crash
-		}
-		radius.canvasUnit = radius.px/canvasUnit;
-
-		// Calculate fov from radius value
-		fov.rad = 2 * Math.atan(1/radius.canvasUnit);
-		fov.deg = Math.round(deg(fov.rad));
-
-		// rx, ry, rz
-
-		r.y.rad = Math.atan(l$VP.d.px/radius.px)+Math.PI/2;
-		if (isNaN(r.y.rad))	{r.y.rad = Math.atan(r$VP.d.px/radius.px);}
-		
-		r.y.deg = Math.round(deg(r.y.rad));
-
-		r.x.rad = nearestHalfTurn(Math.atan(t$VP.d.px/radius.px) + Math.PI/2, r.x.rad || 0);
-
-		r.x.deg = Math.round(deg(r.x.rad));
-
-		// package values into an array and send back to panel
-		var varArray = [f.x.px, f.y.px, fov.deg, r.x.deg, r.y.deg, r.z.deg, fov.axis, canvas.h, canvas.w]
-
-		sendVarArray.data = varArray;
-		sendVarArray.dispatch();
-	}
-
-//CONSTRUCT
-	function update() {
-		try { app.activeDocument.pathItems.getByName(pathName).remove(); } catch(e) {}
-		construct();
-	}
-
-	function construct() {
-		//Save current unit preferences to be able to set back afterwards, then switch to pixels
-		var startRulerUnits = app.preferences.rulerUnits;
-		var startTypeUnits = app.preferences.typeUnits;
-		app.preferences.rulerUnits = Units.PIXELS;
-		app.preferences.typeUnits = TypeUnits.PIXELS;
-
-		// calculate point coordinates
-		calculatePointCoordinates();
-	    
-	    // Focus PathPoint and SubPath Info.
-	    focusPoint = new PathPointInfo;
-	    focusPoint.kind = PointKind.CORNERPOINT;
-	    focusPoint.anchor = [f.x.px, f.y.px];
-	    focusPoint.leftDirection = focusPoint.anchor;
-	    focusPoint.rightDirection = focusPoint.anchor;
-
-	    var focusPointSubPath = new SubPathInfo();
-	    focusPointSubPath.closed = false;
-	    focusPointSubPath.operation = ShapeOperation.SHAPEADD;
-	    focusPointSubPath.entireSubPath = [focusPoint];
-
-		//Left PathPoint & SubPath Info
-		leftPoint = new PathPointInfo;
-		leftPoint.kind= PointKind.CORNERPOINT;
-		leftPoint.anchor = [lVP.x.px, lVP.y.px];
-		leftPoint.leftDirection = leftPoint.anchor;
-		leftPoint.rightDirection = leftPoint.anchor;
-
-		var leftPointSubPath= new SubPathInfo();
-		leftPointSubPath.closed= false;
-		leftPointSubPath.operation= ShapeOperation.SHAPEADD;
-		leftPointSubPath.entireSubPath= [leftPoint];
-
-		// Top PathPoint & SubPath Info
-		topPoint = new PathPointInfo;
-		topPoint.kind= PointKind.CORNERPOINT;
-		topPoint.anchor = [tVP.x.px, tVP.y.px];
-		topPoint.leftDirection = topPoint.anchor;
-		topPoint.rightDirection = topPoint.anchor;
-
-		var topPointSubPath= new SubPathInfo();
-		topPointSubPath.closed= false;
-		topPointSubPath.operation= ShapeOperation.SHAPEADD;
-		topPointSubPath.entireSubPath= [topPoint];	
-
-		// Right PathPoint & SubPath Info 
-		rightPoint = new PathPointInfo;
-		rightPoint.kind= PointKind.CORNERPOINT;
-		rightPoint.anchor = [rVP.x.px, rVP.y.px];
-		rightPoint.leftDirection = rightPoint.anchor;
-		rightPoint.rightDirection = rightPoint.anchor;
-
-		var rightPointSubPath= new SubPathInfo();
-		rightPointSubPath.closed= false;
-		rightPointSubPath.operation= ShapeOperation.SHAPEADD;
-		rightPointSubPath.entireSubPath= [rightPoint];
-
-		// The fourth VP (bVP) is never drawn: the path holds f, lVP, tVP, rVP only.
-		var vpArray = [focusPointSubPath, leftPointSubPath, topPointSubPath, rightPointSubPath];
-
-		// emit Rays from VP or draw paralell lines at an angle if VP located at infinite distance.
-		if (isAngle(r.y.rad, 0) || isAngle(r.y.rad, Math.PI) || isAngle(r.y.rad, -Math.PI)){
-			var lVPRays = paralellRaysTracing(r.z.rad);
-		} else {
-			var lVPRays = rayTracing(lVP.x.px, lVP.y.px);
-		}
-	   	
-	   	if (isAngle(r.x.rad, 0) || isAngle(r.x.rad, Math.PI) || isAngle(r.x.rad, -Math.PI)){
-			var tVPRays = paralellRaysTracing(r.z.rad+Math.PI/2);
-		} else {
-			var tVPRays = rayTracing(tVP.x.px, tVP.y.px);
-		} 
-
-		if (isAngle(r.y.rad, Math.PI/2) || isAngle(r.y.rad, -Math.PI/2)){
-			var rVPRays = paralellRaysTracing(r.z.rad);
-		} else {
-	    	var rVPRays = rayTracing(rVP.x.px, rVP.y.px);
-		}
-
-	    // Fixed VP set: tVP, lVP, rVP.
-	    var VPRays = vpArray.concat(tVPRays, lVPRays, rVPRays);
-
-		// Create the pathItem
-	    var raysPathItem = app.activeDocument.pathItems.add(pathName, VPRays);
-
-		//Reset app preferences
-		app.preferences.rulerUnits = startRulerUnits;
-		app.preferences.typeUnits = startTypeUnits;
-	}
-
-//CALCULATION
-	if (!Math.sign) {
-		Math.sign = function(x) { return ((x > 0) - (x < 0)) || +x; }
-	}
-
-	function rad(deg) {
-		return deg * Math.PI /180;
-	}
-
-	function deg(rad) {
-		return rad * 180 / Math.PI;
-	}
-
-	// Angles compared with a tolerance: after a Grab they come from atan, never exactly 0 or ±90°.
-	function isAngle(a, target) {
-		return Math.abs(a - target) < ANGLE_EPSILON;
-	}
-
-	// rx and rx ± 180° give the same grid: keep the one closest to the previous value, within ±180°.
-	function nearestHalfTurn(a, previous) {
-		while (a - previous > Math.PI/2) {a -= Math.PI;}
-		while (a - previous < -Math.PI/2) {a += Math.PI;}
-		if (a > Math.PI + ANGLE_EPSILON) {a -= 2 * Math.PI;}
-		if (a < -Math.PI - ANGLE_EPSILON) {a += 2 * Math.PI;}
-
-		return a;
-	}
-
-	function calculateCanvasUnit() {
-		if (fov.axis == 'h') {
-			canvasUnit = (1/2)* canvas.w;
-		} else if (fov.axis == 'v') {
-			canvasUnit = (1/2)* canvas.h;
-		} else if (fov.axis == 'k') {
-			canvasUnit = Math.round((1/2)*Math.sqrt(Math.pow(canvas.h,2)+Math.pow(canvas.w,2)));
-		}
-	}
-	function calculatePointCoordinates() {
-		//calculate Canvas Unit
-		calculateCanvasUnit();
-
-		//calculate radius
-		radius.canvasUnit= 1/(Math.tan((1/2)*fov.rad));
-		radiusUnit = radius.canvasUnit * canvasUnit;
-		radius.px = radiusUnit;
-
-		// calculate points to focus point distances
-		if(isAngle(r.y.rad, 0)){
-			lVP.d.radiusUnit=-Infinity;
-		} else if (isAngle(r.y.rad, Math.PI) || isAngle(r.y.rad, -Math.PI)){
-			lVP.d.radiusUnit=Infinity;
-		} else {
-			lVP.d.radiusUnit= Math.tan(r.y.rad - Math.PI/2);
-		}
-		
-		if(isAngle(r.x.rad, 0)){
-			tVP.d.radiusUnit=-Infinity;
-		} else if (isAngle(r.x.rad, Math.PI) || isAngle(r.x.rad, -Math.PI)){
-			tVP.d.radiusUnit=Infinity;
-		} else {
-			tVP.d.radiusUnit= Math.tan(r.x.rad - Math.PI/2);
-		}
-		
-		if(isAngle(r.y.rad, Math.PI/2)){
-			rVP.d.radiusUnit= Infinity;
-		} else if (isAngle(r.y.rad, -Math.PI/2)) {
-			rVP.d.radiusUnit= -Infinity;
-		} else {
-			rVP.d.radiusUnit= Math.tan(r.y.rad);
-		}
-
-		//Calculate points coordinates
-
-		lVP.x.px= Math.round(f.x.px + lVP.d.radiusUnit * Math.cos(r.z.rad) * radiusUnit);
-		if (isNaN(lVP.x.px)) {lVP.x.px = f.x.px;} 
-		lVP.y.px= Math.round(f.y.px + lVP.d.radiusUnit * Math.sin(r.z.rad) * radiusUnit);
-		if (isNaN(lVP.y.px)) {lVP.y.px = f.y.px;}
-
-		rVP.x.px = Math.round(f.x.px + rVP.d.radiusUnit * Math.cos(r.z.rad) * radiusUnit);
-		if (isNaN(rVP.x.px)) {rVP.x.px = f.x.px;} 
-		rVP.y.px = Math.round(f.y.px + rVP.d.radiusUnit * Math.sin(r.z.rad) * radiusUnit);
-		if (isNaN(rVP.y.px)) {rVP.y.px = f.y.px;}
-
-		tVP.x.px = Math.round(f.x.px - tVP.d.radiusUnit * Math.sin(r.z.rad) * radiusUnit);
-		if (isNaN(tVP.x.px)) {tVP.x.px = f.x.px;} 
-		tVP.y.px = Math.round(f.y.px + tVP.d.radiusUnit * Math.cos(r.z.rad) * radiusUnit);
-		if (isNaN(tVP.y.px)) {tVP.y.px = f.y.px;} 
-		
-	}
-
-//RAY TRACING
-	function paralellRaysTracing (radAngle) {
-		// variables declaration
-		var rays=[];
-		var numberOfRays=maxNumberOfRays/2;
-		var maxOffset = undefined;
-	 	var minOffset = undefined;
-
-	 	// Calculate the slope of the rays
-	 	// vertical rays: radAngle is rz + 90°, so ±90° or 270°; test the cosine, not the angle
-	 	if (Math.abs(Math.cos(radAngle)) < Math.sin(ANGLE_EPSILON)){ var slope = Infinity;} else {
-	 		var slope = Math.tan(radAngle);
-	 	}
-
-	 	// All lines (being paralells) have the same slope. We vary offset. 
-	 	// We need to determine min and max offsets.
-	 	if (slope == Infinity || slope==-Infinity) {
-			// vertical rays: no offsets needed
-		} else if (slope >= 0) {
-			//line furthest away cross top right corner. nearest line crosses bottom left corner.
-			maxOffset = canvas.h;
-			minOffset = -slope * canvas.w ;
-			
-		} else if (slope < 0) {
-			//line furthest away cross bottom right corner. nearest line crosses top left corner.
-			maxOffset=canvas.h - slope * canvas.w;
-			minOffset=0;
-		}
-		
-		var Δoffset = maxOffset-minOffset;
-		// Check for division by zero
-		if (numberOfRays == 0 || isNaN(numberOfRays)) {
-			numberOfRays = 1; // Fallback to prevent crash
-		}
-		var incr = Δoffset/numberOfRays;
-
-		if( slope == Infinity || slope == - Infinity) {	
-			//special case : need to generate vertical lines across canvas.w
-			for (var i = numberOfRays; i>=0; i--) {
-				var offset = i * canvas.w/numberOfRays;
-
-				var firstPoint = new PathPointInfo;
-		        firstPoint.kind = PointKind.CORNERPOINT;
-		        firstPoint.anchor = [offset,0];
-		        firstPoint.leftDirection = firstPoint.anchor;
-		        firstPoint.rightDirection = firstPoint.anchor;
-
-		        var secondPoint = new PathPointInfo;
-		        secondPoint.kind = PointKind.CORNERPOINT;
-		        secondPoint.anchor = [offset, canvas.h];
-		        secondPoint.leftDirection = secondPoint.anchor;
-		        secondPoint.rightDirection = secondPoint.anchor;
-
-		        rays[i] = new SubPathInfo();
-				rays[i].closed= false;
-				rays[i].operation= ShapeOperation.SHAPEADD;
-				rays[i].entireSubPath= [firstPoint, secondPoint];
-			}
-		} else {
-			for (var i = numberOfRays; i>=0; i--) {
-				var offset = i * incr + minOffset;
-
-				//calculate crossing points between line equation and each canvas border line.
-				var lCrossPoint={};
-					lCrossPoint.x=0;
-					lCrossPoint.y=offset;
-				var tCrossPoint={};
-					// Check for division by zero (horizontal line, slope = 0)
-					if (Math.abs(slope) < NEAR_ZERO_EPSILON) {
-						tCrossPoint.x = undefined; // Horizontal line doesn't cross top border
-						tCrossPoint.y = 0;
-					} else {
-						tCrossPoint.x=-offset/slope;
-						tCrossPoint.y=0;
-					}
-				var rCrossPoint={};
-					rCrossPoint.x=canvas.w;
-					rCrossPoint.y=slope * canvas.w + offset;
-				var bCrossPoint={};
-					// Check for division by zero (horizontal line, slope = 0)
-					if (Math.abs(slope) < NEAR_ZERO_EPSILON) {
-						bCrossPoint.x = undefined; // Horizontal line doesn't cross bottom border
-						bCrossPoint.y = canvas.h;
-					} else {
-						bCrossPoint.x=(canvas.h-offset)/slope;
-						bCrossPoint.y=canvas.h;
-					}
-
-				// First point coordinates finding
-				// We pick the first of the cross point that is within border segment (within canvas).
-				var firstCrossPoint={};
-				var secondCrossPoint={};
-
-				if (tCrossPoint.x !== undefined && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w) {
-					firstCrossPoint.x = tCrossPoint.x;
-					firstCrossPoint.y = tCrossPoint.y;
-				} else if (rCrossPoint.y !== undefined && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h) {
-					firstCrossPoint.x = rCrossPoint.x;
-					firstCrossPoint.y = rCrossPoint.y;
-				} else if (bCrossPoint.x !== undefined && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w) {
-					firstCrossPoint.x = bCrossPoint.x;
-					firstCrossPoint.y = bCrossPoint.y;
-				} else if (lCrossPoint.y !== undefined && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h) {
-					firstCrossPoint.x = lCrossPoint.x;
-					firstCrossPoint.y = lCrossPoint.y;
-				} else {
-					rays.splice(i,1);
-					continue;
-				}
-
-				// Second point coordinates finding (we do the same as above in reverse order to assure we will not find the same point twice)
-				if (lCrossPoint.y !== undefined && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h) {
-					secondCrossPoint.x = lCrossPoint.x;
-					secondCrossPoint.y = lCrossPoint.y;
-				} else if (bCrossPoint.x !== undefined && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w) {
-					secondCrossPoint.x = bCrossPoint.x;
-					secondCrossPoint.y = bCrossPoint.y;
-				} else if (rCrossPoint.y !== undefined && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h) {
-					secondCrossPoint.x = rCrossPoint.x;
-					secondCrossPoint.y = rCrossPoint.y;
-				} else if (tCrossPoint.x !== undefined && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w) {
-					secondCrossPoint.x = tCrossPoint.x;
-					secondCrossPoint.y = tCrossPoint.y;
-				} else {
-					rays.splice(i,1);
-					continue;
-				}
-
-				//create the PathPoints and subPath Infos
-		        var firstPoint = new PathPointInfo;
-		        firstPoint.kind = PointKind.CORNERPOINT;
-		        firstPoint.anchor = [firstCrossPoint.x,firstCrossPoint.y];
-		        firstPoint.leftDirection = firstPoint.anchor;
-		        firstPoint.rightDirection = firstPoint.anchor;
-
-		        var secondPoint = new PathPointInfo;
-		        secondPoint.kind = PointKind.CORNERPOINT;
-		        secondPoint.anchor = [secondCrossPoint.x, secondCrossPoint.y];
-		        secondPoint.leftDirection = secondPoint.anchor;
-		        secondPoint.rightDirection = secondPoint.anchor;
-
-		        rays[i] = new SubPathInfo();
-				rays[i].closed= false;
-				rays[i].operation= ShapeOperation.SHAPEADD;
-				rays[i].entireSubPath= [firstPoint, secondPoint];
-			}
-		}
-
-		//pass out array
-		return rays;
-	}
-
-	function rayTracing(x, y) {
-		// variables declarations
-		var deltaAngle = {};
-		var minAngle = {};
-		var maxAngle = {};
-		var numberOfRays= undefined;
-		var originalMinAngle = {};
-		var skipLastRay = false;
-		
-
-		if (0 <= x && x <= canvas.w && 0 <= y && y <= canvas.h) {
-		// variable definitions if point is located within canvas area.
-			//rays will be emited in all directions every 5°. Each ray is drawn as a full line across the canvas,
-			//so 180° covers every direction; the ray at 180° is the same line as the one at 0° and is skipped.
-			deltaAngle.deg = 180;
-			minAngle.deg = 0;
-			maxAngle.deg = 180;
-			numberOfRays = maxNumberOfRays/2;
-			skipLastRay = true;
-			originalMinAngle.deg = 0;
-		} else {
-			// if point located outside canvas ; look angles btwn point and relvnt canvas corner pt to determine which rays to render.
-			// angles to each corner point.
-			// Check for division by zero cases
-			var tl = (Math.abs(x) < NEAR_ZERO_EPSILON) ? (y >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan(y/x);
-			var tr = (Math.abs(x-canvas.w) < NEAR_ZERO_EPSILON) ? (y >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan(y/(x-canvas.w));
-			var bl = (Math.abs(x) < NEAR_ZERO_EPSILON) ? ((y-canvas.h) >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan((y-canvas.h)/ x);
-			var br = (Math.abs(x-canvas.w) < NEAR_ZERO_EPSILON) ? ((y-canvas.h) >= 0 ? Math.PI/2 : -Math.PI/2) : Math.atan((y-canvas.h)/(x-canvas.w));
-
-			// handling exceptions
-			if (x > 0 && x < canvas.w && y < 0){
-				tl = tl + Math.PI;
-				bl = bl + Math.PI;
-			}
-			if (x > 0 && x < canvas.w && y > canvas.h){
-				tr = tr + Math.PI;
-				br = br + Math.PI;
-			}
-			
-			//find which angles are relevant.
-			//minAngle is starting point, maxAngle is ending point.
-			maxAngle.rad = Math.max(tl, tr, bl, br);
-			maxAngle.deg = deg(maxAngle.rad);
-
-			minAngle.rad = Math.min(tl, tr, bl, br);
-			minAngle.deg = deg(minAngle.rad);
-
-			deltaAngle.rad = maxAngle.rad - minAngle.rad;
-			deltaAngle.deg = deg(deltaAngle.rad);
-
-			//Half as many rays as if point was located inside canvas.
-			numberOfRays = maxNumberOfRays/2;
-		}
-
-		var rays = [];
-		// Check for division by zero
-		if (numberOfRays == 0 || isNaN(numberOfRays)) {
-			numberOfRays = 1; // Fallback to prevent crash
-		}
-		var incr = deltaAngle.deg/numberOfRays;
-
-
-		for(var i = skipLastRay ? numberOfRays - 1 : numberOfRays; i>=0; i--) {
-		// Loop calculates where each ray intersects with the canvas and define coordinates for 2 points for each segment.
-			var angle = {};
-				angle.deg = minAngle.deg + i * incr;
-				angle.rad = rad(angle.deg);
-
-			//location where ray crosses each border line. (/!\ line not segment).
-			var tanAngle = Math.tan(angle.rad);
-			var lCrossPoint={};
-				lCrossPoint.x=0;
-				lCrossPoint.y=y - x * tanAngle;
-			var tCrossPoint={};
-				// Check for division by zero (vertical ray, tan = Infinity or angle = 0/PI)
-				if (Math.abs(tanAngle) < 0.0001 || !isFinite(tanAngle)) {
-					tCrossPoint.x = undefined; // Vertical or horizontal ray
-					tCrossPoint.y = 0;
-				} else {
-					tCrossPoint.x=x - (y / tanAngle);
-					tCrossPoint.y=0;
-				}
-			var rCrossPoint={};
-				rCrossPoint.x=canvas.w;
-				rCrossPoint.y=y + (canvas.w - x) * tanAngle;
-			var bCrossPoint={};
-				// Check for division by zero (vertical ray, tan = Infinity or angle = 0/PI)
-				if (Math.abs(tanAngle) < 0.0001 || !isFinite(tanAngle)) {
-					bCrossPoint.x = undefined; // Vertical or horizontal ray
-					bCrossPoint.y = canvas.h;
-				} else {
-					bCrossPoint.x=x + (canvas.h - y) / tanAngle;
-					bCrossPoint.y=canvas.h;
-				}
-
-			var firstCrossPoint={};
-			var secondCrossPoint={};
-
-			// First point coordinates finding
-			// We pick the first of the cross point that is within border segment (within canvas).
-			if (tCrossPoint.x !== undefined && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w) {
-				firstCrossPoint.x = tCrossPoint.x;
-				firstCrossPoint.y = tCrossPoint.y;
-			} else if (rCrossPoint.y !== undefined && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h) {
-				firstCrossPoint.x = rCrossPoint.x;
-				firstCrossPoint.y = rCrossPoint.y;
-			} else if (bCrossPoint.x !== undefined && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w) {
-				firstCrossPoint.x = bCrossPoint.x;
-				firstCrossPoint.y = bCrossPoint.y;
-			} else if (lCrossPoint.y !== undefined && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h) {
-				firstCrossPoint.x = lCrossPoint.x;
-				firstCrossPoint.y = lCrossPoint.y;
-			} else {
-				rays.splice(i,1);
-				continue;
-			}
-
-			// Second point coordinates finding 
-			// We do the same as above in reverse order to assure we will not find the same point twice).
-			if (lCrossPoint.y !== undefined && 0 <= lCrossPoint.y && lCrossPoint.y <= canvas.h) {
-				secondCrossPoint.x = lCrossPoint.x;
-				secondCrossPoint.y = lCrossPoint.y;
-			} else if (bCrossPoint.x !== undefined && 0 <= bCrossPoint.x && bCrossPoint.x <= canvas.w) {
-				secondCrossPoint.x = bCrossPoint.x;
-				secondCrossPoint.y = bCrossPoint.y;
-			} else if (rCrossPoint.y !== undefined && 0 <= rCrossPoint.y && rCrossPoint.y <= canvas.h) {
-				secondCrossPoint.x = rCrossPoint.x;
-				secondCrossPoint.y = rCrossPoint.y;
-			} else if (tCrossPoint.x !== undefined && 0 <= tCrossPoint.x && tCrossPoint.x <= canvas.w) {
-				secondCrossPoint.x = tCrossPoint.x;
-				secondCrossPoint.y = tCrossPoint.y;
-			} else {
-				rays.splice(i,1);
-				continue;
-			}
-
-			//Create the PathPoints and SubPathInfos
-	        var firstPoint = new PathPointInfo;
-	        firstPoint.kind = PointKind.CORNERPOINT;
-	        firstPoint.anchor = [firstCrossPoint.x,firstCrossPoint.y];
-	        firstPoint.leftDirection = firstPoint.anchor;
-	        firstPoint.rightDirection = firstPoint.anchor;
-
-	        var secondPoint = new PathPointInfo;
-	        secondPoint.kind = PointKind.CORNERPOINT;
-	        secondPoint.anchor = [secondCrossPoint.x, secondCrossPoint.y];
-	        secondPoint.leftDirection = secondPoint.anchor;
-	        secondPoint.rightDirection = secondPoint.anchor;
-
-	        rays[i] = new SubPathInfo();
-			rays[i].closed= false;
-			rays[i].operation= ShapeOperation.SHAPEADD;
-			rays[i].entireSubPath= [firstPoint, secondPoint];
-		}
-
-		//Pass out the array of segments definitions.
-		return rays ;
-	}
-
-// PERSPECTIVE MATCH
-	function lVPMatch() {
-		try {
-			app.activeDocument.pathItems.getByName(lVPPathName).select();
-		} catch (e) {
-			app.activeDocument.pathItems.add(lVPPathName, []);
-		}
-	}
-
-	function rVPMatch() {
-		try {
-			app.activeDocument.pathItems.getByName(rVPPathName).select();
-		} catch (e) {
-			app.activeDocument.pathItems.add(rVPPathName, []);
-		}
-	}
-
-	function tVPMatch() {
-		try {
-			app.activeDocument.pathItems.getByName(tVPPathName).select();
-		} catch (e) {
-			app.activeDocument.pathItems.add(tVPPathName, []);
-		}
-	}
-
-	function deselectVPMatch() {
-		app.activeDocument.pathItems.getByName(lVPPathName).deselect();
-		app.activeDocument.pathItems.getByName(rVPPathName).deselect();
-		app.activeDocument.pathItems.getByName(tVPPathName).deselect();
-	}
-
-	function clear(VP) {
-		if (VP=='lVP') {
-			pathToClear=lVPPathName;
-		} else if (VP=='rVP') {
-			pathToClear=rVPPathName;
-		} else if (VP=='tVP') {
-			pathToClear=tVPPathName;
-		}
-		try {
-			app.activeDocument.pathItems.getByName(pathToClear).select();
-			app.activeDocument.pathItems.getByName(pathToClear).remove();
-			app.activeDocument.pathItems.add(pathToClear, []);
-		} catch (e) {}
-	}
-
-	function perspectiveMatch() {
-		checkValid = function(pathName) {
-			//a user defined pathItem is valid if it contains 1 subPathItem containing only one point, or 2 subPathItems containing 2 points each.
-			var valid = undefined;
-			try { var subPathCount = app.activeDocument.pathItems.getByName(pathName).subPathItems.length; } catch(e) { var subPathCount = 0; }
-			
-			if (subPathCount== 1) {
-				var PointCount = app.activeDocument.pathItems.getByName(pathName).subPathItems[0].pathPoints.length;
-				if (PointCount!==1) {
-					valid=false;
-				} else {
-					valid='point';
-				}
-			} else if (subPathCount==2) {
-				var firstSubPathPointCount = app.activeDocument.pathItems.getByName(pathName).subPathItems[0].pathPoints.length;
-				var secondSubPathPointCount = app.activeDocument.pathItems.getByName(pathName).subPathItems[1].pathPoints.length;
-				if (firstSubPathPointCount!==2 || secondSubPathPointCount!==2) {
-					valid=false;
-				} else {
-					valid='paths';
-				}
-			} else { valid=false; }
-
-			return valid;
-		}
-
-		//check user inputs
-
-		lVPValid = checkValid(lVPPathName);
-		tVPValid = checkValid(tVPPathName);
-		rVPValid = checkValid(rVPPathName);
-
-		// Fixed VP set: lVP, tVP, rVP.
-		var vpInfo = [lVPValid, tVPValid, rVPValid];
-
-		//filter out invalid paths
-		var validVPInfo = [];
-		for (var i = 0 ; i<vpInfo.length ; i++) {
-			if (vpInfo[i]) {
-				validVPInfo.push(vpInfo[i]);
-			}
-		}
-		
-		//we must have 3 valid paths to proceed.
-		if (validVPInfo.length!==3) { 
-			alert('Invalid pathItems');
-		} else {
-			findPoint=function (vpValid, vpPathName) {
-				var point = undefined;
-
-				//user can have defined point directly or used a pair of guides.
-				if (vpValid=='point') {
-					var onlyPoint = app.activeDocument.pathItems.getByName(vpPathName).subPathItems[0].pathPoints[0].anchor;
-					point = onlyPoint;
-				} else if (vpValid=='paths') {
-					var matchPoint1 = app.activeDocument.pathItems.getByName(vpPathName).subPathItems[0].pathPoints[0].anchor;
-					var matchPoint2 = app.activeDocument.pathItems.getByName(vpPathName).subPathItems[0].pathPoints[1].anchor;
-					var matchPoint3 = app.activeDocument.pathItems.getByName(vpPathName).subPathItems[1].pathPoints[0].anchor;
-					var matchPoint4 = app.activeDocument.pathItems.getByName(vpPathName).subPathItems[1].pathPoints[1].anchor;
-				
-					twoLinesCrossPoint = function(point1, point2, point3, point4) {
-						//calculate intersecting point between two lines defined using 2 points each.
-						pt1={}; pt2={}; pt3={}; pt4={};
-						pt1.x=point1[0]; pt1.y=point1[1];
-						pt2.x=point2[0]; pt2.y=point2[1];
-						pt3.x=point3[0]; pt3.y=point3[1];
-						pt4.x=point4[0]; pt4.y=point4[1];
-
-						var line12 = {};
-						var line34 = {};
-
-						// Check for division by zero - parallel vertical lines
-						if (Math.abs(pt1.x - pt2.x) < NEAR_ZERO_EPSILON) {
-							line12.slope = Infinity;
-							line12.offset = pt1.x; // Store x-intercept for vertical line
-						} else {
-							line12.slope = (pt1.y - pt2.y)/(pt1.x - pt2.x);
-							line12.offset = pt1.y - line12.slope * pt1.x;
-						}
-
-						if (Math.abs(pt3.x - pt4.x) < NEAR_ZERO_EPSILON) {
-							line34.slope = Infinity;
-							line34.offset = pt3.x; // Store x-intercept for vertical line
-						} else {
-							line34.slope = (pt3.y - pt4.y)/(pt3.x - pt4.x);
-							line34.offset = pt3.y - line34.slope * pt3.x;
-						}
-
-						// Check if lines are parallel (same slope)
-						if (Math.abs(line12.slope - line34.slope) < 0.0001 || (line12.slope == Infinity && line34.slope == Infinity)) {
-							// Lines are parallel, return midpoint or handle error
-							return [undefined, undefined];
-						}
-
-						// Handle vertical line cases
-						if (line12.slope == Infinity) {
-							x = line12.offset;
-							y = line34.slope * x + line34.offset;
-						} else if (line34.slope == Infinity) {
-							x = line34.offset;
-							y = line12.slope * x + line12.offset;
-						} else {
-							x = Math.round((line34.offset - line12.offset)/(line12.slope - line34.slope));
-							y = Math.round((line12.offset * line34.slope - line34.offset * line12.slope)/(line34.slope - line12.slope));
-						}
-						var coordinates=[x,y];
-
-						return coordinates
-					}
-
-					point = twoLinesCrossPoint(matchPoint1, matchPoint2, matchPoint3, matchPoint4);
-				} else if (!vpValid) {
-					point = [undefined, undefined];
-				}
-
-				return point
-			}
-			
-				lVPcoordinates = findPoint(lVPValid, lVPPathName);
-				rVPcoordinates = findPoint(rVPValid, rVPPathName);
-				tVPcoordinates = findPoint(tVPValid, tVPPathName);
-
-				lVP.x.px= lVPcoordinates[0];
-				lVP.y.px= lVPcoordinates[1];
-
-				rVP.x.px= rVPcoordinates[0];
-				rVP.y.px= rVPcoordinates[1];
-
-				tVP.x.px= tVPcoordinates[0];
-				tVP.y.px= tVPcoordinates[1];
-
-				//find f coordinates
-				//is located at the intersecting between line (lVP-rVP) and line perpendicular to (lVP-rVP) crossing tVP (y and x Axis).
-				var yAxis={};
-				var xAxis={};
-
-				// Check for division by zero
-				if (Math.abs(rVP.x.px - lVP.x.px) < NEAR_ZERO_EPSILON) {
-					alert("Unable to match user perspective guides: Left and Right vanishing points have same x-coordinate");
-					return;
-				}
-				yAxis.slope = (rVP.y.px - lVP.y.px)/(rVP.x.px-lVP.x.px);
-				yAxis.offset = (rVP.x.px * lVP.y.px - lVP.x.px * rVP.y.px)/(rVP.x.px - lVP.x.px);
-
-				xAxis.slope = Math.tan(Math.atan(yAxis.slope) + Math.PI/2);
-				xAxis.offset = tVP.y.px - xAxis.slope * tVP.x.px;
-
-				// Check for parallel lines (division by zero)
-				if (Math.abs(xAxis.slope - yAxis.slope) < NEAR_ZERO_EPSILON) {
-					alert("Unable to match user perspective guides: Lines are parallel");
-					return;
-				}
-				f.x.px = Math.round((yAxis.offset - xAxis.offset)/(xAxis.slope - yAxis.slope));
-				f.y.px = Math.round((xAxis.offset * yAxis.slope - yAxis.offset * xAxis.slope)/(yAxis.slope - xAxis.slope));
-
-				//check if f located on [lVP,rVP] segment. 
-				//f must be located between lVP and rVP otherwise they're both lVPs or both rVPs which makes no sense.
-				var segmentMinX = Math.min(lVP.x.px, rVP.x.px);
-				var segmentMaxX = Math.max(lVP.x.px, rVP.x.px);
-				var segmentMinY = Math.min(lVP.y.px, rVP.y.px);
-				var segmentMaxY = Math.max(lVP.y.px, rVP.y.px);
-				var fInvalid = f.x.px>segmentMaxX || f.x.px<segmentMinX || f.y.px>segmentMaxY || f.y.px<segmentMinY;
-				
-				if (fInvalid) { 
-					alert("Unable to match user perspective guides");
-				} else {	
-					// if all is still well and good
-					var wellAndGood=true;
-					//find r.z
-					r.z.rad = Math.atan(yAxis.slope);
-					if (rVP.x.px < f.x.px && rVP.y.px > f.y.px){
-						r.z.rad = r.z.rad + Math.PI;
-					} else if (rVP.x.px < f.x.px && rVP.y.px < f.y.px){
-						r.z.rad = r.z.rad - Math.PI;
-					}
-					r.z.deg = Math.round(deg(r.z.rad));
-
-					// project points a r.z angle back. 
-					l$VP.x.px = Math.cos(-r.z.rad) * (lVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (lVP.y.px - f.y.px);
-					l$VP.y.px = Math.sin(-r.z.rad) * (lVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (lVP.y.px - f.y.px);
-
-					t$VP.x.px = Math.cos(-r.z.rad) * (tVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (tVP.y.px - f.y.px);
-					t$VP.y.px = Math.sin(-r.z.rad) * (tVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (tVP.y.px - f.y.px);
-
-					r$VP.x.px = Math.cos(-r.z.rad) * (rVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (rVP.y.px - f.y.px);
-					r$VP.y.px = Math.sin(-r.z.rad) * (rVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (rVP.y.px - f.y.px);
-
-					// distance values
-					l$VP.d.px = l$VP.x.px;
-					r$VP.d.px = r$VP.x.px;
-					t$VP.d.px = t$VP.y.px;
-
-					// fov
-					getCanvas();
-					calculateCanvasUnit();
-					
-					radius.px = Math.sqrt(Math.abs(l$VP.d.px * r$VP.d.px));
-					// Check for division by zero
-					if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
-						canvasUnit = 1; // Fallback to prevent crash
-					}
-					radius.canvasUnit = radius.px/canvasUnit;
-
-					fov.rad = 2 * Math.atan(1/radius.canvasUnit);
-					fov.deg = Math.round(deg(fov.rad));
-
-					// rx, ry
-					r.y.rad = Math.atan(l$VP.d.px/radius.px)+Math.PI/2;
-					r.y.deg = Math.round(deg(r.y.rad));
-
-					r.x.rad = Math.atan(t$VP.d.px/radius.px)+Math.PI/2;
-					r.x.deg = Math.round(deg(r.x.rad));
-				}
-
-			if(wellAndGood) {
-				// pack and send values.
-				varArray = [f.x.px, f.y.px, fov.deg, r.x.deg, r.y.deg, r.z.deg, fov.axis, canvas.h, canvas.w];
-				sendVarArray.data = varArray;
-				sendVarArray.dispatch();
-
-				//construct grid
-				try { deleteGrid(); } catch (e){}
-				construct();	
-				}
-			}
-	}
-
-// GRAB
-	function grabInit() {
-		try { app.activeDocument.pathItems.getByName(grabPathName).remove();} catch (e){}
-		//Get point infos from existing pathItem in document.
-		focusPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[0].pathPoints[0].anchor;
-		leftPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[1].pathPoints[0].anchor;
-		topPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[2].pathPoints[0].anchor;
-		rightPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[3].pathPoints[0].anchor;
-
-		//create subPaths with those infos
-		// Focus PathPoint and SubPath Info.
-		function setSimplePointInfo(point,x,y) {
-			point.kind = PointKind.CORNERPOINT;
-			point.anchor = [x,y];
-			point.leftDirection= point.anchor;
-			point.rightDirection=point.anchor;
-		}
-		function setSinglePointSubPathInfo(subPath, point) {
-			subPath.closed = false;
-	   		subPath.operation = ShapeOperation.SHAPEADD;
-	    	subPath.entireSubPath = [point];
-		}
-
-	    focusPoint = new PathPointInfo;
-	    var focusPointSubPath = new SubPathInfo();
-	    setSimplePointInfo(focusPoint, focusPointInfo[0], focusPointInfo[1]);
-	    setSinglePointSubPathInfo(focusPointSubPath, focusPoint);
-
-	    //Left PathPoint & SubPath Info
-		leftPoint = new PathPointInfo;
-		var leftPointSubPath = new SubPathInfo();
-		setSimplePointInfo(leftPoint, leftPointInfo[0], leftPointInfo[1]);
-	    setSinglePointSubPathInfo(leftPointSubPath, leftPoint);
-
-	    topPoint = new PathPointInfo;
-	   	var topPointSubPath = new SubPathInfo();
-		setSimplePointInfo(topPoint, topPointInfo[0], topPointInfo[1]);
-	    setSinglePointSubPathInfo(topPointSubPath, topPoint);
-
-	   	rightPoint = new PathPointInfo;
-	   	var rightPointSubPath = new SubPathInfo();
-		setSimplePointInfo(rightPoint, rightPointInfo[0], rightPointInfo[1]);
-	    setSinglePointSubPathInfo(rightPointSubPath, rightPoint);
-
-		var vpArray = [focusPointSubPath, leftPointSubPath, topPointSubPath, rightPointSubPath];
-
-		var grabPathItem = app.activeDocument.pathItems.add(grabPathName, vpArray);
-
-		setTool('penTool');
-	}
-
-	function grab() {
-		//store new points location after user input.
-		var $focusPointInfo = app.activeDocument.pathItems.getByName(grabPathName).subPathItems[0].pathPoints[0].anchor;
-		var $leftPointInfo = app.activeDocument.pathItems.getByName(grabPathName).subPathItems[1].pathPoints[0].anchor;
-		var $topPointInfo = app.activeDocument.pathItems.getByName(grabPathName).subPathItems[2].pathPoints[0].anchor;
-		var $rightPointInfo = app.activeDocument.pathItems.getByName(grabPathName).subPathItems[3].pathPoints[0].anchor;
-		
-		//check which point(s) have moved. 
-		pointHasMoved = function (oldPt, newPt) {
-			if (newPt[0]==oldPt[0] && newPt[1]==oldPt[1]) {
-				var HasMoved=false;
-			} else {
-				var HasMoved=true;
-			}
-
-			return HasMoved;
-		}
-		var focusPointHasMoved = pointHasMoved(focusPointInfo, $focusPointInfo);
-		var leftPointHasMoved = pointHasMoved(leftPointInfo, $leftPointInfo);
-		var topPointHasMoved = pointHasMoved(topPointInfo, $topPointInfo);
-		var rightPointHasMoved = pointHasMoved(rightPointInfo, $rightPointInfo);
-
-		hasMovedInfo=[focusPointHasMoved, leftPointHasMoved, topPointHasMoved, rightPointHasMoved];
-		
-		//filter out any point that hasn't moved from the array.
-		var pointsThatMoved = [];
-		for (var i = 0 ; i<hasMovedInfo.length ; i++) {
-			if (hasMovedInfo[i]) {
-				pointsThatMoved.push(hasMovedInfo[i]);
-			}
-		}
-
-		// Calculate new values if exactly one point has moved. Quits if no point moved. alert error else.
-		if (pointsThatMoved.length !==1 && pointsThatMoved.length !==0) {
-			alert('Grab one point at a time');
-			sendGrabExit.data=false;
-			sendGrabExit.dispatch();
-			app.activeDocument.pathItems.getByName(grabPathName).remove();
-			grabInit();
-		} else if (pointsThatMoved.length == 0) {
-			sendGrabExit.data=true;
-			sendGrabExit.dispatch();
-			app.activeDocument.pathItems.getByName(grabPathName).remove();
-		} else if (pointsThatMoved.length == 1) {
-			var pointThatMoved=pointsThatMoved[0];
-
-			//r.x, r,y, r.z, f.x, f.y etc are values from last time grid was constructed (so, up to date values);
-			//only radiusUnit missing for some reason
-			radius.canvasUnit= 1/(Math.tan((1/2)*fov.rad));
-			radiusUnit = radius.canvasUnit * canvasUnit;
-			r.z.rad = rad(r.z.deg);
-
-			if (focusPointHasMoved) {
-				f.x.px=$focusPointInfo[0];
-				f.y.px=$focusPointInfo[1];
-			} else if (leftPointHasMoved) {
-				lVP.x.px= $leftPointInfo[0];
-				lVP.y.px= $leftPointInfo[1];
-
-				//Sanitize $lVP ; rotate back a r.z angle back and coordinate system of origin focusPoint.
-				//Use intermediate variables to store info about our projected l$VP location.
-				l$VP.x.px = Math.cos(-r.z.rad) * (lVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (lVP.y.px - f.y.px);
-				l$VP.y.px = Math.sin(-r.z.rad) * (lVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (lVP.y.px - f.y.px);
-
-				//find distance to focusPoint
-				l$VP.d.px = Math.sign(l$VP.x.px) * Math.sqrt(Math.pow(l$VP.x.px,2) + Math.pow(l$VP.y.px,2));
-				l$VP.d.radiusUnit = l$VP.d.px/radiusUnit;
-
-				//Find r.z
-				r$.z.rad = Math.asin(l$VP.y.px/l$VP.d.px);
-
-				r.z.rad = r.z.rad + r$.z.rad;
-
-				while (r.z.rad > Math.PI || r.z.rad < -Math.PI) {
-					if (r.z.rad>Math.PI) {
-						r.z.rad = r.z.rad - 2 * Math.PI;
-					}
-					if (r.z.rad<-Math.PI) {
-						r.z.rad = r.z.rad + 2 * Math.PI;
-					}
-				}
-
-				r.z.deg = Math.round(deg(r.z.rad));
-
-				//Find r.y
-				r.y.rad = nearestHalfTurn(Math.atan(l$VP.d.radiusUnit) + Math.PI/2, r.y.rad);
-				r.y.deg = Math.round(deg(r.y.rad));
-
-				//r.x unchanged
-			} else if (topPointHasMoved) {
-				tVP.x.px= $topPointInfo[0];
-				tVP.y.px= $topPointInfo[1];
-
-				//Sanitize a r.z angle back, coordinate system origin focusPoint, unit px.
-				t$VP.x.px = Math.cos(-r.z.rad) * (tVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (tVP.y.px - f.y.px);
-				t$VP.y.px = Math.sin(-r.z.rad) * (tVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (tVP.y.px - f.y.px);
-
-				//distance to focus point
-				t$VP.d.px = Math.sign(t$VP.y.px) * Math.sqrt(Math.pow(t$VP.x.px,2)+ Math.pow(t$VP.y.px,2));
-				t$VP.d.radiusUnit = t$VP.d.px/radiusUnit;
-
-				//Find r.z
-				// acos returns a value between 0 and 90 and we need to cover -90/90 so we use sgn of x.
-				// Beyond 90 and below -90 ; top point flips and becomes bottom point so we just flip the sgn to get the angle to bottom point instead.
-				if (t$VP.y.px<0) {
-					r$.z.rad = Math.sign(t$VP.x.px) * Math.acos(t$VP.y.px/t$VP.d.px);
-				} else if (t$VP.y.px>=0) {
-					r$.z.rad = -Math.sign(t$VP.x.px) * Math.acos(t$VP.y.px/t$VP.d.px);
-				}
-
-				r.z.rad = r.z.rad + r$.z.rad;
-				//modulo 2 PI to stay within -180/180 range.
-				while (r.z.rad > Math.PI || r.z.rad < -Math.PI) {
-					if (r.z.rad>Math.PI) {
-						r.z.rad = r.z.rad - 2 * Math.PI;
-					}
-					if (r.z.rad<-Math.PI) {
-						r.z.rad = r.z.rad + 2 * Math.PI;
-					}
-				}
-
-				r.z.deg = Math.round(deg(r.z.rad));
-
-				//Find r.x
-				r.x.rad = nearestHalfTurn(Math.atan(t$VP.d.radiusUnit) + Math.PI/2, r.x.rad);
-				r.x.deg = Math.round(deg(r.x.rad));
-
-				//r.y unchanged
-			} else if (rightPointHasMoved) {
-				rVP.x.px = $rightPointInfo[0];
-				rVP.y.px = $rightPointInfo[1];
-
-				//Sanitize a r.z angle back, coordinate system origin focusPoint, unit px.
-				r$VP.x.px = Math.cos(-r.z.rad) * (rVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (rVP.y.px - f.y.px);
-				r$VP.y.px = Math.sin(-r.z.rad) * (rVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (rVP.y.px - f.y.px);
-
-				//distance to focus point
-				r$VP.d.px = Math.sign(r$VP.x.px) * Math.sqrt(Math.pow(r$VP.x.px,2)+ Math.pow(r$VP.y.px,2));
-				r$VP.d.radiusUnit = r$VP.d.px/radiusUnit;
-
-				//Find r.z
-				//domain of asin is -90,90 ; we fine
-				r$.z.rad = Math.asin(r$VP.y.px/r$VP.d.px);
-
-				r.z.rad = r.z.rad + r$.z.rad;
-
-				while (r.z.rad > Math.PI || r.z.rad < -Math.PI) {
-					if (r.z.rad>Math.PI) {
-						r.z.rad = r.z.rad - 2 * Math.PI;
-					}
-					if (r.z.rad<-Math.PI) {
-						r.z.rad = r.z.rad + 2 * Math.PI;
-					}
-				}
-
-				r.z.deg = Math.round(deg(r.z.rad));
-
-				//Find r.y
-				r.y.rad = nearestHalfTurn(Math.atan(r$VP.d.radiusUnit), r.y.rad);
-				r.y.deg = Math.round(deg(r.y.rad));
-
-				//r.x unchanged
-			}
-
-			varArray = [f.x.px, f.y.px, fov.deg, r.x.deg, r.y.deg, r.z.deg, fov.axis, canvas.h, canvas.w];
-
-			sendVarArray.data = varArray;
-			sendVarArray.dispatch();
-			
-			update();
-			app.activeDocument.pathItems.getByName(grabPathName).remove();
-			sendGrabExit.data=true;
-			sendGrabExit.dispatch();
-		}
-	}
-
-//INSPECT
-	function inspect() {
-	}
+// Built from Host/gridz.jsx, Host/photoshop.jsx and core/ by `npm run build`.
+// Edit those, not this file.
+// Gridz in Photoshop: the one global, `Gridz`, is a Facade the panel calls
+// through evalScript ('Gridz.update()'). It keeps the camera the panel last
+// sent, runs the core maths (../core) and draws through the Photoshop adapter.
+// Gridz geometry: the camera (focus, field of view, three rotations) and its
+// three vanishing points, both ways. No Photoshop calls and ES3 only, so the
+// same file runs in ExtendScript, in Node (tests) and in later hosts.
+// Maths: docs/ in the repo.
+/* exported Gridz */
+var Gridz = Gridz || {};
+
+Gridz.geometry = (function () {
+  // 0.01°: angles this close count as equal (a vanishing point at the focus
+  // or at infinity). After a Grab they come from atan, never exactly 0 or 90°.
+  var ANGLE_EPSILON = 0.01 * Math.PI / 180;
+  var NEAR_ZERO_EPSILON = 0.0001;
+
+  function toRadians(degrees) {
+    return degrees * Math.PI / 180;
+  }
+
+  function toDegrees(radians) {
+    return radians * 180 / Math.PI;
+  }
+
+  // ExtendScript (ES3) has no Math.sign.
+  function signOf(value) {
+    return ((value > 0) - (value < 0)) || +value;
+  }
+
+  function isAngle(angle, target) {
+    return Math.abs(angle - target) < ANGLE_EPSILON;
+  }
+
+  function isHalfTurn(angle) {
+    return isAngle(angle, Math.PI) || isAngle(angle, -Math.PI);
+  }
+
+  function isNearZero(value) {
+    return Math.abs(value) < NEAR_ZERO_EPSILON;
+  }
+
+  // rx and rx ± 180° give the same grid: keep the one closest to the previous
+  // value, within ±180°.
+  function nearestHalfTurn(angle, previous) {
+    var result = angle;
+    while (result - previous > Math.PI / 2) {
+      result -= Math.PI;
+    }
+    while (result - previous < -Math.PI / 2) {
+      result += Math.PI;
+    }
+    if (result > Math.PI + ANGLE_EPSILON) {
+      result -= 2 * Math.PI;
+    }
+    if (result < -Math.PI - ANGLE_EPSILON) {
+      result += 2 * Math.PI;
+    }
+
+    return result;
+  }
+
+  function wrapToHalfTurn(angle) {
+    var result = angle;
+    while (result > Math.PI || result < -Math.PI) {
+      if (result > Math.PI) {
+        result -= 2 * Math.PI;
+      }
+      if (result < -Math.PI) {
+        result += 2 * Math.PI;
+      }
+    }
+
+    return result;
+  }
+
+  // Half the canvas along the axis the field of view is measured on.
+  function canvasUnitFor(canvas, axis) {
+    if (axis === 'h') {
+      return (1 / 2) * canvas.width;
+    }
+    if (axis === 'v') {
+      return (1 / 2) * canvas.height;
+    }
+    if (axis === 'k') {
+      return Math.round((1 / 2) * Math.sqrt(
+        Math.pow(canvas.height, 2) + Math.pow(canvas.width, 2)
+      ));
+    }
+
+    return undefined;
+  }
+
+  // Radius of the 90° circle, in pixels: the focal distance.
+  function radiusFor(fovRadians, canvasUnit) {
+    var radiusInCanvasUnits = 1 / (Math.tan((1 / 2) * fovRadians));
+
+    return radiusInCanvasUnits * canvasUnit;
+  }
+
+  // The point in the camera's frame: origin at the focus, turned back by rz.
+  function toCameraFrame(point, focus, rotationZ) {
+    var offset = { x: point.x - focus.x, y: point.y - focus.y };
+    var cosine = Math.cos(-rotationZ);
+    var sine = Math.sin(-rotationZ);
+
+    return {
+      x: cosine * offset.x - sine * offset.y,
+      y: sine * offset.x + cosine * offset.y
+    };
+  }
+
+  // Signed distances from the focus along the horizon (left, right) and the
+  // vertical (top), in radii.
+  function leftDistance(rotationY) {
+    if (isAngle(rotationY, 0)) {
+      return -Infinity;
+    }
+    if (isHalfTurn(rotationY)) {
+      return Infinity;
+    }
+
+    return Math.tan(rotationY - Math.PI / 2);
+  }
+
+  function topDistance(rotationX) {
+    if (isAngle(rotationX, 0)) {
+      return -Infinity;
+    }
+    if (isHalfTurn(rotationX)) {
+      return Infinity;
+    }
+
+    return Math.tan(rotationX - Math.PI / 2);
+  }
+
+  function rightDistance(rotationY) {
+    if (isAngle(rotationY, Math.PI / 2)) {
+      return Infinity;
+    }
+    if (isAngle(rotationY, -Math.PI / 2)) {
+      return -Infinity;
+    }
+
+    return Math.tan(rotationY);
+  }
+
+  // A vanishing point at the focus (distance 0 × infinite radius) is NaN.
+  function roundedOrFocus(value, focusValue) {
+    var rounded = Math.round(value);
+    if (isNaN(rounded)) {
+      return focusValue;
+    }
+
+    return rounded;
+  }
+
+  function alongHorizon(focus, distance, frame) {
+    return {
+      x: roundedOrFocus(
+        focus.x + distance * Math.cos(frame.rotationZ) * frame.radius,
+        focus.x
+      ),
+      y: roundedOrFocus(
+        focus.y + distance * Math.sin(frame.rotationZ) * frame.radius,
+        focus.y
+      )
+    };
+  }
+
+  function alongVertical(focus, distance, frame) {
+    return {
+      x: roundedOrFocus(
+        focus.x - distance * Math.sin(frame.rotationZ) * frame.radius,
+        focus.x
+      ),
+      y: roundedOrFocus(
+        focus.y + distance * Math.cos(frame.rotationZ) * frame.radius,
+        focus.y
+      )
+    };
+  }
+
+  // camera: { focus: {x, y}, fovRadians, rotation: {x, y, z} } in radians.
+  function vanishingPoints(camera, canvasUnit) {
+    var frame = {
+      radius: radiusFor(camera.fovRadians, canvasUnit),
+      rotationZ: camera.rotation.z
+    };
+    var focus = camera.focus;
+
+    return {
+      radius: frame.radius,
+      focus: { x: focus.x, y: focus.y },
+      left: alongHorizon(focus, leftDistance(camera.rotation.y), frame),
+      top: alongVertical(focus, topDistance(camera.rotation.x), frame),
+      right: alongHorizon(focus, rightDistance(camera.rotation.y), frame)
+    };
+  }
+
+  // rz from the horizon through the left and right vanishing points, over the
+  // full turn: the right point left of the focus means the grid is upside down.
+  function horizonRotation(points, slope) {
+    var rotationZ = Math.atan(slope);
+    var isRightBehind = points.right.x < points.focus.x;
+    if (isRightBehind && points.right.y > points.focus.y) {
+      return rotationZ + Math.PI;
+    }
+    if (isRightBehind && points.right.y < points.focus.y) {
+      return rotationZ - Math.PI;
+    }
+
+    return rotationZ;
+  }
+
+  // Distances of the three vanishing points to the focus, in pixels, in the
+  // camera's frame.
+  function frameDistances(points, rotationZ) {
+    return {
+      left: toCameraFrame(points.left, points.focus, rotationZ).x,
+      top: toCameraFrame(points.top, points.focus, rotationZ).y,
+      right: toCameraFrame(points.right, points.focus, rotationZ).x
+    };
+  }
+
+  function rotationYFrom(distances, radius) {
+    var rotationY = Math.atan(distances.left / radius) + Math.PI / 2;
+    if (isNaN(rotationY)) {
+      return Math.atan(distances.right / radius);
+    }
+
+    return rotationY;
+  }
+
+  // The camera back from the points of a drawn grid. previous: the camera the
+  // grid was drawn with (field of view when one point is at infinity, rx).
+  function cameraFromGrid(points, canvasUnit, previous) {
+    var slope = (points.right.y - points.left.y) /
+      (points.right.x - points.left.x) || 0;
+    var rotationZ = horizonRotation(points, slope);
+    var distances = frameDistances(points, rotationZ);
+    var radius = Math.sqrt(Math.abs(distances.left * distances.right)) ||
+      (canvasUnit / Math.tan(previous.fovRadians / 2)) || canvasUnit;
+    var safeUnit = isNearZero(canvasUnit) ? 1 : canvasUnit;
+
+    return {
+      canvasUnit: safeUnit,
+      focus: { x: points.focus.x, y: points.focus.y },
+      fovRadians: 2 * Math.atan(1 / (radius / safeUnit)),
+      rotation: {
+        x: nearestHalfTurn(
+          Math.atan(distances.top / radius) + Math.PI / 2,
+          previous.rotation.x || 0
+        ),
+        y: rotationYFrom(distances, radius),
+        z: rotationZ
+      }
+    };
+  }
+
+  return {
+    ANGLE_EPSILON: ANGLE_EPSILON,
+    NEAR_ZERO_EPSILON: NEAR_ZERO_EPSILON,
+    toRadians: toRadians,
+    toDegrees: toDegrees,
+    signOf: signOf,
+    isAngle: isAngle,
+    isHalfTurn: isHalfTurn,
+    isNearZero: isNearZero,
+    nearestHalfTurn: nearestHalfTurn,
+    wrapToHalfTurn: wrapToHalfTurn,
+    canvasUnitFor: canvasUnitFor,
+    radiusFor: radiusFor,
+    toCameraFrame: toCameraFrame,
+    vanishingPoints: vanishingPoints,
+    horizonRotation: horizonRotation,
+    frameDistances: frameDistances,
+    cameraFromGrid: cameraFromGrid
+  };
+}());
+// Grid lines as segments across the canvas: rays fanning out of a vanishing
+// point, or parallel lines when the point is at infinity. Two Strategy
+// objects with one call, segments(canvas, rayCount), picked per vanishing
+// point by Gridz.rays.forPoint. No Photoshop calls, ES3 only.
+/* exported Gridz */
+var Gridz = Gridz || {};
+
+Gridz.rays = (function () {
+  var geometry = Gridz.geometry;
+  var NEAR_ZERO_TANGENT = 0.0001;
+
+  function isWithin(value, maximum) {
+    return value !== undefined && value >= 0 && value <= maximum;
+  }
+
+  function hasTopCrossing(crossings, canvas) {
+    return isWithin(crossings.top.x, canvas.width);
+  }
+
+  function hasRightCrossing(crossings, canvas) {
+    return isWithin(crossings.right.y, canvas.height);
+  }
+
+  function hasBottomCrossing(crossings, canvas) {
+    return isWithin(crossings.bottom.x, canvas.width);
+  }
+
+  function hasLeftCrossing(crossings, canvas) {
+    return isWithin(crossings.left.y, canvas.height);
+  }
+
+  // First border the line crosses on the canvas, going top, right, bottom,
+  // left; the second goes the other way round so it never finds the same one.
+  function firstCrossing(crossings, canvas) {
+    if (hasTopCrossing(crossings, canvas)) {
+      return crossings.top;
+    }
+    if (hasRightCrossing(crossings, canvas)) {
+      return crossings.right;
+    }
+    if (hasBottomCrossing(crossings, canvas)) {
+      return crossings.bottom;
+    }
+    if (hasLeftCrossing(crossings, canvas)) {
+      return crossings.left;
+    }
+
+    return null;
+  }
+
+  function secondCrossing(crossings, canvas) {
+    if (hasLeftCrossing(crossings, canvas)) {
+      return crossings.left;
+    }
+    if (hasBottomCrossing(crossings, canvas)) {
+      return crossings.bottom;
+    }
+    if (hasRightCrossing(crossings, canvas)) {
+      return crossings.right;
+    }
+    if (hasTopCrossing(crossings, canvas)) {
+      return crossings.top;
+    }
+
+    return null;
+  }
+
+  // The part of a line inside the canvas, as [[x, y], [x, y]], or null when
+  // the line misses it.
+  function clipToCanvas(crossings, canvas) {
+    var start = firstCrossing(crossings, canvas);
+    var end = secondCrossing(crossings, canvas);
+    if (start === null || end === null) {
+      return null;
+    }
+
+    return [[start.x, start.y], [end.x, end.y]];
+  }
+
+  // Where the line through `point` with tangent `tangent` meets each border
+  // line (lines, not segments). Horizontal or vertical: no top or bottom x.
+  function pointCrossings(point, tangent, canvas) {
+    var isAxisAligned = Math.abs(tangent) < NEAR_ZERO_TANGENT ||
+      !isFinite(tangent);
+
+    return {
+      left: { x: 0, y: point.y - point.x * tangent },
+      top: {
+        x: isAxisAligned ? undefined : point.x - (point.y / tangent),
+        y: 0
+      },
+      right: { x: canvas.width, y: point.y + (canvas.width - point.x) * tangent },
+      bottom: {
+        x: isAxisAligned ? undefined : point.x + (canvas.height - point.y) / tangent,
+        y: canvas.height
+      }
+    };
+  }
+
+  function lineCrossings(slope, offset, canvas) {
+    var isFlat = geometry.isNearZero(slope);
+
+    return {
+      left: { x: 0, y: offset },
+      top: { x: isFlat ? undefined : -offset / slope, y: 0 },
+      right: { x: canvas.width, y: slope * canvas.width + offset },
+      bottom: {
+        x: isFlat ? undefined : (canvas.height - offset) / slope,
+        y: canvas.height
+      }
+    };
+  }
+
+  function halfRayCount(rayCount) {
+    var count = rayCount / 2;
+    if (count === 0 || isNaN(count)) {
+      return 1;
+    }
+
+    return count;
+  }
+
+  function pushClipped(segments, segment) {
+    if (segment !== null) {
+      segments.push(segment);
+    }
+  }
+
+  // Angle from `point` to a canvas corner, kept within ±90°.
+  function cornerAngle(point, corner) {
+    var deltaY = point.y - corner.y;
+    if (geometry.isNearZero(point.x - corner.x)) {
+      return deltaY >= 0 ? Math.PI / 2 : -Math.PI / 2;
+    }
+
+    return Math.atan(deltaY / (point.x - corner.x));
+  }
+
+  // The angles from the point to the four corners; straight above or below
+  // the canvas, two of them need half a turn to stay on one side.
+  function cornerAngles(point, canvas) {
+    var angles = [
+      cornerAngle(point, { x: 0, y: 0 }),
+      cornerAngle(point, { x: canvas.width, y: 0 }),
+      cornerAngle(point, { x: 0, y: canvas.height }),
+      cornerAngle(point, { x: canvas.width, y: canvas.height })
+    ];
+    var isAboveOrBelow = point.x > 0 && point.x < canvas.width;
+    if (isAboveOrBelow && point.y < 0) {
+      angles[0] += Math.PI;
+      angles[2] += Math.PI;
+    }
+    if (isAboveOrBelow && point.y > canvas.height) {
+      angles[1] += Math.PI;
+      angles[3] += Math.PI;
+    }
+
+    return angles;
+  }
+
+  function isInside(point, canvas) {
+    return point.x >= 0 && point.x <= canvas.width &&
+      point.y >= 0 && point.y <= canvas.height;
+  }
+
+  // Inside the canvas, rays go every way: each is a full line, so 180° is
+  // enough and the ray at 180° (the one at 0° again) is skipped. Outside,
+  // only the angles that reach the canvas, with as many rays.
+  function fanFor(point, canvas, rayCount) {
+    var count = halfRayCount(rayCount);
+    var angles;
+    var minimum;
+    if (isInside(point, canvas)) {
+      return { startDegrees: 0, stepDegrees: 180 / count, lastIndex: count - 1 };
+    }
+
+    angles = cornerAngles(point, canvas);
+    minimum = Math.min(angles[0], angles[1], angles[2], angles[3]);
+
+    return {
+      startDegrees: geometry.toDegrees(minimum),
+      stepDegrees: geometry.toDegrees(
+        Math.max(angles[0], angles[1], angles[2], angles[3]) - minimum
+      ) / count,
+      lastIndex: count
+    };
+  }
+
+  function fromPoint(point) {
+    function segments(canvas, rayCount) {
+      var fan = fanFor(point, canvas, rayCount);
+      var result = [];
+      var rayIndex;
+      var angle;
+      for (rayIndex = 0; rayIndex <= fan.lastIndex; rayIndex++) {
+        angle = geometry.toRadians(fan.startDegrees + rayIndex * fan.stepDegrees);
+        pushClipped(result, clipToCanvas(
+          pointCrossings(point, Math.tan(angle), canvas),
+          canvas
+        ));
+      }
+
+      return result;
+    }
+
+    return { segments: segments };
+  }
+
+  function verticalLines(canvas, count) {
+    var result = [];
+    var lineIndex;
+    var offset;
+    for (lineIndex = 0; lineIndex <= count; lineIndex++) {
+      offset = lineIndex * canvas.width / count;
+      result.push([[offset, 0], [offset, canvas.height]]);
+    }
+
+    return result;
+  }
+
+  // Parallel lines share the slope; their offsets run from the line through
+  // one canvas corner to the line through the opposite one.
+  function offsetRange(slope, canvas) {
+    if (slope >= 0) {
+      return { minimum: -slope * canvas.width, maximum: canvas.height };
+    }
+
+    return { minimum: 0, maximum: canvas.height - slope * canvas.width };
+  }
+
+  function slantedLines(slope, canvas, count) {
+    var range = offsetRange(slope, canvas);
+    var step = (range.maximum - range.minimum) / count;
+    var result = [];
+    var lineIndex;
+    for (lineIndex = 0; lineIndex <= count; lineIndex++) {
+      pushClipped(result, clipToCanvas(
+        lineCrossings(slope, lineIndex * step + range.minimum, canvas),
+        canvas
+      ));
+    }
+
+    return result;
+  }
+
+  // Lines at `angle` (radians). The angle is rz + 90° for the top point, so
+  // ±90° or 270°: vertical is tested on the cosine, not the angle.
+  function parallel(angle) {
+    function segments(canvas, rayCount) {
+      var count = halfRayCount(rayCount);
+      if (Math.abs(Math.cos(angle)) < Math.sin(geometry.ANGLE_EPSILON)) {
+        return verticalLines(canvas, count);
+      }
+
+      return slantedLines(Math.tan(angle), canvas, count);
+    }
+
+    return { segments: segments };
+  }
+
+  // Strategy choice: a vanishing point at infinity (isAtInfinity) draws
+  // parallel lines at `direction`, any other fans out of `point`.
+  function forPoint(point, isAtInfinity, direction) {
+    if (isAtInfinity) {
+      return parallel(direction);
+    }
+
+    return fromPoint(point);
+  }
+
+  return {
+    fromPoint: fromPoint,
+    parallel: parallel,
+    forPoint: forPoint
+  };
+}());
+// The camera from what the user drew: three vanishing points (Perspective
+// Match) or one moved handle (Grab). No Photoshop calls, ES3 only. Failures
+// come back as { error: message } for the host to show.
+/* exported Gridz */
+var Gridz = Gridz || {};
+
+Gridz.solve = (function () {
+  var geometry = Gridz.geometry;
+  var PARALLEL_SLOPE_GAP = 0.0001;
+  var ERRORS = {
+    sameX: 'Unable to match user perspective guides: Left and Right ' +
+      'vanishing points have same x-coordinate',
+    parallel: 'Unable to match user perspective guides: Lines are parallel',
+    outside: 'Unable to match user perspective guides',
+    twoMoved: 'Grab one point at a time'
+  };
+
+  function lineThrough(start, end) {
+    var slope;
+    if (geometry.isNearZero(start.x - end.x)) {
+      return { slope: Infinity, offset: start.x };
+    }
+
+    slope = (start.y - end.y) / (start.x - end.x);
+
+    return { slope: slope, offset: start.y - slope * start.x };
+  }
+
+  function isParallel(first, second) {
+    var isBothVertical = first.slope === Infinity && second.slope === Infinity;
+
+    return isBothVertical ||
+      Math.abs(first.slope - second.slope) < PARALLEL_SLOPE_GAP;
+  }
+
+  function crossingWithVertical(vertical, other) {
+    return {
+      x: vertical.offset,
+      y: other.slope * vertical.offset + other.offset
+    };
+  }
+
+  // Where two lines, each through two points, cross. Parallel: undefined
+  // coordinates.
+  function linesCrossing(firstLine, secondLine) {
+    var first = lineThrough(firstLine[0], firstLine[1]);
+    var second = lineThrough(secondLine[0], secondLine[1]);
+    if (isParallel(first, second)) {
+      return { x: undefined, y: undefined };
+    }
+    if (first.slope === Infinity) {
+      return crossingWithVertical(first, second);
+    }
+    if (second.slope === Infinity) {
+      return crossingWithVertical(second, first);
+    }
+
+    return {
+      x: Math.round((second.offset - first.offset) / (first.slope - second.slope)),
+      y: Math.round(
+        (first.offset * second.slope - second.offset * first.slope) /
+        (second.slope - first.slope)
+      )
+    };
+  }
+
+  // The focus is where the horizon (left to right point) meets its
+  // perpendicular through the top point.
+  function focusFromAxes(points) {
+    var deltaX = points.right.x - points.left.x;
+    var horizon = {
+      slope: (points.right.y - points.left.y) / deltaX,
+      offset: (points.right.x * points.left.y - points.left.x * points.right.y) /
+        deltaX
+    };
+    var verticalSlope = Math.tan(Math.atan(horizon.slope) + Math.PI / 2);
+    var verticalOffset = points.top.y - verticalSlope * points.top.x;
+    if (geometry.isNearZero(verticalSlope - horizon.slope)) {
+      return { error: ERRORS.parallel };
+    }
+
+    return {
+      slope: horizon.slope,
+      x: Math.round((horizon.offset - verticalOffset) / (verticalSlope - horizon.slope)),
+      y: Math.round(
+        (verticalOffset * horizon.slope - horizon.offset * verticalSlope) /
+        (horizon.slope - verticalSlope)
+      )
+    };
+  }
+
+  // Left and right on the same side of the focus would make both of them
+  // left (or right) points.
+  function isBetweenSides(focus, points) {
+    return focus.x <= Math.max(points.left.x, points.right.x) &&
+      focus.x >= Math.min(points.left.x, points.right.x) &&
+      focus.y <= Math.max(points.left.y, points.right.y) &&
+      focus.y >= Math.min(points.left.y, points.right.y);
+  }
+
+  function matchedCamera(points, canvasUnit) {
+    var distances = geometry.frameDistances(points, points.rotationZ);
+    var radius = Math.sqrt(Math.abs(distances.left * distances.right));
+    var safeUnit = geometry.isNearZero(canvasUnit) ? 1 : canvasUnit;
+
+    return {
+      canvasUnit: safeUnit,
+      focus: points.focus,
+      fovRadians: 2 * Math.atan(1 / (radius / safeUnit)),
+      rotation: {
+        x: Math.atan(distances.top / radius) + Math.PI / 2,
+        y: Math.atan(distances.left / radius) + Math.PI / 2,
+        z: points.rotationZ
+      }
+    };
+  }
+
+  // Perspective Match, first half: the focus. points: { left, top, right }.
+  function matchFocus(points) {
+    var focus;
+    if (geometry.isNearZero(points.right.x - points.left.x)) {
+      return { error: ERRORS.sameX };
+    }
+
+    focus = focusFromAxes(points);
+    if (focus.error) {
+      return focus;
+    }
+    if (!isBetweenSides(focus, points)) {
+      return { error: ERRORS.outside };
+    }
+
+    return focus;
+  }
+
+  // Perspective Match, second half: the camera, once the canvas is known.
+  function matchCamera(points, focus, canvasUnit) {
+    var withFocus = {
+      focus: { x: focus.x, y: focus.y },
+      left: points.left,
+      top: points.top,
+      right: points.right
+    };
+    withFocus.rotationZ = geometry.horizonRotation(withFocus, focus.slope);
+
+    return matchedCamera(withFocus, canvasUnit);
+  }
+
+  function hasMoved(before, after) {
+    return after.x !== before.x || after.y !== before.y;
+  }
+
+  function movedHandles(before, after) {
+    var names = ['focus', 'left', 'top', 'right'];
+    var moved = [];
+    var nameIndex;
+    for (nameIndex = 0; nameIndex < names.length; nameIndex++) {
+      if (hasMoved(before[names[nameIndex]], after[names[nameIndex]])) {
+        moved.push(names[nameIndex]);
+      }
+    }
+
+    return moved;
+  }
+
+  // Distance to the focus along the handle's own axis (x for the sides, y for
+  // the top), signed, in pixels.
+  function signedLength(inFrame, axisValue) {
+    return geometry.signOf(axisValue) *
+      Math.sqrt(Math.pow(inFrame.x, 2) + Math.pow(inFrame.y, 2));
+  }
+
+  // asin covers ±90°, enough for a side point.
+  function sideTurn(inFrame) {
+    return Math.asin(inFrame.y / signedLength(inFrame, inFrame.x));
+  }
+
+  // acos gives 0 to 180°: the sign of x picks the side. Past ±90° the top
+  // point flips into a bottom point, so the sign flips too.
+  function topTurn(inFrame) {
+    var turn = Math.acos(inFrame.y / signedLength(inFrame, inFrame.y));
+    if (inFrame.y < 0) {
+      return geometry.signOf(inFrame.x) * turn;
+    }
+
+    return -geometry.signOf(inFrame.x) * turn;
+  }
+
+  function grabbedSide(camera, inFrame, isLeft) {
+    var radii = signedLength(inFrame, inFrame.x) / camera.radius;
+    var rotationY = isLeft ? Math.atan(radii) + Math.PI / 2 : Math.atan(radii);
+
+    return {
+      z: geometry.wrapToHalfTurn(camera.rotation.z + sideTurn(inFrame)),
+      y: geometry.nearestHalfTurn(rotationY, camera.rotation.y),
+      x: camera.rotation.x
+    };
+  }
+
+  function grabbedTop(camera, inFrame) {
+    var radii = signedLength(inFrame, inFrame.y) / camera.radius;
+
+    return {
+      z: geometry.wrapToHalfTurn(camera.rotation.z + topTurn(inFrame)),
+      x: geometry.nearestHalfTurn(Math.atan(radii) + Math.PI / 2, camera.rotation.x),
+      y: camera.rotation.y
+    };
+  }
+
+  function rotationAfterGrab(camera, handle, position) {
+    var inFrame = geometry.toCameraFrame(position, camera.focus, camera.rotation.z);
+    if (handle === 'top') {
+      return grabbedTop(camera, inFrame);
+    }
+
+    return grabbedSide(camera, inFrame, handle === 'left');
+  }
+
+  // Grab: before and after hold the four handles ({focus, left, top, right});
+  // camera.radius is the focal distance in pixels. Result: { isUnchanged }
+  // when nothing moved, { error } for more than one handle, else the new
+  // focus and rotation, and the rotation axes that changed.
+  function grab(camera, before, after) {
+    var moved = movedHandles(before, after);
+    var handle = moved[0];
+    if (moved.length === 0) {
+      return { isUnchanged: true };
+    }
+    if (moved.length > 1) {
+      return { error: ERRORS.twoMoved };
+    }
+    if (handle === 'focus') {
+      return { focus: after.focus, rotation: camera.rotation, changedAxes: [] };
+    }
+
+    return {
+      focus: camera.focus,
+      rotation: rotationAfterGrab(camera, handle, after[handle]),
+      changedAxes: handle === 'top' ? ['z', 'x'] : ['z', 'y']
+    };
+  }
+
+  return {
+    linesCrossing: linesCrossing,
+    matchFocus: matchFocus,
+    matchCamera: matchCamera,
+    grab: grab
+  };
+}());
+// Adapter between Gridz and the Photoshop DOM: the core works with points
+// ({x, y}) and segments ([[x, y], [x, y]]); Photoshop wants PathPointInfo,
+// SubPathInfo, Action Manager descriptors and CSXS events.
+/* exported Gridz */
+var Gridz = Gridz || {};
+
+Gridz.photoshop = (function () {
+  var GRID_NAME = 'Gridz';
+  var PATH_NAMES = {
+    grid: GRID_NAME,
+    grab: 'grab [' + GRID_NAME + ']',
+    lVP: 'lVP [' + GRID_NAME + ']',
+    tVP: 'tVP [' + GRID_NAME + ']',
+    rVP: 'rVP [' + GRID_NAME + ']',
+    // Left over from older versions (VP cycles): deleted, never drawn.
+    bVP: 'bVP [' + GRID_NAME + ']'
+  };
+  var HANDLE_ORDER = ['focus', 'left', 'top', 'right'];
+  var PRINT_LAYER_OPACITY = 30;
+  var PRINT_STROKE_WIDTH = 0.5;
+  // Safety limit for the printed-layer numbering loop.
+  var MAX_PRINTED_LAYERS = 10000;
+
+  if (ExternalObject.PlugPlugExternalObject == undefined) {
+    ExternalObject.PlugPlugExternalObject = new ExternalObject('lib:PlugPlugExternalObject');
+  }
+
+  function documentPaths() {
+    return app.activeDocument.pathItems;
+  }
+
+  function cornerPoint(coordinates) {
+    var point = new PathPointInfo();
+    point.kind = PointKind.CORNERPOINT;
+    point.anchor = coordinates;
+    point.leftDirection = point.anchor;
+    point.rightDirection = point.anchor;
+
+    return point;
+  }
+
+  function openSubPath(pointList) {
+    var subPath = new SubPathInfo();
+    var points = [];
+    var pointIndex;
+    for (pointIndex = 0; pointIndex < pointList.length; pointIndex++) {
+      points.push(cornerPoint(pointList[pointIndex]));
+    }
+    subPath.closed = false;
+    subPath.operation = ShapeOperation.SHAPEADD;
+    subPath.entireSubPath = points;
+
+    return subPath;
+  }
+
+  // pointLists: one list of [x, y] per sub path.
+  function drawPath(name, pointLists) {
+    var subPaths = [];
+    var listIndex;
+    for (listIndex = 0; listIndex < pointLists.length; listIndex++) {
+      subPaths.push(openSubPath(pointLists[listIndex]));
+    }
+
+    return documentPaths().add(name, subPaths);
+  }
+
+  // The grid and grab paths start with the four handles, one point each.
+  function handleLists(handles) {
+    var lists = [];
+    var handleIndex;
+    var point;
+    for (handleIndex = 0; handleIndex < HANDLE_ORDER.length; handleIndex++) {
+      point = handles[HANDLE_ORDER[handleIndex]];
+      lists.push([[point.x, point.y]]);
+    }
+
+    return lists;
+  }
+
+  function readHandles(name) {
+    var subPaths = documentPaths().getByName(name).subPathItems;
+    var handles = {};
+    var handleIndex;
+    var anchor;
+    for (handleIndex = 0; handleIndex < HANDLE_ORDER.length; handleIndex++) {
+      anchor = subPaths[handleIndex].pathPoints[0].anchor;
+      handles[HANDLE_ORDER[handleIndex]] = { x: anchor[0], y: anchor[1] };
+    }
+
+    return handles;
+  }
+
+  function anchorAt(subPath, pointIndex) {
+    var anchor = subPath.pathPoints[pointIndex].anchor;
+
+    return { x: anchor[0], y: anchor[1] };
+  }
+
+  // A Perspective Match path: one point, or two lines of two points each.
+  function readMatchPath(name) {
+    var subPaths;
+    try {
+      subPaths = documentPaths().getByName(name).subPathItems;
+    } catch (missing) {
+      return null;
+    }
+    if (subPaths.length === 1 && subPaths[0].pathPoints.length === 1) {
+      return { point: anchorAt(subPaths[0], 0) };
+    }
+    if (subPaths.length !== 2 || subPaths[0].pathPoints.length !== 2 ||
+      subPaths[1].pathPoints.length !== 2) {
+      return null;
+    }
+
+    return {
+      lines: [
+        [anchorAt(subPaths[0], 0), anchorAt(subPaths[0], 1)],
+        [anchorAt(subPaths[1], 0), anchorAt(subPaths[1], 1)]
+      ]
+    };
+  }
+
+  function hasPath(name) {
+    try {
+      documentPaths().getByName(name);
+    } catch (missing) {
+      return false;
+    }
+
+    return true;
+  }
+
+  function removePath(name) {
+    documentPaths().getByName(name).remove();
+  }
+
+  function removePathIfAny(name) {
+    if (hasPath(name)) {
+      removePath(name);
+    }
+  }
+
+  function selectPath(name) {
+    documentPaths().getByName(name).select();
+  }
+
+  function deselectPath(name) {
+    documentPaths().getByName(name).deselect();
+  }
+
+  function selectOrCreatePath(name) {
+    if (!hasPath(name)) {
+      documentPaths().add(name, []);
+      return;
+    }
+
+    selectPath(name);
+  }
+
+  // The panel listens for these (Observer, through CEP's event bus).
+  function dispatch(type, data) {
+    var event = new CSXSEvent();
+    event.type = type;
+    event.data = data;
+    event.dispatch();
+  }
+
+  function canvasSize() {
+    if (app.documents.length == 0) {
+      return { width: 0, height: 0 };
+    }
+
+    return {
+      width: parseInt(app.activeDocument.width),
+      height: parseInt(app.activeDocument.height)
+    };
+  }
+
+  function setResolution(dotsPerInch) {
+    if (app.documents.length == 0 || app.activeDocument.resolution === dotsPerInch) {
+      return;
+    }
+
+    app.activeDocument.resizeImage(null, null, dotsPerInch, ResampleMethod.NONE);
+  }
+
+  // Path coordinates are in ruler units: switch to pixels for the work, then
+  // back to the user's units.
+  function withPixelUnits(work) {
+    var rulerUnits = app.preferences.rulerUnits;
+    var typeUnits = app.preferences.typeUnits;
+    app.preferences.rulerUnits = Units.PIXELS;
+    app.preferences.typeUnits = TypeUnits.PIXELS;
+    try {
+      work();
+    } finally {
+      app.preferences.rulerUnits = rulerUnits;
+      app.preferences.typeUnits = typeUnits;
+    }
+  }
+
+  // Tool list: https://stackoverflow.com/questions/29109677
+  function currentTool() {
+    var reference = new ActionReference();
+    reference.putEnumerated(
+      charIDToTypeID('capp'), charIDToTypeID('Ordn'), charIDToTypeID('Trgt')
+    );
+
+    return typeIDToStringID(
+      executeActionGet(reference).getEnumerationType(stringIDToTypeID('tool'))
+    );
+  }
+
+  function selectTool(tool) {
+    var descriptor;
+    var reference;
+    if (!tool) {
+      return;
+    }
+
+    descriptor = new ActionDescriptor();
+    reference = new ActionReference();
+    reference.putClass(app.stringIDToTypeID(tool));
+    descriptor.putReference(app.charIDToTypeID('null'), reference);
+    executeAction(app.charIDToTypeID('slct'), descriptor, DialogModes.NO);
+  }
+
+  function blackColor() {
+    var color = new ActionDescriptor();
+    var rgb = new ActionDescriptor();
+    rgb.putDouble(charIDToTypeID('Rd  '), 0);
+    rgb.putDouble(charIDToTypeID('Grn '), 0);
+    rgb.putDouble(charIDToTypeID('Bl  '), 0);
+    color.putObject(charIDToTypeID('Clr '), charIDToTypeID('RGBC'), rgb);
+
+    return color;
+  }
+
+  function makeFilledLayer(color) {
+    var layerReference = new ActionReference();
+    var make = new ActionDescriptor();
+    var fill = new ActionDescriptor();
+    layerReference.putClass(stringIDToTypeID('contentLayer'));
+    fill.putObject(charIDToTypeID('Type'), stringIDToTypeID('solidColorLayer'), color);
+    make.putReference(charIDToTypeID('null'), layerReference);
+    make.putObject(charIDToTypeID('Usng'), stringIDToTypeID('contentLayer'), fill);
+    executeAction(charIDToTypeID('Mk  '), make, DialogModes.NO);
+  }
+
+  function strokeStyle(color, strokeWidth) {
+    var stroke = new ActionDescriptor();
+    stroke.putEnumerated(
+      stringIDToTypeID('strokeStyleLineAlignment'),
+      stringIDToTypeID('strokeStyleLineAlignment'),
+      stringIDToTypeID('strokeStyleAlignCenter')
+    );
+    stroke.putObject(stringIDToTypeID('strokeStyleContent'), stringIDToTypeID('solidColorLayer'), color);
+    stroke.putInteger(stringIDToTypeID('strokeStyleVersion'), 2);
+    stroke.putBoolean(stringIDToTypeID('fillEnabled'), false);
+    stroke.putBoolean(stringIDToTypeID('strokeEnabled'), true);
+    stroke.putUnitDouble(stringIDToTypeID('strokeStyleLineWidth'), charIDToTypeID('#Pxl'), strokeWidth);
+
+    return stroke;
+  }
+
+  function strokeOnly(color, strokeWidth) {
+    var layerReference = new ActionReference();
+    var change = new ActionDescriptor();
+    var shapeStyle = new ActionDescriptor();
+    layerReference.putEnumerated(
+      stringIDToTypeID('contentLayer'), charIDToTypeID('Ordn'), charIDToTypeID('Trgt')
+    );
+    shapeStyle.putObject(stringIDToTypeID('strokeStyle'), stringIDToTypeID('strokeStyle'),
+      strokeStyle(color, strokeWidth));
+    change.putReference(charIDToTypeID('null'), layerReference);
+    change.putObject(charIDToTypeID('T   '), stringIDToTypeID('shapeStyle'), shapeStyle);
+    executeAction(charIDToTypeID('setd'), change, DialogModes.NO);
+  }
+
+  // The selected path becomes a shape layer: black stroke, no fill.
+  function selectedPathToShape(strokeWidth) {
+    var color = blackColor();
+    makeFilledLayer(color);
+    strokeOnly(color, strokeWidth);
+  }
+
+  function hasLayerNamed(pattern) {
+    var layers = app.activeDocument.layers;
+    var layerIndex;
+    for (layerIndex = layers.length - 1; layerIndex >= 0; layerIndex--) {
+      if (pattern.test(layers[layerIndex].name)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function printedLayerPattern(number) {
+    var PRINTED_LAYER_NAME = new RegExp('(' + GRID_NAME + ')( )' + number + '( ).*');
+
+    return PRINTED_LAYER_NAME;
+  }
+
+  // "Gridz N": the first number no printed layer uses yet.
+  function freeLayerNumber() {
+    var number;
+    for (number = 0; number < MAX_PRINTED_LAYERS; number++) {
+      if (!hasLayerNamed(printedLayerPattern(number))) {
+        return number;
+      }
+    }
+
+    return undefined;
+  }
+
+  // The grid as a faint shape layer, named after its rotations.
+  function printGrid(rotationLabel) {
+    var number;
+    selectPath(PATH_NAMES.grid);
+    selectedPathToShape(PRINT_STROKE_WIDTH);
+    app.activeDocument.activeLayer.opacity = PRINT_LAYER_OPACITY;
+    number = freeLayerNumber();
+    if (number !== undefined) {
+      app.activeDocument.activeLayer.name = GRID_NAME + ' ' + number + ' ' + rotationLabel;
+    }
+    deselectPath(PATH_NAMES.grid);
+  }
+
+  return {
+    PATH_NAMES: PATH_NAMES,
+    drawPath: drawPath,
+    handleLists: handleLists,
+    readHandles: readHandles,
+    readMatchPath: readMatchPath,
+    hasPath: hasPath,
+    removePath: removePath,
+    removePathIfAny: removePathIfAny,
+    selectPath: selectPath,
+    deselectPath: deselectPath,
+    selectOrCreatePath: selectOrCreatePath,
+    dispatch: dispatch,
+    canvasSize: canvasSize,
+    setResolution: setResolution,
+    withPixelUnits: withPixelUnits,
+    currentTool: currentTool,
+    selectTool: selectTool,
+    printGrid: printGrid
+  };
+}());
+
+(function (api) {
+  var geometry = Gridz.geometry;
+  var rays = Gridz.rays;
+  var solve = Gridz.solve;
+  var photoshop = Gridz.photoshop;
+  var PATH_NAMES = photoshop.PATH_NAMES;
+  var TARGET_DPI = 72;
+  var MATCH_SIDES = ['lVP', 'tVP', 'rVP'];
+  var state = {
+    rayCount: 72,
+    storedTool: false,
+    canvas: { width: undefined, height: undefined },
+    canvasUnit: undefined,
+    grabStart: null,
+    camera: {
+      focus: { x: undefined, y: undefined },
+      fov: { degrees: undefined, radians: undefined, axis: undefined },
+      focalLengthMm: undefined,
+      rotation: {
+        x: { degrees: undefined, radians: undefined },
+        y: { degrees: undefined, radians: undefined },
+        z: { degrees: undefined, radians: undefined }
+      }
+    }
+  };
+
+  function coreCamera() {
+    var camera = state.camera;
+
+    return {
+      focus: camera.focus,
+      fovRadians: camera.fov.radians,
+      rotation: {
+        x: camera.rotation.x.radians,
+        y: camera.rotation.y.radians,
+        z: camera.rotation.z.radians
+      }
+    };
+  }
+
+  function setRotation(axis, radians) {
+    state.camera.rotation[axis] = {
+      degrees: Math.round(geometry.toDegrees(radians)),
+      radians: radians
+    };
+  }
+
+  function setFov(radians) {
+    state.camera.fov.radians = radians;
+    state.camera.fov.degrees = Math.round(geometry.toDegrees(radians));
+  }
+
+  // A camera solved by the core: every value replaces the panel's.
+  function applySolvedCamera(solved) {
+    state.canvasUnit = solved.canvasUnit;
+    state.camera.focus = solved.focus;
+    setFov(solved.fovRadians);
+    setRotation('x', solved.rotation.x);
+    setRotation('y', solved.rotation.y);
+    setRotation('z', solved.rotation.z);
+  }
+
+  function refreshCanvasUnit() {
+    var unit = geometry.canvasUnitFor(state.canvas, state.camera.fov.axis);
+    if (unit !== undefined) {
+      state.canvasUnit = unit;
+    }
+  }
+
+  // The panel reads it as [fx, fy, fov, rx, ry, rz, axis, height, width].
+  function sendCamera() {
+    var camera = state.camera;
+    photoshop.dispatch('varArray', [
+      camera.focus.x, camera.focus.y, camera.fov.degrees,
+      camera.rotation.x.degrees, camera.rotation.y.degrees,
+      camera.rotation.z.degrees, camera.fov.axis,
+      state.canvas.height, state.canvas.width
+    ]);
+  }
+
+  function receiveVars(vars) {
+    var camera = state.camera;
+    camera.focus = { x: vars.fx, y: vars.fy };
+    camera.fov = { degrees: vars.fovDeg, radians: vars.fovRad, axis: vars.fovAxis };
+    camera.focalLengthMm = vars.fLengthMm;
+    camera.rotation.x = { degrees: vars.rxDeg, radians: vars.rxRad };
+    camera.rotation.y = { degrees: vars.ryDeg, radians: vars.ryRad };
+    camera.rotation.z = { degrees: vars.rzDeg, radians: vars.rzRad };
+  }
+
+  function setFovAxis(axis) {
+    state.camera.fov.axis = axis;
+  }
+
+  function setRayCount(rayCount) {
+    state.rayCount = rayCount;
+  }
+
+  function getCanvas() {
+    state.canvas = photoshop.canvasSize();
+    photoshop.dispatch('canvasArray', [state.canvas.width, state.canvas.height]);
+  }
+
+  function vanishingPoints() {
+    refreshCanvasUnit();
+
+    return geometry.vanishingPoints(coreCamera(), state.canvasUnit);
+  }
+
+  // Strategy per vanishing point: at infinity it draws parallel lines.
+  function rayStrategies(points) {
+    var rotation = coreCamera().rotation;
+    var isLeftAtInfinity = geometry.isAngle(rotation.y, 0) ||
+      geometry.isHalfTurn(rotation.y);
+    var isTopAtInfinity = geometry.isAngle(rotation.x, 0) ||
+      geometry.isHalfTurn(rotation.x);
+    var isRightAtInfinity = geometry.isAngle(rotation.y, Math.PI / 2) ||
+      geometry.isAngle(rotation.y, -Math.PI / 2);
+
+    return [
+      rays.forPoint(points.top, isTopAtInfinity, rotation.z + Math.PI / 2),
+      rays.forPoint(points.left, isLeftAtInfinity, rotation.z),
+      rays.forPoint(points.right, isRightAtInfinity, rotation.z)
+    ];
+  }
+
+  // The grid path: the four handles (focus, left, top, right; the panel and
+  // Grab read them back), then the top, left and right rays.
+  function gridPointLists() {
+    var points = vanishingPoints();
+    var strategies = rayStrategies(points);
+    var lists = photoshop.handleLists(points);
+    var strategyIndex;
+    for (strategyIndex = 0; strategyIndex < strategies.length; strategyIndex++) {
+      lists = lists.concat(
+        strategies[strategyIndex].segments(state.canvas, state.rayCount)
+      );
+    }
+
+    return lists;
+  }
+
+  function construct() {
+    photoshop.withPixelUnits(function () {
+      photoshop.drawPath(PATH_NAMES.grid, gridPointLists());
+    });
+  }
+
+  function update() {
+    photoshop.removePathIfAny(PATH_NAMES.grid);
+    construct();
+  }
+
+  function fetchFromPath() {
+    var points = photoshop.readHandles(PATH_NAMES.grid);
+    getCanvas();
+    refreshCanvasUnit();
+    applySolvedCamera(geometry.cameraFromGrid(points, state.canvasUnit, coreCamera()));
+    sendCamera();
+  }
+
+  // Each side: a point the user drew, or where their two lines cross.
+  function matchPoints() {
+    var points = {};
+    var sideIndex;
+    var drawn;
+    for (sideIndex = 0; sideIndex < MATCH_SIDES.length; sideIndex++) {
+      drawn = photoshop.readMatchPath(PATH_NAMES[MATCH_SIDES[sideIndex]]);
+      if (drawn === null) {
+        return null;
+      }
+      points[MATCH_SIDES[sideIndex]] = drawn.point ||
+        solve.linesCrossing(drawn.lines[0], drawn.lines[1]);
+    }
+
+    return { left: points.lVP, top: points.tVP, right: points.rVP };
+  }
+
+  function perspectiveMatch() {
+    var points = matchPoints();
+    var focus;
+    if (points === null) {
+      alert('Invalid pathItems');
+      return;
+    }
+
+    focus = solve.matchFocus(points);
+    if (focus.error) {
+      alert(focus.error);
+      return;
+    }
+
+    getCanvas();
+    refreshCanvasUnit();
+    applySolvedCamera(solve.matchCamera(points, focus, state.canvasUnit));
+    sendCamera();
+    update();
+  }
+
+  function grabInit() {
+    photoshop.removePathIfAny(PATH_NAMES.grab);
+    state.grabStart = photoshop.readHandles(PATH_NAMES.grid);
+    photoshop.drawPath(PATH_NAMES.grab, photoshop.handleLists(state.grabStart));
+    photoshop.selectTool('penTool');
+  }
+
+  // Grab works from the degrees the panel shows for rz, not the radians.
+  function grabCamera() {
+    var camera = coreCamera();
+    camera.rotation.z = geometry.toRadians(state.camera.rotation.z.degrees);
+    camera.radius = vanishingPoints().radius;
+
+    return camera;
+  }
+
+  function applyGrab(result) {
+    var axisIndex;
+    state.camera.focus = result.focus;
+    state.camera.rotation.x.radians = result.rotation.x;
+    state.camera.rotation.y.radians = result.rotation.y;
+    state.camera.rotation.z.radians = result.rotation.z;
+    for (axisIndex = 0; axisIndex < result.changedAxes.length; axisIndex++) {
+      setRotation(result.changedAxes[axisIndex], result.rotation[result.changedAxes[axisIndex]]);
+    }
+  }
+
+  function endGrab(isDone) {
+    photoshop.dispatch('grabExit', isDone);
+    photoshop.removePath(PATH_NAMES.grab);
+  }
+
+  function grab() {
+    var camera = grabCamera();
+    var result = solve.grab(camera, state.grabStart, photoshop.readHandles(PATH_NAMES.grab));
+    if (result.isUnchanged) {
+      endGrab(true);
+      return;
+    }
+    if (result.error) {
+      alert(result.error);
+      endGrab(false);
+      grabInit();
+      return;
+    }
+
+    applyGrab(result);
+    sendCamera();
+    update();
+    photoshop.removePath(PATH_NAMES.grab);
+    photoshop.dispatch('grabExit', true);
+  }
+
+  function gridCheck() {
+    photoshop.dispatch('gridExists', photoshop.hasPath(PATH_NAMES.grid));
+  }
+
+  function sendDocId() {
+    photoshop.dispatch('docId', app.activeDocument.id);
+  }
+
+  function setResolution() {
+    photoshop.setResolution(TARGET_DPI);
+  }
+
+  function deleteGrid() {
+    photoshop.removePath(PATH_NAMES.grid);
+  }
+
+  function deleteVPs() {
+    photoshop.removePathIfAny(PATH_NAMES.lVP);
+    photoshop.removePathIfAny(PATH_NAMES.tVP);
+    photoshop.removePathIfAny(PATH_NAMES.rVP);
+    photoshop.removePathIfAny(PATH_NAMES.bVP);
+  }
+
+  function printGrid() {
+    var rotation = state.camera.rotation;
+    photoshop.printGrid('[' + Math.round(rotation.x.degrees) + ',' +
+      Math.round(rotation.y.degrees) + ',' + Math.round(rotation.z.degrees) + ']');
+  }
+
+  function hideGrid() {
+    photoshop.deselectPath(PATH_NAMES.grid);
+  }
+
+  function revealGrid() {
+    photoshop.selectPath(PATH_NAMES.grid);
+  }
+
+  // side: 'lVP', 'tVP' or 'rVP'.
+  function selectMatchPath(side) {
+    photoshop.selectOrCreatePath(PATH_NAMES[side]);
+  }
+
+  function deselectMatchPaths() {
+    photoshop.deselectPath(PATH_NAMES.lVP);
+    photoshop.deselectPath(PATH_NAMES.rVP);
+    photoshop.deselectPath(PATH_NAMES.tVP);
+  }
+
+  function clearMatchPath(side) {
+    if (!photoshop.hasPath(PATH_NAMES[side])) {
+      return;
+    }
+
+    photoshop.removePath(PATH_NAMES[side]);
+    photoshop.drawPath(PATH_NAMES[side], []);
+  }
+
+  // The user's tool, kept while Grab or Perspective Match use the pen.
+  function storeTool() {
+    state.storedTool = photoshop.currentTool();
+  }
+
+  function restoreTool() {
+    photoshop.selectTool(state.storedTool);
+  }
+
+  function forgetTool() {
+    state.storedTool = false;
+  }
+
+  api.receiveVars = receiveVars;
+  api.setFovAxis = setFovAxis;
+  api.setRayCount = setRayCount;
+  api.getCanvas = getCanvas;
+  api.construct = construct;
+  api.update = update;
+  api.fetchFromPath = fetchFromPath;
+  api.perspectiveMatch = perspectiveMatch;
+  api.grabInit = grabInit;
+  api.grab = grab;
+  api.gridCheck = gridCheck;
+  api.sendDocId = sendDocId;
+  api.setResolution = setResolution;
+  api.deleteGrid = deleteGrid;
+  api.deleteVPs = deleteVPs;
+  api.printGrid = printGrid;
+  api.hideGrid = hideGrid;
+  api.revealGrid = revealGrid;
+  api.selectMatchPath = selectMatchPath;
+  api.deselectMatchPaths = deselectMatchPaths;
+  api.clearMatchPath = clearMatchPath;
+  api.storeTool = storeTool;
+  api.selectTool = photoshop.selectTool;
+  api.restoreTool = restoreTool;
+  api.forgetTool = forgetTool;
+
+  setResolution();
+}(Gridz));

@@ -5,10 +5,12 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
+    "build": "node build/buildHost.js",
+    "check:build": "node build/buildHost.js --check",
     "test": "node test/golden/run.js",
     "check:style": "eslint .",
     "check:style:summary": "node style/summary.js",
-    "check": "npm test && npm run check:style"
+    "check": "npm run check:build && npm test && npm run check:style"
   },
   "devDependencies": {
     "eslint": "^9.39.5",

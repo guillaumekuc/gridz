@@ -1,0 +1,350 @@
+// Adapter between Gridz and the Photoshop DOM: the core works with points
+// ({x, y}) and segments ([[x, y], [x, y]]); Photoshop wants PathPointInfo,
+// SubPathInfo, Action Manager descriptors and CSXS events.
+/* exported Gridz */
+var Gridz = Gridz || {};
+
+Gridz.photoshop = (function () {
+  var GRID_NAME = 'Gridz';
+  var PATH_NAMES = {
+    grid: GRID_NAME,
+    grab: 'grab [' + GRID_NAME + ']',
+    lVP: 'lVP [' + GRID_NAME + ']',
+    tVP: 'tVP [' + GRID_NAME + ']',
+    rVP: 'rVP [' + GRID_NAME + ']',
+    // Left over from older versions (VP cycles): deleted, never drawn.
+    bVP: 'bVP [' + GRID_NAME + ']'
+  };
+  var HANDLE_ORDER = ['focus', 'left', 'top', 'right'];
+  var PRINT_LAYER_OPACITY = 30;
+  var PRINT_STROKE_WIDTH = 0.5;
+  // Safety limit for the printed-layer numbering loop.
+  var MAX_PRINTED_LAYERS = 10000;
+
+  if (ExternalObject.PlugPlugExternalObject == undefined) {
+    ExternalObject.PlugPlugExternalObject = new ExternalObject('lib:PlugPlugExternalObject');
+  }
+
+  function documentPaths() {
+    return app.activeDocument.pathItems;
+  }
+
+  function cornerPoint(coordinates) {
+    var point = new PathPointInfo();
+    point.kind = PointKind.CORNERPOINT;
+    point.anchor = coordinates;
+    point.leftDirection = point.anchor;
+    point.rightDirection = point.anchor;
+
+    return point;
+  }
+
+  function openSubPath(pointList) {
+    var subPath = new SubPathInfo();
+    var points = [];
+    var pointIndex;
+    for (pointIndex = 0; pointIndex < pointList.length; pointIndex++) {
+      points.push(cornerPoint(pointList[pointIndex]));
+    }
+    subPath.closed = false;
+    subPath.operation = ShapeOperation.SHAPEADD;
+    subPath.entireSubPath = points;
+
+    return subPath;
+  }
+
+  // pointLists: one list of [x, y] per sub path.
+  function drawPath(name, pointLists) {
+    var subPaths = [];
+    var listIndex;
+    for (listIndex = 0; listIndex < pointLists.length; listIndex++) {
+      subPaths.push(openSubPath(pointLists[listIndex]));
+    }
+
+    return documentPaths().add(name, subPaths);
+  }
+
+  // The grid and grab paths start with the four handles, one point each.
+  function handleLists(handles) {
+    var lists = [];
+    var handleIndex;
+    var point;
+    for (handleIndex = 0; handleIndex < HANDLE_ORDER.length; handleIndex++) {
+      point = handles[HANDLE_ORDER[handleIndex]];
+      lists.push([[point.x, point.y]]);
+    }
+
+    return lists;
+  }
+
+  function readHandles(name) {
+    var subPaths = documentPaths().getByName(name).subPathItems;
+    var handles = {};
+    var handleIndex;
+    var anchor;
+    for (handleIndex = 0; handleIndex < HANDLE_ORDER.length; handleIndex++) {
+      anchor = subPaths[handleIndex].pathPoints[0].anchor;
+      handles[HANDLE_ORDER[handleIndex]] = { x: anchor[0], y: anchor[1] };
+    }
+
+    return handles;
+  }
+
+  function anchorAt(subPath, pointIndex) {
+    var anchor = subPath.pathPoints[pointIndex].anchor;
+
+    return { x: anchor[0], y: anchor[1] };
+  }
+
+  // A Perspective Match path: one point, or two lines of two points each.
+  function readMatchPath(name) {
+    var subPaths;
+    try {
+      subPaths = documentPaths().getByName(name).subPathItems;
+    } catch (missing) {
+      return null;
+    }
+    if (subPaths.length === 1 && subPaths[0].pathPoints.length === 1) {
+      return { point: anchorAt(subPaths[0], 0) };
+    }
+    if (subPaths.length !== 2 || subPaths[0].pathPoints.length !== 2 ||
+      subPaths[1].pathPoints.length !== 2) {
+      return null;
+    }
+
+    return {
+      lines: [
+        [anchorAt(subPaths[0], 0), anchorAt(subPaths[0], 1)],
+        [anchorAt(subPaths[1], 0), anchorAt(subPaths[1], 1)]
+      ]
+    };
+  }
+
+  function hasPath(name) {
+    try {
+      documentPaths().getByName(name);
+    } catch (missing) {
+      return false;
+    }
+
+    return true;
+  }
+
+  function removePath(name) {
+    documentPaths().getByName(name).remove();
+  }
+
+  function removePathIfAny(name) {
+    if (hasPath(name)) {
+      removePath(name);
+    }
+  }
+
+  function selectPath(name) {
+    documentPaths().getByName(name).select();
+  }
+
+  function deselectPath(name) {
+    documentPaths().getByName(name).deselect();
+  }
+
+  function selectOrCreatePath(name) {
+    if (!hasPath(name)) {
+      documentPaths().add(name, []);
+      return;
+    }
+
+    selectPath(name);
+  }
+
+  // The panel listens for these (Observer, through CEP's event bus).
+  function dispatch(type, data) {
+    var event = new CSXSEvent();
+    event.type = type;
+    event.data = data;
+    event.dispatch();
+  }
+
+  function canvasSize() {
+    if (app.documents.length == 0) {
+      return { width: 0, height: 0 };
+    }
+
+    return {
+      width: parseInt(app.activeDocument.width),
+      height: parseInt(app.activeDocument.height)
+    };
+  }
+
+  function setResolution(dotsPerInch) {
+    if (app.documents.length == 0 || app.activeDocument.resolution === dotsPerInch) {
+      return;
+    }
+
+    app.activeDocument.resizeImage(null, null, dotsPerInch, ResampleMethod.NONE);
+  }
+
+  // Path coordinates are in ruler units: switch to pixels for the work, then
+  // back to the user's units.
+  function withPixelUnits(work) {
+    var rulerUnits = app.preferences.rulerUnits;
+    var typeUnits = app.preferences.typeUnits;
+    app.preferences.rulerUnits = Units.PIXELS;
+    app.preferences.typeUnits = TypeUnits.PIXELS;
+    try {
+      work();
+    } finally {
+      app.preferences.rulerUnits = rulerUnits;
+      app.preferences.typeUnits = typeUnits;
+    }
+  }
+
+  // Tool list: https://stackoverflow.com/questions/29109677
+  function currentTool() {
+    var reference = new ActionReference();
+    reference.putEnumerated(
+      charIDToTypeID('capp'), charIDToTypeID('Ordn'), charIDToTypeID('Trgt')
+    );
+
+    return typeIDToStringID(
+      executeActionGet(reference).getEnumerationType(stringIDToTypeID('tool'))
+    );
+  }
+
+  function selectTool(tool) {
+    var descriptor;
+    var reference;
+    if (!tool) {
+      return;
+    }
+
+    descriptor = new ActionDescriptor();
+    reference = new ActionReference();
+    reference.putClass(app.stringIDToTypeID(tool));
+    descriptor.putReference(app.charIDToTypeID('null'), reference);
+    executeAction(app.charIDToTypeID('slct'), descriptor, DialogModes.NO);
+  }
+
+  function blackColor() {
+    var color = new ActionDescriptor();
+    var rgb = new ActionDescriptor();
+    rgb.putDouble(charIDToTypeID('Rd  '), 0);
+    rgb.putDouble(charIDToTypeID('Grn '), 0);
+    rgb.putDouble(charIDToTypeID('Bl  '), 0);
+    color.putObject(charIDToTypeID('Clr '), charIDToTypeID('RGBC'), rgb);
+
+    return color;
+  }
+
+  function makeFilledLayer(color) {
+    var layerReference = new ActionReference();
+    var make = new ActionDescriptor();
+    var fill = new ActionDescriptor();
+    layerReference.putClass(stringIDToTypeID('contentLayer'));
+    fill.putObject(charIDToTypeID('Type'), stringIDToTypeID('solidColorLayer'), color);
+    make.putReference(charIDToTypeID('null'), layerReference);
+    make.putObject(charIDToTypeID('Usng'), stringIDToTypeID('contentLayer'), fill);
+    executeAction(charIDToTypeID('Mk  '), make, DialogModes.NO);
+  }
+
+  function strokeStyle(color, strokeWidth) {
+    var stroke = new ActionDescriptor();
+    stroke.putEnumerated(
+      stringIDToTypeID('strokeStyleLineAlignment'),
+      stringIDToTypeID('strokeStyleLineAlignment'),
+      stringIDToTypeID('strokeStyleAlignCenter')
+    );
+    stroke.putObject(stringIDToTypeID('strokeStyleContent'), stringIDToTypeID('solidColorLayer'), color);
+    stroke.putInteger(stringIDToTypeID('strokeStyleVersion'), 2);
+    stroke.putBoolean(stringIDToTypeID('fillEnabled'), false);
+    stroke.putBoolean(stringIDToTypeID('strokeEnabled'), true);
+    stroke.putUnitDouble(stringIDToTypeID('strokeStyleLineWidth'), charIDToTypeID('#Pxl'), strokeWidth);
+
+    return stroke;
+  }
+
+  function strokeOnly(color, strokeWidth) {
+    var layerReference = new ActionReference();
+    var change = new ActionDescriptor();
+    var shapeStyle = new ActionDescriptor();
+    layerReference.putEnumerated(
+      stringIDToTypeID('contentLayer'), charIDToTypeID('Ordn'), charIDToTypeID('Trgt')
+    );
+    shapeStyle.putObject(stringIDToTypeID('strokeStyle'), stringIDToTypeID('strokeStyle'),
+      strokeStyle(color, strokeWidth));
+    change.putReference(charIDToTypeID('null'), layerReference);
+    change.putObject(charIDToTypeID('T   '), stringIDToTypeID('shapeStyle'), shapeStyle);
+    executeAction(charIDToTypeID('setd'), change, DialogModes.NO);
+  }
+
+  // The selected path becomes a shape layer: black stroke, no fill.
+  function selectedPathToShape(strokeWidth) {
+    var color = blackColor();
+    makeFilledLayer(color);
+    strokeOnly(color, strokeWidth);
+  }
+
+  function hasLayerNamed(pattern) {
+    var layers = app.activeDocument.layers;
+    var layerIndex;
+    for (layerIndex = layers.length - 1; layerIndex >= 0; layerIndex--) {
+      if (pattern.test(layers[layerIndex].name)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function printedLayerPattern(number) {
+    var PRINTED_LAYER_NAME = new RegExp('(' + GRID_NAME + ')( )' + number + '( ).*');
+
+    return PRINTED_LAYER_NAME;
+  }
+
+  // "Gridz N": the first number no printed layer uses yet.
+  function freeLayerNumber() {
+    var number;
+    for (number = 0; number < MAX_PRINTED_LAYERS; number++) {
+      if (!hasLayerNamed(printedLayerPattern(number))) {
+        return number;
+      }
+    }
+
+    return undefined;
+  }
+
+  // The grid as a faint shape layer, named after its rotations.
+  function printGrid(rotationLabel) {
+    var number;
+    selectPath(PATH_NAMES.grid);
+    selectedPathToShape(PRINT_STROKE_WIDTH);
+    app.activeDocument.activeLayer.opacity = PRINT_LAYER_OPACITY;
+    number = freeLayerNumber();
+    if (number !== undefined) {
+      app.activeDocument.activeLayer.name = GRID_NAME + ' ' + number + ' ' + rotationLabel;
+    }
+    deselectPath(PATH_NAMES.grid);
+  }
+
+  return {
+    PATH_NAMES: PATH_NAMES,
+    drawPath: drawPath,
+    handleLists: handleLists,
+    readHandles: readHandles,
+    readMatchPath: readMatchPath,
+    hasPath: hasPath,
+    removePath: removePath,
+    removePathIfAny: removePathIfAny,
+    selectPath: selectPath,
+    deselectPath: deselectPath,
+    selectOrCreatePath: selectOrCreatePath,
+    dispatch: dispatch,
+    canvasSize: canvasSize,
+    setResolution: setResolution,
+    withPixelUnits: withPixelUnits,
+    currentTool: currentTool,
+    selectTool: selectTool,
+    printGrid: printGrid
+  };
+}());
