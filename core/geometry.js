@@ -10,6 +10,8 @@ Gridz.geometry = (function () {
   // or at infinity). After a Grab they come from atan, never exactly 0 or 90°.
   var ANGLE_EPSILON = 0.01 * Math.PI / 180;
   var NEAR_ZERO_EPSILON = 0.0001;
+  // cos(90°) is 6e-17, not 0: below this a rotation term is a rounding left-over.
+  var NEGLIGIBLE_FACTOR = 1e-9;
 
   function toRadians(degrees) {
     return degrees * Math.PI / 180;
@@ -94,11 +96,42 @@ Gridz.geometry = (function () {
     return radiusInCanvasUnits * canvasUnit;
   }
 
+  function sumIgnoringNegligible(terms) {
+    var sum = 0;
+    var termIndex;
+    for (termIndex = 0; termIndex < terms.length; termIndex++) {
+      if (Math.abs(terms[termIndex].factor) > NEGLIGIBLE_FACTOR) {
+        sum += terms[termIndex].factor * terms[termIndex].value;
+      }
+    }
+
+    return sum;
+  }
+
+  // A vanishing point at infinity is stored as ±Infinity coordinates. Turning
+  // it back would give Infinity - Infinity (NaN): drop the terms whose factor
+  // is only a rounding left-over, so the direction survives.
+  function rotateInfinite(offset, cosine, sine) {
+    return {
+      x: sumIgnoringNegligible([
+        { factor: cosine, value: offset.x },
+        { factor: -sine, value: offset.y }
+      ]),
+      y: sumIgnoringNegligible([
+        { factor: sine, value: offset.x },
+        { factor: cosine, value: offset.y }
+      ])
+    };
+  }
+
   // The point in the camera's frame: origin at the focus, turned back by rz.
   function toCameraFrame(point, focus, rotationZ) {
     var offset = { x: point.x - focus.x, y: point.y - focus.y };
     var cosine = Math.cos(-rotationZ);
     var sine = Math.sin(-rotationZ);
+    if (!isFinite(offset.x) || !isFinite(offset.y)) {
+      return rotateInfinite(offset, cosine, sine);
+    }
 
     return {
       x: cosine * offset.x - sine * offset.y,
