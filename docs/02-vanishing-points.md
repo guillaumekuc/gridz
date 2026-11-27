@@ -66,6 +66,6 @@ When $d$ is ±∞ and a coordinate multiplies it by 0 (e.g. $\sin 0$), JavaScrip
 
 ## One-point and two-point as special cases
 
-- **One-point**: $r_y = 0$, $r_x = 90°$ → rVP and tVP at f, lVP and bVP at infinity: a fan from f plus horizontal and vertical parallels (depending on the VP cycle shown).
+- **One-point**: $r_y = 0$, $r_x = 90°$ → rVP and tVP at f, lVP and bVP at infinity: a fan from f plus horizontal parallels.
 - **Two-point**: $r_x = 90°$ (tVP at f, bVP at infinity) or $r_x = 0$ (tVP at infinity, verticals parallel), any $r_y$.
 - **Three-point**: both pairs finite, e.g. $r_y = 35°$, $r_x = 60°$.

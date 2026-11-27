@@ -34,7 +34,7 @@
 <body>
 <header>
   <h1>Gridz perspective match</h1>
-  <p>Draw two guide lines per vanishing point (the <code>lVP</code>, <code>rVP</code>, <code>tVP [Gridz]</code> paths); Gridz recovers f, FoV, rx, ry, rz. "top" cycle shown.</p>
+  <p>Draw two guide lines per vanishing point (the <code>lVP</code>, <code>rVP</code>, <code>tVP [Gridz]</code> paths); Gridz recovers f, FoV, rx, ry, rz.</p>
 </header>
 <main>
   <section class="panel" aria-label="Result">
@@ -56,14 +56,13 @@
   <p><b>4. Radius and FoV.</b> In Gridz's model <span class="m">|f lVP| · |f rVP| = R²</span> (see the explorer), so <span class="m">R = √|dl · dr|</span> and <span class="m">FoV = 2·atan(canvasUnit / R)</span>. Geometrically R is the height of the right angle at the eye E: the semicircle on [lVP, rVP] meets the perpendicular at f exactly at E (Thales).</p>
   <p><b>5. Angles.</b> <span class="m">ry = atan(dl / R) + 90°</span>, <span class="m">rx = atan(dt / R) + 90°</span>, with dl, dt the signed distances from f after rotating by −rz.</p>
   <p><b>Model limit.</b> The three drawn VPs land exactly on your guides, so the grid fits the photo. What differs is the camera Gridz reports: it puts f on the horizon (the foot of the altitude from tVP), while a real pitched camera's centre is the orthocentre of the l/r/t triangle, above or below the horizon. Gridz's R is then the eye's distance to that foot, longer than the true focal distance, so FoV reads narrower. tVP's distance only sets rx. See <code>docs/04-inverse-problems.md</code>.</p>
-  <p>Other cycles are the same steps with roles turned 90°: "right" uses tVP–bVP as the axis and drops the perpendicular from rVP, and so on.</p>
 </article>
 <script src="gridz-math.js"></script>
 <script>
 (function () {
   var G = window.GridzMath, $ = function (id) { return document.getElementById(id); };
   var NS = 'http://www.w3.org/2000/svg', svg = $('svg');
-  var base = { w: 1600, h: 1000, fx: 700, fy: 520, fov: 70, axis: 'h', rx: 60, ry: 35, rz: 5, cycle: 'top', rays: 48 };
+  var base = { w: 1600, h: 1000, fx: 700, fy: 520, fov: 70, axis: 'h', rx: 60, ry: 35, rz: 5, rays: 48 };
   var colors = { l: 'var(--l)', r: 'var(--r)', t: 'var(--t)', b: 'var(--b)' };
   var guides;
 

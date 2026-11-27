@@ -106,8 +106,6 @@ filmFrameFor = function(axis)
 	return filmFrame.k;
 }
 
-var vpCycle= 'top';
-var vpMatchCycle = 'top';
 
 /*------------------------------------------------------------------
 UNITS
@@ -287,16 +285,6 @@ storeVars = function()
 	r.z.deg = parseInt(document.querySelector('#rz').value);
 	r.z.rad = rad(r.z.deg);
 	
-	if (document.querySelector('#rotateVPs').classList.contains('a')){
-		vpCycle='top';
-	} else if (document.querySelector('#rotateVPs').classList.contains('b')){
-		vpCycle='right';
-	} else if (document.querySelector('#rotateVPs').classList.contains('c')){
-		vpCycle='bottom';
-	 }else if (document.querySelector('#rotateVPs').classList.contains('d')){
-		vpCycle='left';
-	}
-
 	debug('stored panel values into variables');
 }
 
@@ -314,9 +302,7 @@ sendVars = function()
 		ryDeg:       r.y.deg,
 		ryRad:       r.y.rad,
 		rzDeg:       r.z.deg,
-		rzRad:       r.z.rad,
-		vpCycle:     vpCycle,
-		vpMatchCycle: vpMatchCycle
+		rzRad:       r.z.rad
 	};
 	csInterface.evalScript('receiveVars(' + JSON.stringify(vars) + ')');
 
@@ -345,7 +331,6 @@ displayVarArray = function(event)
 	fov.axis = eventArray[6];
 	canvas.h= eventArray[7];
 	canvas.w= eventArray[8];
-	vpCycle= eventArray[9];
 
 	document.querySelector('#fx').value=f.x.px + f.x.unit;
 	document.querySelector('#fy').value=f.y.px + f.y.unit;
@@ -354,19 +339,6 @@ displayVarArray = function(event)
 	document.querySelector('#rx').value=r.x.deg + r.x.unit;
 	document.querySelector('#ry').value=r.y.deg + r.y.unit;
 	document.querySelector('#rz').value=r.z.deg + r.z.unit;
-	if (vpCycle) document.querySelector('#rotateVPs').classList.remove('a','b','c','d');
-	switch (vpCycle)
-	{
-		case 'top':
-			document.querySelector('#rotateVPs').classList.add('a'); break;
-		case 'right':
-			document.querySelector('#rotateVPs').classList.add('b'); break;
-		case 'bottom':
-			document.querySelector('#rotateVPs').classList.add('c'); break;
-		case 'left' :
-			document.querySelector('#rotateVPs').classList.add('d'); break;
-	}
-
 	document.querySelector('#perspMatch').classList.add('hidden');
 	document.querySelector('#settings').classList.remove('hidden');
 	document.querySelector('#perspMatchBtn').classList.remove('active');
@@ -485,11 +457,6 @@ setDefaultValues = function(event)
 	r.y.rad = rad(r.y.deg);
 	r.z.deg = 0;
 	r.z.rad = rad(r.z.deg);
-	vpCycle='top';
-	vpMatchCycle='top';
-
-	document.querySelector('#rotateVPs').classList.remove('b','c','d');
-	document.querySelector('#rotateVPs').classList.add('a');
 	document.querySelector('#fx').value = f.x.px + f.x.unit;
 	document.querySelector('#fy').value = f.y.px + f.y.unit;
 	document.querySelector('#fov').value = fov.deg + fov.unit;
@@ -616,11 +583,6 @@ vpMatch= function()
 		debug('tVP pathItem selected');
 		csInterface.evalScript('tVPMatch()');
 	}
-	else if (document.querySelector('#BVP') && document.querySelector('#BVP').classList.contains('active'))
-	{
-		debug('bVP pathItem selected');
-		csInterface.evalScript('bVPMatch()');
-	}
 	else //if none selected
 	{
 		csInterface.evalScript('deselectVPMatch()');
@@ -677,16 +639,6 @@ clearVPMatch = function(item)
 		})
 		document.querySelector('#TVP').classList.add('active');
 	}
-	else if(item.id=='BVPclear')
-	{
-		csInterface.evalScript('clear("bVP")');
-		debug('bVP pathItem cleared');
-		document.querySelectorAll('.vpMatch').forEach(item =>
-		{
-			item.classList.remove('active');
-		})
-		document.querySelector('#BVP').classList.add('active');
-	}
 }
 
 /*------------------------------------------------------------------
@@ -740,23 +692,6 @@ saveCookies = function(event)
 	else if (document.querySelector('#fovAxis').classList.contains('c'))
 	{
 		document.cookie = documentId+'[fovAxis]=c';
-	}
-
-	if (document.querySelector('#rotateVPs').classList.contains('a')) 
-	{
-		document.cookie = documentId+'[rotateVPs]=a';
-	} 
-	else if (document.querySelector('#rotateVPs').classList.contains('b')) 
-	{
-		document.cookie = documentId+'[rotateVPs]=b';
-	} 
-	else if (document.querySelector('#rotateVPs').classList.contains('c')) 
-	{
-		document.cookie = documentId+'[rotateVPs]=c';
-	} 
-	else if (document.querySelector('#rotateVPs').classList.contains('d'))
-	{
-		document.cookie = documentId+'[rotateVPs]=d';
 	}
 
 	if (document.querySelector('#visibility').classList.contains('active'))
@@ -826,27 +761,6 @@ loadCookies = function(event)
 		document.querySelector('#fovAxis').classList.add('c');
 	}
 	
-	if (getCookie(documentId+'[rotateVPs]')=='a')
-	{
-		document.querySelector('#rotateVPs').classList.remove('b', 'c', 'd');
-		document.querySelector('#rotateVPs').classList.add('a');
-	} 
-	else if (getCookie(documentId+'[rotateVPs]')=='b')
-	{
-		document.querySelector('#rotateVPs').classList.remove('a', 'c', 'd');
-		document.querySelector('#rotateVPs').classList.add('b');
-	}
-	else if (getCookie(documentId+ '[rotateVPs]')=='c')
-	{
-		document.querySelector('#rotateVPs').classList.remove('a', 'b', 'd');
-		document.querySelector('#rotateVPs').classList.add('c');
-	}
-	else if (getCookie(documentId+ '[rotateVPs]')=='d')
-	{
-		document.querySelector('#rotateVPs').classList.remove('a', 'b', 'c');
-		document.querySelector('#rotateVPs').classList.add('d');
-	}
-
 	if (getCookie(documentId+'[visibility]')=='true')
 	{
 		document.querySelector('#visibility').classList.remove('active');
@@ -882,7 +796,6 @@ grab = function()
 			item.disabled=true;
 		})
 		document.querySelector('#fovAxis').disabled=true;
-		document.querySelector('#rotateVPs').disabled=true;
 		document.querySelector('#visibility').disabled= true;
 		document.querySelector('#print').disabled= true;
 		document.querySelector('#delete').disabled = true;

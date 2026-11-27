@@ -147,7 +147,7 @@ Copy them directly into the UXP plugin with no changes:
 - `calculatePointCoordinates()` — line 656–736 (minus the removed circle block)
 - `rayTracing(x, y)` — line 940–1117
 - `paralellRaysTracing(radAngle)` — line 762–938
-- All four `perspectiveMatch` calculation blocks — ~lines 1200–1800
+- The `perspectiveMatch` calculation block (one fixed VP set since 2026-11-27, was four cycle blocks)
   (the VP intersection math; only the path-reading/writing parts need rewriting)
 
 This is roughly 40% of `hostScript.jsx` by line count.

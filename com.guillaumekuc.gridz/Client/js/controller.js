@@ -56,8 +56,6 @@
 				//construct the grid when user is done either dragging the numInput value or typing it.
 				item.addEventListener('fire', update);
 			});
-			document.querySelector('#rotateVPs').addEventListener('click', update);
-			//construct the grid with new set of vanishing points.
 
 		//PERSPECTIVE MATCH
 
