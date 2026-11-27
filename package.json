@@ -10,7 +10,8 @@
     "test": "node test/golden/run.js && node --test \"test/core/*.test.js\"",
     "check:style": "eslint .",
     "check:style:summary": "node style/summary.js",
-    "check": "npm run check:build && npm test && npm run check:style"
+    "check": "npm run check:build && npm test && npm run check:style",
+    "hooks": "git config core.hooksPath hooks"
   },
   "devDependencies": {
     "eslint": "^9.39.5",
