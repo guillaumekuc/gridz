@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node build/buildHost.js",
     "check:build": "node build/buildHost.js --check",
-    "test": "node test/golden/run.js",
+    "test": "node test/golden/run.js && node --test \"test/core/*.test.js\"",
     "check:style": "eslint .",
     "check:style:summary": "node style/summary.js",
     "check": "npm run check:build && npm test && npm run check:style"
