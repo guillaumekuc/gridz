@@ -32,12 +32,10 @@
 	var LVPBtnString = '<button id="LVP" class="submitSwitch vpMatch tooltip">Left Vanishing Point<span class="tooltiptext">Input either a 1 point pathItem or a pair of 2 points pathItems</span></button>';
 	var TVPBtnString = '<button id="TVP" class="submitSwitch vpMatch tooltip">Top Vanishing Point<span class="tooltiptext">Input either a 1 point pathItem or a pair of 2 points pathItems</span></button>';
 	var RVPBtnString = '<button id="RVP" class="submitSwitch vpMatch tooltip">Right Vanishing Point<span class="tooltiptext">Input either a 1 point pathItem or a pair of 2 points pathItems</span></button>';
-	var BVPBtnString = '<button id="BVP" class="submitSwitch vpMatch tooltip">Bottom Vanishing Point<span class="tooltiptext">Input either a 1 point pathItem or a pair of 2 points pathItems</span></button>';
 
 	var LVPClearString = '<button id="LVPclear" class="ml2 clear triggerBtn tltooltip"><span class="tooltiptext">Clears pathItem</span></button>';
 	var TVPClearString = '<button id="TVPclear" class="ml2 clear triggerBtn tltooltip"><span class="tooltiptext">Clears pathItem</span></button>';
 	var RVPClearString = '<button id="RVPclear" class="ml2 clear triggerBtn tltooltip"><span class="tooltiptext">Clears pathItem</span></button>';
-	var BVPClearString = '<button id="BVPclear" class="ml2 clear triggerBtn tltooltip"><span class="tooltiptext">Clears pathItem</span></button>';
 
 	var storedVisibilityState;
 	/* ----------------------------------------------------------------
@@ -568,63 +566,6 @@
 		document.querySelector('#thirdSlotClear').innerHTML = RVPClearString;	
 	}
 
-	rotateMatchVPsEventHandler = function()
-	{
-		document.querySelector('#rotateMatchVPs').addEventListener('click', e => 
-		{
-			if (document.querySelector('#rotateMatchVPs').classList.contains('a'))
-			{
-				document.querySelector('#firstSlot').innerHTML = LVPBtnString;
-				document.querySelector('#secondSlot').innerHTML = TVPBtnString;
-				document.querySelector('#thirdSlot').innerHTML = RVPBtnString;
-
-				document.querySelector('#firstSlotClear').innerHTML = LVPClearString;
-				document.querySelector('#secondSlotClear').innerHTML = TVPClearString;
-				document.querySelector('#thirdSlotClear').innerHTML = RVPClearString;
-
-				vpMatchCycle = 'top';
-			}
-			else if (document.querySelector('#rotateMatchVPs').classList.contains('b'))
-			{
-				document.querySelector('#firstSlot').innerHTML = TVPBtnString;
-				document.querySelector('#secondSlot').innerHTML = RVPBtnString;
-				document.querySelector('#thirdSlot').innerHTML = BVPBtnString;
-
-				document.querySelector('#firstSlotClear').innerHTML = TVPClearString;
-				document.querySelector('#secondSlotClear').innerHTML = RVPClearString;
-				document.querySelector('#thirdSlotClear').innerHTML = BVPClearString;
-
-				vpMatchCycle = 'right';
-			}
-			else if (document.querySelector('#rotateMatchVPs').classList.contains('c'))
-			{
-				document.querySelector('#firstSlot').innerHTML = RVPBtnString;
-				document.querySelector('#secondSlot').innerHTML = BVPBtnString;
-				document.querySelector('#thirdSlot').innerHTML = LVPBtnString;
-
-				document.querySelector('#firstSlotClear').innerHTML = RVPClearString;
-				document.querySelector('#secondSlotClear').innerHTML = BVPClearString;
-				document.querySelector('#thirdSlotClear').innerHTML = LVPClearString;
-
-				vpMatchCycle = 'bottom';
-			}
-			else if (document.querySelector('#rotateMatchVPs').classList.contains('d'))
-			{
-				document.querySelector('#firstSlot').innerHTML = BVPBtnString;
-				document.querySelector('#secondSlot').innerHTML = LVPBtnString;
-				document.querySelector('#thirdSlot').innerHTML = TVPBtnString;
-
-				document.querySelector('#firstSlotClear').innerHTML = BVPClearString;
-				document.querySelector('#secondSlotClear').innerHTML = LVPClearString;
-				document.querySelector('#thirdSlotClear').innerHTML = TVPClearString;
-
-				vpMatchCycle = 'left';
-			}
-
-			vpMatchToButton();
-		})	
-	}
-
 	settingBtnEventHandler = function()
 	{
 		document.querySelector('#settingsBtn').addEventListener('click', e =>
@@ -675,11 +616,6 @@
 				csInterface.evalScript('rVPMatch()');
 				perspMatchBtnClicked=true;
 			}
-			else if (document.querySelector('#BVP').classList.contains('active'))
-			{
-				csInterface.evalScript('bVPMatch()');
-				perspMatchBtnClicked=true;
-			}
 			else
 			{
 
@@ -709,7 +645,6 @@ GridzUI.init = function()
 	switch4EventHandler();
 	lockButtonsEventHandler();
 	vpMatchToButton();
-	rotateMatchVPsEventHandler();
 	settingBtnEventHandler();
 	perspMatchBtnEventHandler();
 }

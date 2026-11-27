@@ -324,38 +324,6 @@ button.submitSwitch.vpMatch {
 .fovAxis.c:before { content : "\e901";}
 
 
-.rotateVPs
-{
-  text-align: center;
-  font-family: 'gridzIcons' !important;
-  padding : 0;
-  font-size : 12px;
-  width:18px;
-  height:18px;
-}
-
-.rotateVPs.a:before{ content: "\e909"; }
-.rotateVPs.b:before{ content: "\e90a"; }
-.rotateVPs.c:before{ content: "\e90b"; }
-.rotateVPs.d:before{ content: "\e90c"; }
-
-.rotateMatchVPs
-{
-  display: block;
-  margin-left : auto;
-  margin-right : auto;
-  font-family: 'gridzIcons' !important;
-  padding : 0;
-  font-size : 18px;
-  width:28px;
-  height:28px;
-}
-
-.rotateMatchVPs.a:before{ content: "\e909"; }
-.rotateMatchVPs.b:before{ content: "\e90a"; }
-.rotateMatchVPs.c:before{ content: "\e90b"; }
-.rotateMatchVPs.d:before{ content: "\e90c"; }
-
 .visibility {
   vertical-align: middle;
   height : 20px;
