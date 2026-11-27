@@ -603,8 +603,9 @@ FUNCTIONS
 
 	 	// All lines (being paralells) have the same slope. We vary offset. 
 	 	// We need to determine min and max offsets.
-	 	if (slope == Infinity || slope==-Infinity){} //special case : vertical rays}
-		else if (slope >= 0) {
+	 	if (slope == Infinity || slope==-Infinity) {
+			// vertical rays: no offsets needed
+		} else if (slope >= 0) {
 			//line furthest away cross top right corner. nearest line crosses bottom left corner.
 			maxOffset = canvas.h;
 			minOffset = -slope * canvas.w ;
@@ -748,9 +749,8 @@ FUNCTIONS
 		var skipLastRay = false;
 		
 
-		if (0 <= x && x <= canvas.w && 0 <= y && y <= canvas.h)
+		if (0 <= x && x <= canvas.w && 0 <= y && y <= canvas.h) {
 		// variable definitions if point is located within canvas area.
-		{
 			//rays will be emited in all directions every 5°. Each ray is drawn as a full line across the canvas,
 			//so 180° covers every direction; the ray at 180° is the same line as the one at 0° and is skipped.
 			deltaAngle.deg = 180;
@@ -801,9 +801,8 @@ FUNCTIONS
 		var incr = deltaAngle.deg/numberOfRays;
 
 
-		for(var i = skipLastRay ? numberOfRays - 1 : numberOfRays; i>=0; i--)
+		for(var i = skipLastRay ? numberOfRays - 1 : numberOfRays; i>=0; i--) {
 		// Loop calculates where each ray intersects with the canvas and define coordinates for 2 points for each segment.
-		{
 			var angle = {};
 				angle.deg = minAngle.deg + i * incr;
 				angle.rad = rad(angle.deg);

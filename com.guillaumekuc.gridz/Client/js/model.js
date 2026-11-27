@@ -523,8 +523,7 @@ vpMatch= function() {
 	} else if (document.querySelector('#TVP') && document.querySelector('#TVP').classList.contains('active')) {
 		debug('tVP pathItem selected');
 		csInterface.evalScript('tVPMatch()');
-	} else //if none selected
-	{
+	} else { //if none selected
 		csInterface.evalScript('deselectVPMatch()');
 	}
 }

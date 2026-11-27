@@ -53,9 +53,8 @@
 			})
 		
 			//on Change
-			item.addEventListener('change', e=>
+			item.addEventListener('change', e=> {
 			//corrects value if bouded by min and max values
-			{
 				if (item.max && parseInt(item.value)>item.max) {
 					item.value=item.max + item.unit;
 				}
@@ -84,9 +83,8 @@
 					var translateX = e.clientX-item.mouseDownX;
 					var newValue= item.mouseDownValue + (translateX * item.step);
 					
-					if (item.classList.contains("infinite")==true)
+					if (item.classList.contains("infinite")==true) {
 					//jumps to min value each time max value is crossed and vice versa for numInputs with .infinite class.
-					{
 						if (item.max && newValue > item.max) {
 							do {
 							newValue= parseInt(newValue)-item.range;
@@ -99,9 +97,8 @@
 							}
 							while (newValue < item.min)
 						}
-					} else
+					} else {
 					//prevents going above max value and below min value
-					{
 						if (item.max && newValue > item.max) { 
 							newValue=item.max;
 						}

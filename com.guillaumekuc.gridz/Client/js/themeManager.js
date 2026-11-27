@@ -1,8 +1,7 @@
     var themeManager=(function themeManager() {
         //Child functions
-        function toHex(color, delta)
+        function toHex(color, delta) {
         //Converts the color object to a string in hexadecimal format.
-        {
             function computeValue(value, delta) {
                 var computedValue = !isNaN(delta) ? value + delta : value;
 
@@ -27,9 +26,8 @@
             return hex;
         }
 
-        function addCSSRule(stylesheetId, selector, rule)
-        //Edits the CSS to be able to use Host skin colors in client and more. 
-        {
+        function addCSSRule(stylesheetId, selector, rule) {
+        //Edits the CSS to be able to use Host skin colors in client and more.
             var stylesheet = document.getElementById(stylesheetId);
             
             if (stylesheet) {
@@ -43,9 +41,8 @@
             }
     	}
 
-    	function matchHostTheme(appSkinInfo)
+    	function matchHostTheme(appSkinInfo) {
     	//Loads correct styling depending on Host current skin
-    	{			
             //Chose colors based on Host skin infos
             var panelBgColor = toHex(appSkinInfo.panelBackgroundColor.color);
 
@@ -68,16 +65,14 @@
             }
     	}
 
-    	function onHostThemeChange(event)
+    	function onHostThemeChange(event) {
     	//Fired when Host theme is modified. Calls matchHostTheme.
-    	{
     		var appSkinInfo = csInterface.getSkinInfo();
     		matchHostTheme(appSkinInfo);
     	}
     	
-    	function init()
-    	//Calls matchHostTheme and sets-up the Event Listener to track changes in Host theme colors. 
-    	{
+    	function init() {
+    	//Calls matchHostTheme and sets-up the Event Listener to track changes in Host theme colors.
     	    var appSkinInfo = csInterface.getSkinInfo();
     	    matchHostTheme(appSkinInfo);
     	    csInterface.addEventListener(CSInterface.THEME_COLOR_CHANGED_EVENT, onHostThemeChange);
