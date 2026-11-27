@@ -170,13 +170,14 @@ html, body {
   height : 20px;
 }
 
-/* One label for several rows (Focus point X/Y, Rotation X/Y/Z): at their vertical middle, with a bracket spanning them */
+/* One label for several rows (Center of Vision X/Y, Rotation X/Y/Z): at their vertical middle, with a bracket spanning them */
 .groupLabel {
   align-self : stretch;
   display : flex;
   align-items : center;
   justify-content : flex-end;
   padding-left : 8px;
+  text-align : right;
 }
 
 .groupBracket {

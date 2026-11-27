@@ -64,9 +64,9 @@ Gridz.solve = (function () {
     };
   }
 
-  // The focus is where the horizon (left to right point) meets its
+  // The center of vision is where the horizon (left to right point) meets its
   // perpendicular through the top point.
-  function focusFromAxes(points) {
+  function centerOfVisionFromAxes(points) {
     var deltaX = points.right.x - points.left.x;
     var horizon = {
       slope: (points.right.y - points.left.y) / deltaX,
@@ -89,13 +89,13 @@ Gridz.solve = (function () {
     };
   }
 
-  // Left and right on the same side of the focus would make both of them
+  // Left and right on the same side of the center of vision would make both of them
   // left (or right) points.
-  function isBetweenSides(focus, points) {
-    return focus.x <= Math.max(points.left.x, points.right.x) &&
-      focus.x >= Math.min(points.left.x, points.right.x) &&
-      focus.y <= Math.max(points.left.y, points.right.y) &&
-      focus.y >= Math.min(points.left.y, points.right.y);
+  function isBetweenSides(centerOfVision, points) {
+    return centerOfVision.x <= Math.max(points.left.x, points.right.x) &&
+      centerOfVision.x >= Math.min(points.left.x, points.right.x) &&
+      centerOfVision.y <= Math.max(points.left.y, points.right.y) &&
+      centerOfVision.y >= Math.min(points.left.y, points.right.y);
   }
 
   function matchedCamera(points, canvasUnit) {
@@ -105,7 +105,7 @@ Gridz.solve = (function () {
 
     return {
       canvasUnit: safeUnit,
-      focus: points.focus,
+      centerOfVision: points.centerOfVision,
       fovRadians: 2 * Math.atan(1 / (radius / safeUnit)),
       rotation: {
         x: Math.atan(distances.top / radius) + Math.PI / 2,
@@ -115,35 +115,35 @@ Gridz.solve = (function () {
     };
   }
 
-  // Perspective Match, first half: the focus. points: { left, top, right }.
-  function matchFocus(points) {
-    var focus;
+  // Perspective Match, first half: the center of vision. points: { left, top, right }.
+  function matchCenterOfVision(points) {
+    var centerOfVision;
     if (geometry.isNearZero(points.right.x - points.left.x)) {
       return { error: ERRORS.sameX };
     }
 
-    focus = focusFromAxes(points);
-    if (focus.error) {
-      return focus;
+    centerOfVision = centerOfVisionFromAxes(points);
+    if (centerOfVision.error) {
+      return centerOfVision;
     }
-    if (!isBetweenSides(focus, points)) {
+    if (!isBetweenSides(centerOfVision, points)) {
       return { error: ERRORS.outside };
     }
 
-    return focus;
+    return centerOfVision;
   }
 
   // Perspective Match, second half: the camera, once the canvas is known.
-  function matchCamera(points, focus, canvasUnit) {
-    var withFocus = {
-      focus: { x: focus.x, y: focus.y },
+  function matchCamera(points, centerOfVision, canvasUnit) {
+    var withCenterOfVision = {
+      centerOfVision: { x: centerOfVision.x, y: centerOfVision.y },
       left: points.left,
       top: points.top,
       right: points.right
     };
-    withFocus.rotationZ = geometry.horizonRotation(withFocus, focus.slope);
+    withCenterOfVision.rotationZ = geometry.horizonRotation(withCenterOfVision, centerOfVision.slope);
 
-    return matchedCamera(withFocus, canvasUnit);
+    return matchedCamera(withCenterOfVision, canvasUnit);
   }
 
   function hasMoved(before, after) {
@@ -151,7 +151,7 @@ Gridz.solve = (function () {
   }
 
   function movedHandles(before, after) {
-    var names = ['focus', 'left', 'top', 'right'];
+    var names = ['centerOfVision', 'left', 'top', 'right'];
     var moved = [];
     var nameIndex;
     for (nameIndex = 0; nameIndex < names.length; nameIndex++) {
@@ -163,7 +163,7 @@ Gridz.solve = (function () {
     return moved;
   }
 
-  // Distance to the focus along the handle's own axis (x for the sides, y for
+  // Distance to the center of vision along the handle's own axis (x for the sides, y for
   // the top), signed, in pixels.
   function signedLength(inFrame, axisValue) {
     return geometry.signOf(axisValue) *
@@ -208,7 +208,7 @@ Gridz.solve = (function () {
   }
 
   function rotationAfterGrab(camera, handle, position) {
-    var inFrame = geometry.toCameraFrame(position, camera.focus, camera.rotation.z);
+    var inFrame = geometry.toCameraFrame(position, camera.centerOfVision, camera.rotation.z);
     if (handle === 'top') {
       return grabbedTop(camera, inFrame);
     }
@@ -216,10 +216,10 @@ Gridz.solve = (function () {
     return grabbedSide(camera, inFrame, handle === 'left');
   }
 
-  // Grab: before and after hold the four handles ({focus, left, top, right});
+  // Grab: before and after hold the four handles ({centerOfVision, left, top, right});
   // camera.radius is the focal distance in pixels. Result: { isUnchanged }
   // when nothing moved, { error } for more than one handle, else the new
-  // focus and rotation, and the rotation axes that changed.
+  // center of vision and rotation, and the rotation axes that changed.
   function grab(camera, before, after) {
     var moved = movedHandles(before, after);
     var handle = moved[0];
@@ -229,12 +229,12 @@ Gridz.solve = (function () {
     if (moved.length > 1) {
       return { error: ERRORS.twoMoved };
     }
-    if (handle === 'focus') {
-      return { focus: after.focus, rotation: camera.rotation, changedAxes: [] };
+    if (handle === 'centerOfVision') {
+      return { centerOfVision: after.centerOfVision, rotation: camera.rotation, changedAxes: [] };
     }
 
     return {
-      focus: camera.focus,
+      centerOfVision: camera.centerOfVision,
       rotation: rotationAfterGrab(camera, handle, after[handle]),
       changedAxes: handle === 'top' ? ['z', 'x'] : ['z', 'y']
     };
@@ -242,7 +242,7 @@ Gridz.solve = (function () {
 
   return {
     linesCrossing: linesCrossing,
-    matchFocus: matchFocus,
+    matchCenterOfVision: matchCenterOfVision,
     matchCamera: matchCamera,
     grab: grab
   };

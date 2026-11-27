@@ -10,7 +10,7 @@ const TOLERANCE_DEGREES = 0.5;
 
 function camera(degrees) {
   return {
-    focus: { x: 960, y: 540 },
+    centerOfVision: { x: 960, y: 540 },
     fovRadians: geometry.toRadians(degrees.fov),
     rotation: {
       x: geometry.toRadians(degrees.rx),
@@ -74,7 +74,7 @@ test('given a camera past 90°, when read back, then it draws the same grid', ()
   assertSamePoint(redrawn.top, points.top, 'top');
 });
 
-test('given ry = 0, when the points are computed, then left is at infinity and right at the focus', () => {
+test('given ry = 0, when the points are computed, then left is at infinity and right at the center of vision', () => {
   const points = geometry.vanishingPoints(camera({ fov: 90, rx: 90, ry: 0, rz: 0 }), 960);
 
   assert.strictEqual(points.left.x, -Infinity);

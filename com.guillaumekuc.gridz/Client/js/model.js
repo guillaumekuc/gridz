@@ -1,5 +1,5 @@
 // Panel state and the conversation with the host: what the panel shows
-// (focus, field of view, rotations), the init sequence on each document,
+// (center of vision, field of view, rotations), the init sequence on each document,
 // grid construction, Grab, Perspective Match, and per-document panel state
 // kept in cookies.
 /* exported GridzPanel */
@@ -16,15 +16,15 @@ GridzPanel.model = (function () {
   const FILM_FRAME_H_MM = 36;
   const FILM_FRAME_W_MM = 24;
   const DEFAULT_FOV_DEG = 90;
-  const LOCK_NAMES = ['fxLock', 'fyLock', 'fovLock', 'rxLock', 'ryLock', 'rzLock'];
+  const LOCK_NAMES = ['cvxLock', 'cvyLock', 'fovLock', 'rxLock', 'ryLock', 'rzLock'];
   const FOV_AXIS_BY_CLASS = { a: 'h', b: 'v', c: 'k' };
   const MATCH_IDS = ['LVP', 'RVP', 'TVP'];
   const LEADING_SPACES = /^ +/;
   // Host events carry comma-separated values in this order.
-  const CAMERA_FIELDS = ['fx', 'fy', 'fov', 'rx', 'ry', 'rz', 'axis', 'height', 'width'];
+  const CAMERA_FIELDS = ['cvx', 'cvy', 'fov', 'rx', 'ry', 'rz', 'axis', 'height', 'width'];
   const CANVAS_FIELDS = ['width', 'height'];
   const state = GridzPanel.state;
-  const focus = { x: unitOf('#fx'), y: unitOf('#fy') };
+  const centerOfVision = { x: unitOf('#cvx'), y: unitOf('#cvy') };
   const fov = { axis: 'h', unit: inputUnit('#fov') };
   const focalLength = { unit: inputUnit('#fLength') };
   const rotation = { x: unitOf('#rx'), y: unitOf('#ry'), z: unitOf('#rz') };
@@ -205,8 +205,8 @@ GridzPanel.model = (function () {
   }
 
   function storeVars() {
-    focus.x.px = parseInt(element('#fx').value);
-    focus.y.px = parseInt(element('#fy').value);
+    centerOfVision.x.px = parseInt(element('#cvx').value);
+    centerOfVision.y.px = parseInt(element('#cvy').value);
     fov.deg = parseInt(element('#fov').value);
     fov.rad = toRadians(fov.deg);
     fov.axis = fovAxisFromButton();
@@ -220,8 +220,8 @@ GridzPanel.model = (function () {
 
   function sendVars() {
     const vars = {
-      fx: focus.x.px,
-      fy: focus.y.px,
+      cvx: centerOfVision.x.px,
+      cvy: centerOfVision.y.px,
       fovDeg: fov.deg,
       fovRad: fov.rad,
       fovAxis: fov.axis,
@@ -243,8 +243,8 @@ GridzPanel.model = (function () {
   }
 
   function showValues() {
-    element('#fx').value = focus.x.px + focus.x.unit;
-    element('#fy').value = focus.y.px + focus.y.unit;
+    element('#cvx').value = centerOfVision.x.px + centerOfVision.x.unit;
+    element('#cvy').value = centerOfVision.y.px + centerOfVision.y.unit;
     element('#fov').value = fov.deg + fov.unit;
     fovToF();
     element('#rx').value = rotation.x.deg + rotation.x.unit;
@@ -273,8 +273,8 @@ GridzPanel.model = (function () {
     debug('varArray received');
     host().removeEventListener('varArray', displayVarArray);
     const camera = toNamedFields(event.data, CAMERA_FIELDS);
-    focus.x.px = parseInt(camera.fx);
-    focus.y.px = parseInt(camera.fy);
+    centerOfVision.x.px = parseInt(camera.cvx);
+    centerOfVision.y.px = parseInt(camera.cvy);
     fov.deg = parseInt(camera.fov);
     rotation.x.deg = parseInt(camera.rx);
     rotation.y.deg = parseInt(camera.ry);
@@ -341,8 +341,8 @@ GridzPanel.model = (function () {
     const canvas = toNamedFields(event.data, CANVAS_FIELDS);
     state.canvas.w = parseInt(canvas.width);
     state.canvas.h = parseInt(canvas.height);
-    focus.x.px = Math.round(state.canvas.w / 2);
-    focus.y.px = Math.round(state.canvas.h / 2);
+    centerOfVision.x.px = Math.round(state.canvas.w / 2);
+    centerOfVision.y.px = Math.round(state.canvas.h / 2);
     fov.deg = DEFAULT_FOV_DEG;
     fov.rad = toRadians(fov.deg);
     fov.axis = 'h';

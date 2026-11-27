@@ -21,7 +21,7 @@
     canvasUnit: undefined,
     grabStart: null,
     camera: {
-      focus: { x: undefined, y: undefined },
+      centerOfVision: { x: undefined, y: undefined },
       fov: { degrees: undefined, radians: undefined, axis: undefined },
       focalLengthMm: undefined,
       rotation: {
@@ -36,7 +36,7 @@
     var camera = state.camera;
 
     return {
-      focus: camera.focus,
+      centerOfVision: camera.centerOfVision,
       fovRadians: camera.fov.radians,
       rotation: {
         x: camera.rotation.x.radians,
@@ -61,7 +61,7 @@
   // A camera solved by the core: every value replaces the panel's.
   function applySolvedCamera(solved) {
     state.canvasUnit = solved.canvasUnit;
-    state.camera.focus = solved.focus;
+    state.camera.centerOfVision = solved.centerOfVision;
     setFov(solved.fovRadians);
     setRotation('x', solved.rotation.x);
     setRotation('y', solved.rotation.y);
@@ -75,11 +75,11 @@
     }
   }
 
-  // The panel reads it as [fx, fy, fov, rx, ry, rz, axis, height, width].
+  // The panel reads it as [cvx, cvy, fov, rx, ry, rz, axis, height, width].
   function sendCamera() {
     var camera = state.camera;
     photoshop.dispatch('varArray', [
-      camera.focus.x, camera.focus.y, camera.fov.degrees,
+      camera.centerOfVision.x, camera.centerOfVision.y, camera.fov.degrees,
       camera.rotation.x.degrees, camera.rotation.y.degrees,
       camera.rotation.z.degrees, camera.fov.axis,
       state.canvas.height, state.canvas.width
@@ -88,7 +88,7 @@
 
   function receiveVars(vars) {
     var camera = state.camera;
-    camera.focus = { x: vars.fx, y: vars.fy };
+    camera.centerOfVision = { x: vars.cvx, y: vars.cvy };
     camera.fov = { degrees: vars.fovDeg, radians: vars.fovRad, axis: vars.fovAxis };
     camera.focalLengthMm = vars.fLengthMm;
     camera.rotation.x = { degrees: vars.rxDeg, radians: vars.rxRad };
@@ -132,7 +132,7 @@
     ];
   }
 
-  // The grid path: the four handles (focus, left, top, right; the panel and
+  // The grid path: the four handles (center of vision, left, top, right; the panel and
   // Grab read them back), then the top, left and right rays.
   function gridPointLists() {
     var points = vanishingPoints();
@@ -186,21 +186,21 @@
 
   function perspectiveMatch() {
     var points = matchPoints();
-    var focus;
+    var centerOfVision;
     if (points === null) {
       alert('Invalid pathItems');
       return;
     }
 
-    focus = solve.matchFocus(points);
-    if (focus.error) {
-      alert(focus.error);
+    centerOfVision = solve.matchCenterOfVision(points);
+    if (centerOfVision.error) {
+      alert(centerOfVision.error);
       return;
     }
 
     getCanvas();
     refreshCanvasUnit();
-    applySolvedCamera(solve.matchCamera(points, focus, state.canvasUnit));
+    applySolvedCamera(solve.matchCamera(points, centerOfVision, state.canvasUnit));
     sendCamera();
     update();
   }
@@ -223,7 +223,7 @@
 
   function applyGrab(result) {
     var axisIndex;
-    state.camera.focus = result.focus;
+    state.camera.centerOfVision = result.centerOfVision;
     state.camera.rotation.x.radians = result.rotation.x;
     state.camera.rotation.y.radians = result.rotation.y;
     state.camera.rotation.z.radians = result.rotation.z;

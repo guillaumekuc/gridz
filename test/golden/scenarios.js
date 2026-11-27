@@ -20,10 +20,10 @@ const lenses = [
   { fovDeg: 60, fovAxis: 'v', rayCount: 32 },
   { fovDeg: 120, fovAxis: 'k', rayCount: 108 },
 ];
-// Rotations whose three vanishing points are all finite and off the focus.
+// Rotations whose three vanishing points are all finite and off the center of vision.
 const finiteRotations = [rotations[1], rotations[2], { rx: 70, ry: 60, rz: 5 }];
 const grabMoves = [
-  { handles: ['focus'], offset: [37, -21] },
+  { handles: ['centerOfVision'], offset: [37, -21] },
   { handles: ['left'], offset: [-80, 40] },
   { handles: ['top'], offset: [30, -60] },
   { handles: ['right'], offset: [90, 35] },
@@ -38,8 +38,8 @@ function toRadians(degrees) {
 
 function buildVars({ canvas, rotation, lens }) {
   return {
-    fx: canvas.width / 2,
-    fy: canvas.height / 2,
+    cvx: canvas.width / 2,
+    cvy: canvas.height / 2,
     fovDeg: lens.fovDeg,
     fovRad: toRadians(lens.fovDeg),
     fovAxis: lens.fovAxis,

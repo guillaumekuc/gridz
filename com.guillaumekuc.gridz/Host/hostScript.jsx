@@ -3,7 +3,7 @@
 // Gridz in Photoshop: the one global, `Gridz`, is a Facade the panel calls
 // through evalScript ('Gridz.update()'). It keeps the camera the panel last
 // sent, runs the core maths (../core) and draws through the Photoshop adapter.
-// Gridz geometry: the camera (focus, field of view, three rotations) and its
+// Gridz geometry: the camera (center of vision, field of view, three rotations) and its
 // three vanishing points, both ways. No Photoshop calls and ES3 only, so the
 // same file runs in ExtendScript, in Node (tests) and in later hosts.
 // Maths: docs/ in the repo.
@@ -11,7 +11,7 @@
 var Gridz = Gridz || {};
 
 Gridz.geometry = (function () {
-  // 0.01°: angles this close count as equal (a vanishing point at the focus
+  // 0.01°: angles this close count as equal (a vanishing point at the center of vision
   // or at infinity). After a Grab they come from atan, never exactly 0 or 90°.
   var ANGLE_EPSILON = 0.01 * Math.PI / 180;
   var NEAR_ZERO_EPSILON = 0.0001;
@@ -129,9 +129,9 @@ Gridz.geometry = (function () {
     };
   }
 
-  // The point in the camera's frame: origin at the focus, turned back by rz.
-  function toCameraFrame(point, focus, rotationZ) {
-    var offset = { x: point.x - focus.x, y: point.y - focus.y };
+  // The point in the camera's frame: origin at the center of vision, turned back by rz.
+  function toCameraFrame(point, centerOfVision, rotationZ) {
+    var offset = { x: point.x - centerOfVision.x, y: point.y - centerOfVision.y };
     var cosine = Math.cos(-rotationZ);
     var sine = Math.sin(-rotationZ);
     if (!isFinite(offset.x) || !isFinite(offset.y)) {
@@ -144,7 +144,7 @@ Gridz.geometry = (function () {
     };
   }
 
-  // Signed distances from the focus along the horizon (left, right) and the
+  // Signed distances from the center of vision along the horizon (left, right) and the
   // vertical (top), in radii.
   function leftDistance(rotationY) {
     if (isAngle(rotationY, 0)) {
@@ -179,81 +179,81 @@ Gridz.geometry = (function () {
     return Math.tan(rotationY);
   }
 
-  // A vanishing point at the focus (distance 0 × infinite radius) is NaN.
-  function roundedOrFocus(value, focusValue) {
+  // A vanishing point at the center of vision (distance 0 × infinite radius) is NaN.
+  function roundedOrCenterOfVision(value, centerOfVisionValue) {
     var rounded = Math.round(value);
     if (isNaN(rounded)) {
-      return focusValue;
+      return centerOfVisionValue;
     }
 
     return rounded;
   }
 
-  function alongHorizon(focus, distance, frame) {
+  function alongHorizon(centerOfVision, distance, frame) {
     return {
-      x: roundedOrFocus(
-        focus.x + distance * Math.cos(frame.rotationZ) * frame.radius,
-        focus.x
+      x: roundedOrCenterOfVision(
+        centerOfVision.x + distance * Math.cos(frame.rotationZ) * frame.radius,
+        centerOfVision.x
       ),
-      y: roundedOrFocus(
-        focus.y + distance * Math.sin(frame.rotationZ) * frame.radius,
-        focus.y
+      y: roundedOrCenterOfVision(
+        centerOfVision.y + distance * Math.sin(frame.rotationZ) * frame.radius,
+        centerOfVision.y
       )
     };
   }
 
-  function alongVertical(focus, distance, frame) {
+  function alongVertical(centerOfVision, distance, frame) {
     return {
-      x: roundedOrFocus(
-        focus.x - distance * Math.sin(frame.rotationZ) * frame.radius,
-        focus.x
+      x: roundedOrCenterOfVision(
+        centerOfVision.x - distance * Math.sin(frame.rotationZ) * frame.radius,
+        centerOfVision.x
       ),
-      y: roundedOrFocus(
-        focus.y + distance * Math.cos(frame.rotationZ) * frame.radius,
-        focus.y
+      y: roundedOrCenterOfVision(
+        centerOfVision.y + distance * Math.cos(frame.rotationZ) * frame.radius,
+        centerOfVision.y
       )
     };
   }
 
-  // camera: { focus: {x, y}, fovRadians, rotation: {x, y, z} } in radians.
+  // camera: { centerOfVision: {x, y}, fovRadians, rotation: {x, y, z} } in radians.
   function vanishingPoints(camera, canvasUnit) {
     var frame = {
       radius: radiusFor(camera.fovRadians, canvasUnit),
       rotationZ: camera.rotation.z
     };
-    var focus = camera.focus;
+    var centerOfVision = camera.centerOfVision;
 
     return {
       radius: frame.radius,
-      focus: { x: focus.x, y: focus.y },
-      left: alongHorizon(focus, leftDistance(camera.rotation.y), frame),
-      top: alongVertical(focus, topDistance(camera.rotation.x), frame),
-      right: alongHorizon(focus, rightDistance(camera.rotation.y), frame)
+      centerOfVision: { x: centerOfVision.x, y: centerOfVision.y },
+      left: alongHorizon(centerOfVision, leftDistance(camera.rotation.y), frame),
+      top: alongVertical(centerOfVision, topDistance(camera.rotation.x), frame),
+      right: alongHorizon(centerOfVision, rightDistance(camera.rotation.y), frame)
     };
   }
 
   // rz from the horizon through the left and right vanishing points, over the
-  // full turn: the right point left of the focus means the grid is upside down.
+  // full turn: the right point left of the center of vision means the grid is upside down.
   function horizonRotation(points, slope) {
     var rotationZ = Math.atan(slope);
-    var isRightBehind = points.right.x < points.focus.x;
-    if (isRightBehind && points.right.y > points.focus.y) {
+    var isRightBehind = points.right.x < points.centerOfVision.x;
+    if (isRightBehind && points.right.y > points.centerOfVision.y) {
       return rotationZ + Math.PI;
     }
-    if (isRightBehind && points.right.y < points.focus.y) {
+    if (isRightBehind && points.right.y < points.centerOfVision.y) {
       return rotationZ - Math.PI;
     }
 
     return rotationZ;
   }
 
-  // Distances of the three vanishing points to the focus, in pixels, in the
+  // Distances of the three vanishing points to the center of vision, in pixels, in the
   // camera's frame.
   function frameDistances(points, rotationZ) {
     return {
-      left: toCameraFrame(points.left, points.focus, rotationZ).x,
-      top: toCameraFrame(points.top, points.focus, rotationZ).y,
-      right: toCameraFrame(points.right, points.focus, rotationZ).x
+      left: toCameraFrame(points.left, points.centerOfVision, rotationZ).x,
+      top: toCameraFrame(points.top, points.centerOfVision, rotationZ).y,
+      right: toCameraFrame(points.right, points.centerOfVision, rotationZ).x
     };
   }
 
@@ -279,7 +279,7 @@ Gridz.geometry = (function () {
 
     return {
       canvasUnit: safeUnit,
-      focus: { x: points.focus.x, y: points.focus.y },
+      centerOfVision: { x: points.centerOfVision.x, y: points.centerOfVision.y },
       fovRadians: 2 * Math.atan(1 / (radius / safeUnit)),
       rotation: {
         x: nearestHalfTurn(
@@ -657,9 +657,9 @@ Gridz.solve = (function () {
     };
   }
 
-  // The focus is where the horizon (left to right point) meets its
+  // The center of vision is where the horizon (left to right point) meets its
   // perpendicular through the top point.
-  function focusFromAxes(points) {
+  function centerOfVisionFromAxes(points) {
     var deltaX = points.right.x - points.left.x;
     var horizon = {
       slope: (points.right.y - points.left.y) / deltaX,
@@ -682,13 +682,13 @@ Gridz.solve = (function () {
     };
   }
 
-  // Left and right on the same side of the focus would make both of them
+  // Left and right on the same side of the center of vision would make both of them
   // left (or right) points.
-  function isBetweenSides(focus, points) {
-    return focus.x <= Math.max(points.left.x, points.right.x) &&
-      focus.x >= Math.min(points.left.x, points.right.x) &&
-      focus.y <= Math.max(points.left.y, points.right.y) &&
-      focus.y >= Math.min(points.left.y, points.right.y);
+  function isBetweenSides(centerOfVision, points) {
+    return centerOfVision.x <= Math.max(points.left.x, points.right.x) &&
+      centerOfVision.x >= Math.min(points.left.x, points.right.x) &&
+      centerOfVision.y <= Math.max(points.left.y, points.right.y) &&
+      centerOfVision.y >= Math.min(points.left.y, points.right.y);
   }
 
   function matchedCamera(points, canvasUnit) {
@@ -698,7 +698,7 @@ Gridz.solve = (function () {
 
     return {
       canvasUnit: safeUnit,
-      focus: points.focus,
+      centerOfVision: points.centerOfVision,
       fovRadians: 2 * Math.atan(1 / (radius / safeUnit)),
       rotation: {
         x: Math.atan(distances.top / radius) + Math.PI / 2,
@@ -708,35 +708,35 @@ Gridz.solve = (function () {
     };
   }
 
-  // Perspective Match, first half: the focus. points: { left, top, right }.
-  function matchFocus(points) {
-    var focus;
+  // Perspective Match, first half: the center of vision. points: { left, top, right }.
+  function matchCenterOfVision(points) {
+    var centerOfVision;
     if (geometry.isNearZero(points.right.x - points.left.x)) {
       return { error: ERRORS.sameX };
     }
 
-    focus = focusFromAxes(points);
-    if (focus.error) {
-      return focus;
+    centerOfVision = centerOfVisionFromAxes(points);
+    if (centerOfVision.error) {
+      return centerOfVision;
     }
-    if (!isBetweenSides(focus, points)) {
+    if (!isBetweenSides(centerOfVision, points)) {
       return { error: ERRORS.outside };
     }
 
-    return focus;
+    return centerOfVision;
   }
 
   // Perspective Match, second half: the camera, once the canvas is known.
-  function matchCamera(points, focus, canvasUnit) {
-    var withFocus = {
-      focus: { x: focus.x, y: focus.y },
+  function matchCamera(points, centerOfVision, canvasUnit) {
+    var withCenterOfVision = {
+      centerOfVision: { x: centerOfVision.x, y: centerOfVision.y },
       left: points.left,
       top: points.top,
       right: points.right
     };
-    withFocus.rotationZ = geometry.horizonRotation(withFocus, focus.slope);
+    withCenterOfVision.rotationZ = geometry.horizonRotation(withCenterOfVision, centerOfVision.slope);
 
-    return matchedCamera(withFocus, canvasUnit);
+    return matchedCamera(withCenterOfVision, canvasUnit);
   }
 
   function hasMoved(before, after) {
@@ -744,7 +744,7 @@ Gridz.solve = (function () {
   }
 
   function movedHandles(before, after) {
-    var names = ['focus', 'left', 'top', 'right'];
+    var names = ['centerOfVision', 'left', 'top', 'right'];
     var moved = [];
     var nameIndex;
     for (nameIndex = 0; nameIndex < names.length; nameIndex++) {
@@ -756,7 +756,7 @@ Gridz.solve = (function () {
     return moved;
   }
 
-  // Distance to the focus along the handle's own axis (x for the sides, y for
+  // Distance to the center of vision along the handle's own axis (x for the sides, y for
   // the top), signed, in pixels.
   function signedLength(inFrame, axisValue) {
     return geometry.signOf(axisValue) *
@@ -801,7 +801,7 @@ Gridz.solve = (function () {
   }
 
   function rotationAfterGrab(camera, handle, position) {
-    var inFrame = geometry.toCameraFrame(position, camera.focus, camera.rotation.z);
+    var inFrame = geometry.toCameraFrame(position, camera.centerOfVision, camera.rotation.z);
     if (handle === 'top') {
       return grabbedTop(camera, inFrame);
     }
@@ -809,10 +809,10 @@ Gridz.solve = (function () {
     return grabbedSide(camera, inFrame, handle === 'left');
   }
 
-  // Grab: before and after hold the four handles ({focus, left, top, right});
+  // Grab: before and after hold the four handles ({centerOfVision, left, top, right});
   // camera.radius is the focal distance in pixels. Result: { isUnchanged }
   // when nothing moved, { error } for more than one handle, else the new
-  // focus and rotation, and the rotation axes that changed.
+  // center of vision and rotation, and the rotation axes that changed.
   function grab(camera, before, after) {
     var moved = movedHandles(before, after);
     var handle = moved[0];
@@ -822,12 +822,12 @@ Gridz.solve = (function () {
     if (moved.length > 1) {
       return { error: ERRORS.twoMoved };
     }
-    if (handle === 'focus') {
-      return { focus: after.focus, rotation: camera.rotation, changedAxes: [] };
+    if (handle === 'centerOfVision') {
+      return { centerOfVision: after.centerOfVision, rotation: camera.rotation, changedAxes: [] };
     }
 
     return {
-      focus: camera.focus,
+      centerOfVision: camera.centerOfVision,
       rotation: rotationAfterGrab(camera, handle, after[handle]),
       changedAxes: handle === 'top' ? ['z', 'x'] : ['z', 'y']
     };
@@ -835,7 +835,7 @@ Gridz.solve = (function () {
 
   return {
     linesCrossing: linesCrossing,
-    matchFocus: matchFocus,
+    matchCenterOfVision: matchCenterOfVision,
     matchCamera: matchCamera,
     grab: grab
   };
@@ -857,7 +857,7 @@ Gridz.photoshop = (function () {
     // Left over from older versions (VP cycles): deleted, never drawn.
     bVP: 'bVP [' + GRID_NAME + ']'
   };
-  var HANDLE_ORDER = ['focus', 'left', 'top', 'right'];
+  var HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
   var PRINT_LAYER_OPACITY = 30;
   var PRINT_STROKE_WIDTH = 0.5;
   // Safety limit for the printed-layer numbering loop.
@@ -1206,7 +1206,7 @@ Gridz.photoshop = (function () {
     canvasUnit: undefined,
     grabStart: null,
     camera: {
-      focus: { x: undefined, y: undefined },
+      centerOfVision: { x: undefined, y: undefined },
       fov: { degrees: undefined, radians: undefined, axis: undefined },
       focalLengthMm: undefined,
       rotation: {
@@ -1221,7 +1221,7 @@ Gridz.photoshop = (function () {
     var camera = state.camera;
 
     return {
-      focus: camera.focus,
+      centerOfVision: camera.centerOfVision,
       fovRadians: camera.fov.radians,
       rotation: {
         x: camera.rotation.x.radians,
@@ -1246,7 +1246,7 @@ Gridz.photoshop = (function () {
   // A camera solved by the core: every value replaces the panel's.
   function applySolvedCamera(solved) {
     state.canvasUnit = solved.canvasUnit;
-    state.camera.focus = solved.focus;
+    state.camera.centerOfVision = solved.centerOfVision;
     setFov(solved.fovRadians);
     setRotation('x', solved.rotation.x);
     setRotation('y', solved.rotation.y);
@@ -1260,11 +1260,11 @@ Gridz.photoshop = (function () {
     }
   }
 
-  // The panel reads it as [fx, fy, fov, rx, ry, rz, axis, height, width].
+  // The panel reads it as [cvx, cvy, fov, rx, ry, rz, axis, height, width].
   function sendCamera() {
     var camera = state.camera;
     photoshop.dispatch('varArray', [
-      camera.focus.x, camera.focus.y, camera.fov.degrees,
+      camera.centerOfVision.x, camera.centerOfVision.y, camera.fov.degrees,
       camera.rotation.x.degrees, camera.rotation.y.degrees,
       camera.rotation.z.degrees, camera.fov.axis,
       state.canvas.height, state.canvas.width
@@ -1273,7 +1273,7 @@ Gridz.photoshop = (function () {
 
   function receiveVars(vars) {
     var camera = state.camera;
-    camera.focus = { x: vars.fx, y: vars.fy };
+    camera.centerOfVision = { x: vars.cvx, y: vars.cvy };
     camera.fov = { degrees: vars.fovDeg, radians: vars.fovRad, axis: vars.fovAxis };
     camera.focalLengthMm = vars.fLengthMm;
     camera.rotation.x = { degrees: vars.rxDeg, radians: vars.rxRad };
@@ -1317,7 +1317,7 @@ Gridz.photoshop = (function () {
     ];
   }
 
-  // The grid path: the four handles (focus, left, top, right; the panel and
+  // The grid path: the four handles (center of vision, left, top, right; the panel and
   // Grab read them back), then the top, left and right rays.
   function gridPointLists() {
     var points = vanishingPoints();
@@ -1371,21 +1371,21 @@ Gridz.photoshop = (function () {
 
   function perspectiveMatch() {
     var points = matchPoints();
-    var focus;
+    var centerOfVision;
     if (points === null) {
       alert('Invalid pathItems');
       return;
     }
 
-    focus = solve.matchFocus(points);
-    if (focus.error) {
-      alert(focus.error);
+    centerOfVision = solve.matchCenterOfVision(points);
+    if (centerOfVision.error) {
+      alert(centerOfVision.error);
       return;
     }
 
     getCanvas();
     refreshCanvasUnit();
-    applySolvedCamera(solve.matchCamera(points, focus, state.canvasUnit));
+    applySolvedCamera(solve.matchCamera(points, centerOfVision, state.canvasUnit));
     sendCamera();
     update();
   }
@@ -1408,7 +1408,7 @@ Gridz.photoshop = (function () {
 
   function applyGrab(result) {
     var axisIndex;
-    state.camera.focus = result.focus;
+    state.camera.centerOfVision = result.centerOfVision;
     state.camera.rotation.x.radians = result.rotation.x;
     state.camera.rotation.y.radians = result.rotation.y;
     state.camera.rotation.z.radians = result.rotation.z;
