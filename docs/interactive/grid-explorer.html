@@ -40,7 +40,7 @@
 <body>
 <header>
   <h1>Gridz grid explorer</h1>
-  <p>The plugin's own formulas (<code>hostScript.jsx</code>), live. Move sliders, or drag the focus point and vanishing points as in Grab mode.</p>
+  <p>The plugin's own formulas (<code>hostScript.jsx</code>), live. Move sliders, or drag the center of vision and vanishing points as in Grab mode.</p>
 </header>
 <main>
   <section class="panel" aria-label="Controls">
@@ -61,7 +61,7 @@
 </main>
 <article>
   <h2>What you are looking at</h2>
-  <p>The white rectangle is the Photoshop canvas. <b>f</b> is the focus point (the panel's X/Y; Y sets the horizon). The dashed lines through f are the two screen axes Gridz works with: the <b>horizon axis</b> at angle <span class="m">rz</span>, holding <span style="color:var(--l)">lVP</span> and <span style="color:var(--r)">rVP</span>, and the perpendicular <b>vertical axis</b>, holding <span style="color:var(--t)">tVP</span> and <span style="color:var(--b)">bVP</span>.</p>
+  <p>The white rectangle is the Photoshop canvas. <b>f</b> is the center of vision (the panel's X/Y; Y sets the horizon). The dashed lines through f are the two screen axes Gridz works with: the <b>horizon axis</b> at angle <span class="m">rz</span>, holding <span style="color:var(--l)">lVP</span> and <span style="color:var(--r)">rVP</span>, and the perpendicular <b>vertical axis</b>, holding <span style="color:var(--t)">tVP</span> and <span style="color:var(--b)">bVP</span>.</p>
   <h2>The three formulas that do everything</h2>
   <p><b>1. Radius.</b> <span class="m">R = canvasUnit / tan(FoV/2)</span>: the distance from the eye to the picture plane, in pixels. canvasUnit is half the width, height or diagonal, depending on the FoV axis. The dashed circle has radius R.</p>
   <p><b>2. VP distances.</b> Measured from f along each axis, in units of R: <span class="m">rVP = R·tan(ry)</span>, <span class="m">lVP = R·tan(ry − 90°) = −R·cot(ry)</span>, and the same with rx for bVP and tVP. So <span class="m">|f lVP| · |f rVP| = R²</span> for every ry: the two horizontal directions stay at right angles in 3D.</p>

@@ -37,7 +37,7 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 
 1. Work in document pixels, origin top-left, **y down**. Angles in degrees in the panel, radians in the maths.
 2. **R = canvasUnit / tan(FoV/2)** is the eye's distance to the picture plane, in px.
-3. Two perpendicular screen axes cross at the focus point **f**: the horizon axis at angle **rz** (lVP, rVP) and the vertical axis (tVP, bVP).
+3. Two perpendicular screen axes cross at the center of vision **f**: the horizon axis at angle **rz** (lVP, rVP) and the vertical axis (tVP, bVP).
 4. Each pair is two directions at right angles in 3D: **rVP = R·tan(ry)**, **lVP = −R·cot(ry)** from f, so **dl·dr = −R²**. Same for bVP/tVP with rx.
 5. Three VPs are drawn, always tVP, lVP, rVP (bVP never), each as a fan of lines, or as parallels when it is at infinity.
 

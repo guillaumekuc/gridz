@@ -152,7 +152,7 @@ module.exports = [
     name: '06-fov-circle-by-hand',
     title: 'Drawing by hand: the 90° FoV delimiter and the inverse pair',
     doc: '02-vanishing-points.md',
-    blurb: 'The mental method from the Gridz retrospective, for someone drawing: a focus point f and a circle of radius R (the 90° FoV delimiter, its points are the 45° landmarks) are all you need. Drag VP1 along the horizon (kept horizontal: the tilt is left out, only distances along it change): its partner VP2 lies on the other side of f, at the inverse distance (k circle radii from f → 1/k radii; both written on their segments and in the info box). Drag the handle to see the vanishing lines from VP1 and VP2 meeting at any point (the checkbox hides them). The FoV slider sets R (drawn vertically) against the square page of width C: at 90° the delimiter touches all four sides.',
+    blurb: 'The mental method from the Gridz retrospective, for someone drawing: a center of vision f and a circle of radius R (the 90° FoV delimiter, its points are the 45° landmarks) are all you need. Drag VP1 along the horizon (kept horizontal: the tilt is left out, only distances along it change): its partner VP2 lies on the other side of f, at the inverse distance (k circle radii from f → 1/k radii; both written on their segments and in the info box). Drag the handle to see the vanishing lines from VP1 and VP2 meeting at any point (the checkbox hides them). The FoV slider sets R (drawn vertically) against the square page of width C: at 90° the delimiter touches all four sides.',
     view: [-12, 12, -7.5, 7.5],
     steps: [].concat(
       slider('FoV', 30, 150, 90), [

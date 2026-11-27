@@ -35,8 +35,8 @@ GridzPanel.numInput = (function () {
     return radians * 180 / Math.PI;
   }
 
-  // fx and fy also take a percentage of the canvas side.
-  function interpretFocus(item, side) {
+  // cvx and cvy also take a percentage of the canvas side.
+  function interpretCenterOfVision(item, side) {
     if (PERCENT_VALUE.test(item.value)) {
       item.value = Math.round(parseInt(item.value) / 100 * side) + item.unit;
     }
@@ -100,8 +100,8 @@ GridzPanel.numInput = (function () {
 
   // Strategy per input: how a typed value reads.
   const interpreters = {
-    fx: (item) => interpretFocus(item, GridzPanel.state.canvas.w),
-    fy: (item) => interpretFocus(item, GridzPanel.state.canvas.h),
+    cvx: (item) => interpretCenterOfVision(item, GridzPanel.state.canvas.w),
+    cvy: (item) => interpretCenterOfVision(item, GridzPanel.state.canvas.h),
     fov: interpretFov,
     fLength: interpretFocalLength,
     rx: interpretRotation,

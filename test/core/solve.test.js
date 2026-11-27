@@ -10,7 +10,7 @@ const TOLERANCE_DEGREES = 0.5;
 
 function camera(degrees) {
   return {
-    focus: { x: 400, y: 600 },
+    centerOfVision: { x: 400, y: 600 },
     fovRadians: geometry.toRadians(degrees.fov),
     rotation: {
       x: geometry.toRadians(degrees.rx),
@@ -60,29 +60,29 @@ test('given parallel lines, when crossed, then there is no crossing', () => {
 test('given the three points of a grid, when matched, then the grid camera comes back', () => {
   const drawn = { fov: 60, rx: 70, ry: 60, rz: 5 };
   const points = geometry.vanishingPoints(camera(drawn), CANVAS_UNIT);
-  const focus = solve.matchFocus(points);
-  const matched = solve.matchCamera(points, focus, CANVAS_UNIT);
+  const centerOfVision = solve.matchCenterOfVision(points);
+  const matched = solve.matchCamera(points, centerOfVision, CANVAS_UNIT);
 
-  assert.ok(Math.abs(focus.x - 400) <= 1 && Math.abs(focus.y - 600) <= 1);
+  assert.ok(Math.abs(centerOfVision.x - 400) <= 1 && Math.abs(centerOfVision.y - 600) <= 1);
   assertDegrees(matched.fovRadians, drawn.fov, 'fov');
   assertDegrees(matched.rotation.x, drawn.rx, 'rx');
   assertDegrees(matched.rotation.y, drawn.ry, 'ry');
   assertDegrees(matched.rotation.z, drawn.rz, 'rz');
 });
 
-test('given both side points on one side of the focus, when matched, then it is refused', () => {
+test('given both side points on one side of the center of vision, when matched, then it is refused', () => {
   const points = {
     left: { x: -500, y: 600 },
     top: { x: 400, y: -900 },
     right: { x: -100, y: 600 },
   };
 
-  assert.ok(solve.matchFocus(points).error);
+  assert.ok(solve.matchCenterOfVision(points).error);
 });
 
 function handles(points) {
   return {
-    focus: points.focus,
+    centerOfVision: points.centerOfVision,
     left: points.left,
     top: points.top,
     right: points.right,

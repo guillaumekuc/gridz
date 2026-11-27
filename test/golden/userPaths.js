@@ -7,7 +7,7 @@ const MATCH_PATHS = {
   top: 'tVP [Gridz]',
   right: 'rVP [Gridz]',
 };
-const HANDLE_ORDER = ['focus', 'left', 'top', 'right'];
+const HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
 
 function handlePoint(pathItem, handle) {
   return pathItem.subPathItems[HANDLE_ORDER.indexOf(handle)].pathPoints[0];
@@ -39,13 +39,13 @@ function segment(start, end) {
   return { entireSubPath: [{ anchor: start }, { anchor: end }] };
 }
 
-// Two lines meeting at the vanishing point: one towards the focus, one
+// Two lines meeting at the vanishing point: one towards the center of vision, one
 // towards a point below it.
-function linesPath(anchor, focus) {
-  const below = [focus[0], focus[1] + 150];
+function linesPath(anchor, centerOfVision) {
+  const below = [centerOfVision[0], centerOfVision[1] + 150];
 
   return [
-    segment(between(anchor, focus, 0.3), between(anchor, focus, 0.6)),
+    segment(between(anchor, centerOfVision, 0.3), between(anchor, centerOfVision, 0.6)),
     segment(between(anchor, below, 0.25), between(anchor, below, 0.5)),
   ];
 }
@@ -69,14 +69,14 @@ function matchInputPaths(input, anchors) {
   const byInput = {
     points: () => asPoints,
     lines: () => ({
-      left: linesPath(anchors.left, anchors.focus),
-      top: linesPath(anchors.top, anchors.focus),
-      right: linesPath(anchors.right, anchors.focus),
+      left: linesPath(anchors.left, anchors.centerOfVision),
+      top: linesPath(anchors.top, anchors.centerOfVision),
+      right: linesPath(anchors.right, anchors.centerOfVision),
     }),
     missingTop: () => ({ left: asPoints.left, right: asPoints.right }),
     sameSide: () => ({
       ...asPoints,
-      right: pointPath(between(anchors.left, anchors.focus, 0.5)),
+      right: pointPath(between(anchors.left, anchors.centerOfVision, 0.5)),
     }),
   };
 

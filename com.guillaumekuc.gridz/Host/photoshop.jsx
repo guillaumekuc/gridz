@@ -15,7 +15,7 @@ Gridz.photoshop = (function () {
     // Left over from older versions (VP cycles): deleted, never drawn.
     bVP: 'bVP [' + GRID_NAME + ']'
   };
-  var HANDLE_ORDER = ['focus', 'left', 'top', 'right'];
+  var HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
   var PRINT_LAYER_OPACITY = 30;
   var PRINT_STROKE_WIDTH = 0.5;
   // Safety limit for the printed-layer numbering loop.
