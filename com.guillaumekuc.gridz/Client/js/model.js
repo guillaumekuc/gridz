@@ -13,34 +13,25 @@
 DEBUGGING TOOLS
 ------------------------------------------------------------------*/
 //debug vars in controller.js for easy access.
-debug = function(string) 
-{
-	if (debugState==true)
-	{
+debug = function(string) {
+	if (debugState==true) {
 		console.log(string);
 	}
-	if (alertMode==true)
-	{
+	if (alertMode==true) {
 		alert(string);
 	}
 }
 
-initDebugMode = function()
-{
-	if (inspectButton)
-	{
+initDebugMode = function() {
+	if (inspectButton) {
 		document.querySelector('#inspect').classList.remove('hidden');
-	}
-	else if (!inspectButton)
-	{
+	} else if (!inspectButton) {
 		document.querySelector('#inspect').classList.add('hidden');
 	}
 }
 
-initPersistent = function()
-{
-	if (persistentState== true)
-	{
+initPersistent = function() {
+	if (persistentState== true) {
 		var persistentEvent = new CSEvent("com.adobe.PhotoshopPersistent", "APPLICATION");
 		persistentEvent.extensionId = "com.guillaumekuc.gridz.panel";
 		csInterface.dispatchEvent(persistentEvent);	
@@ -99,10 +90,10 @@ var filmFrame={};
 	filmFrame.k = Math.sqrt(Math.pow(filmFrame.h, 2) + Math.pow(filmFrame.w, 2));
 
 // Film-frame extent matching the FoV axis: 36 mm across (h), 24 mm up (v), diagonal (k).
-filmFrameFor = function(axis)
-{
-	if (axis == 'h') return filmFrame.h;
-	if (axis == 'v') return filmFrame.w;
+filmFrameFor = function(axis) {
+	if (axis == 'h') {return filmFrame.h;}
+	if (axis == 'v') {return filmFrame.w;}
+
 	return filmFrame.k;
 }
 
@@ -110,18 +101,15 @@ filmFrameFor = function(axis)
 /*------------------------------------------------------------------
 UNITS
 ------------------------------------------------------------------*/
-rad = function(deg) 
-{
+rad = function(deg) {
 	return deg * Math.PI /180;
 }
 
-deg = function(rad) 
-{
+deg = function(rad) {
 	return rad * 180 / Math.PI;
 }
 
-setResolution = function()
-{
+setResolution = function() {
 	csInterface.evalScript("setResolution()");
 	debug('document resolution set to 72dpi');
 }
@@ -129,49 +117,42 @@ setResolution = function()
 /*------------------------------------------------------------------
 GRID VISIBILITY
 ------------------------------------------------------------------*/
-whenNoGrid = function()
-{
+whenNoGrid = function() {
 	document.querySelectorAll('.whenNoGrid').forEach(item => { 
-		item.classList.remove('hidden'); })
+		item.classList.remove('hidden'); 
+})
 	document.querySelectorAll('.whenGrid').forEach(item => {
-		item.classList.add('hidden'); 	 })
+		item.classList.add('hidden'); 	 
+})
 	document.querySelector('#visibility').classList.remove('active');
 	debug('updated panel state');
 }
 
-whenGrid = function()
-{
+whenGrid = function() {
 	document.querySelectorAll('.whenGrid').forEach(item => {
-		item.classList.remove('hidden'); 	 })
+		item.classList.remove('hidden'); 	 
+})
 	document.querySelectorAll('.whenNoGrid').forEach(item => { 
-		item.classList.add('hidden'); })
+		item.classList.add('hidden'); 
+})
 	debug('updated panel state');
 }
 
-hideRevealGrid = function()
-{
-	if (document.querySelector('#visibility').classList.contains('active'))
-	{
+hideRevealGrid = function() {
+	if (document.querySelector('#visibility').classList.contains('active')) {
 		csInterface.evalScript('hideGrid()');
 		debug('Gridz pathItem deselected');
-	} 
-	else
-	{
+	} else {
 		csInterface.evalScript('revealGrid()');
 		debug('Gridz pathItem selected');
 	}
 }
 
-distantHideRevealGrid = function()
-{	
-	if (!inGrabMode)
-	{
-		if (document.querySelector('#visibility').classList.contains('active'))
-		{
+distantHideRevealGrid = function() {	
+	if (!inGrabMode) {
+		if (document.querySelector('#visibility').classList.contains('active')) {
 			document.querySelector('#visibility').classList.remove('active');
-		} 
-		else
-		{
+		} else {
 			document.querySelector('#visibility').classList.add('active');
 		}
 
@@ -182,8 +163,7 @@ distantHideRevealGrid = function()
 /*------------------------------------------------------------------
 FOV
 ------------------------------------------------------------------*/
-fovToF = function()
-{
+fovToF = function() {
 	debug('fov to focal length conversion');
 	fov.deg = parseInt(document.querySelector('#fov').value) ;
 	fov.rad = rad(fov.deg);
@@ -191,21 +171,17 @@ fovToF = function()
 	if (fov.deg==0){
 		fLength.mm = Infinity;
 		document.querySelector('#fLength').value = '∞';
-	} else 
-	{
+	} else {
 		fLength.mm = Math.round(filmFrameFor(fov.axis)/(2 * Math.tan(fov.rad/2)))
 		document.querySelector('#fLength').value = fLength.mm + fLength.unit;
 	}		
 }
 
-fToFov = function()
-{
+fToFov = function() {
 	debug('focal length to fov conversion');
-	if (document.querySelector('#fLength').value=='∞')
-	{
+	if (document.querySelector('#fLength').value=='∞') {
 		fLength.mm = Infinity;
-	}
-	else {
+	} else {
 		fLength.mm = parseInt(document.querySelector('#fLength').value);
 	}
 	fov.rad = 2 * Math.atan(filmFrameFor(fov.axis) / (2 * fLength.mm));
@@ -213,17 +189,14 @@ fToFov = function()
 	document.querySelector('#fov').value = fov.deg + fov.unit;
 }
 
-fovAxisHandler = function(event) 
-{
-	if (document.querySelector('#fovLock').classList.contains('active'))
-	{
+fovAxisHandler = function(event) {
+	if (document.querySelector('#fovLock').classList.contains('active')) {
 		//Fov is the unknown. Canvas Unit is moving parameter.
 		//Calculate const radius from canvasUnit before switch.
 		var canvasUnit = undefined;
 		var radius = {};
 
-		calculateCanvasUnit = function()
-		{
+		calculateCanvasUnit = function() {
 			if (fov.axis == 'h'){ 
 				canvasUnit = (1/2)* canvas.w;
 			} else if (fov.axis == 'v') {
@@ -252,9 +225,7 @@ fovAxisHandler = function(event)
 		//Update panel values
 		document.querySelector('#fov').value = fov.deg + fov.unit;
 		fovToF();
-	}
-	else
-	{
+	} else {
 		update();
 	}
 }
@@ -262,8 +233,7 @@ fovAxisHandler = function(event)
 /*------------------------------------------------------------------
 VAR SYNCH
 ------------------------------------------------------------------*/
-storeVars = function()
-{
+storeVars = function() {
 	f.x.px=parseInt(document.querySelector('#fx').value);
 	f.y.px=parseInt(document.querySelector('#fy').value);
 
@@ -288,8 +258,7 @@ storeVars = function()
 	debug('stored panel values into variables');
 }
 
-sendVars = function()
-{
+sendVars = function() {
 	var vars = {
 		fx:          f.x.px,
 		fy:          f.y.px,
@@ -309,14 +278,12 @@ sendVars = function()
 	debug('sent variables to hostScript');
 }
 
-syncVars = function()
-{
+syncVars = function() {
 	storeVars();
 	sendVars();
 }
 
-displayVarArray = function(event)
-{
+displayVarArray = function(event) {
 	debug('varArray received');
 	csInterface.removeEventListener('varArray', displayVarArray);
 	debug('varArray listener removed');
@@ -380,15 +347,13 @@ INIT
       Receives canvas dimensions, sets default panel values,
       and pushes them to the host via sendVars().
 ------------------------------------------------------------------*/
-initGridz = function (event)
-{
+initGridz = function (event) {
 	debug('method : initGridz')
 	setResolution();
 	csInterface.addEventListener('gridExists', gridCheckHandler);  // → Step 2
 	debug('waiting for event gridExists');
 	csInterface.evalScript("gridCheck()");
-	document.querySelectorAll(".vpMatch").forEach(item =>
-	{
+	document.querySelectorAll(".vpMatch").forEach(item => {
 		item.classList.remove('active');
 		perspMatchBtnClicked=false;
 		csInterface.evalScript('setTool(storedTool);')
@@ -396,25 +361,21 @@ initGridz = function (event)
 }
 
 // Step 2
-gridCheckHandler = function (event)
-{
+gridCheckHandler = function (event) {
 	var thereIsAGrid= event.data;
 	debug('gridExists returned : '+event.data);
 	csInterface.removeEventListener('gridExists', gridCheckHandler);
 	debug('remove gridExists listener');
 
 	// Step 4 — waits for cookiesLoaded (fired by loadCookies after Step 3)
-	fetchOrDefault = function(event)
-	{
+	fetchOrDefault = function(event) {
 		document.removeEventListener('cookiesLoaded', fetchOrDefault);
-		if (thereIsAGrid == true)
-		{
+		if (thereIsAGrid == true) {
 			whenGrid();
 			debug('method : fetchFromPath');
 			fetchFromPath();  // → Step 5a
 
-		} else if (thereIsAGrid==false)
-		{
+		} else if (thereIsAGrid==false) {
 			whenNoGrid();
 			debug('method : setDefaultValues');
 			csInterface.addEventListener('canvasArray', setDefaultValues);  // → Step 5b
@@ -431,8 +392,7 @@ gridCheckHandler = function (event)
 }
 
 // Step 5b
-setDefaultValues = function(event)
-{
+setDefaultValues = function(event) {
 	debug('canvasInfo returned');
 	csInterface.removeEventListener('canvasArray', setDefaultValues);
 	debug('canvas listener removed');
@@ -469,8 +429,7 @@ setDefaultValues = function(event)
 }
 
 // Step 5a
-fetchFromPath = function()
-{
+fetchFromPath = function() {
 	if (document.querySelector('#fovAxis').classList.contains('a')){
 		fov.axis='h';
 	} else if (document.querySelector('#fovAxis').classList.contains('b')){
@@ -488,32 +447,26 @@ fetchFromPath = function()
 /*------------------------------------------------------------------
 GRID CONSTRUCTION
 ------------------------------------------------------------------*/
-generate = function()
-{
+generate = function() {
 	syncVars();
 	debug("call hostScript's construct method");
-	csInterface.evalScript("construct()", function()
-	{
+	csInterface.evalScript("construct()", function() {
 		debug('Gridz pathItem created');
 		csInterface.addEventListener('gridExists', generateGridCheckHandler);
 		csInterface.evalScript("gridCheck()");
 	});
 }
 
-generateGridCheckHandler = function(event)
-{
+generateGridCheckHandler = function(event) {
 	csInterface.removeEventListener('gridExists', generateGridCheckHandler);
-	if (event.data==true)
-	{
+	if (event.data==true) {
 		whenGrid();
 	}
 }
 
-del = function()
-{
+del = function() {
 	var okToDelete = confirm('Deleting Gridz pathItem will reset all values to their default','Title?');
-	if (okToDelete)
-	{
+	if (okToDelete) {
 		csInterface.evalScript("deleteGrid()");
 		debug('Gridz pathItem deleted')
 		whenNoGrid();
@@ -521,16 +474,14 @@ del = function()
 	}
 }
 
-delVPs = function()
-{
+delVPs = function() {
 	csInterface.evalScript("deleteVPs()");
 	debug('VPs pathItems deleted')
 }
 
 var updateInProgress = false;
 
-update = function()
-{
+update = function() {
 	if (updateInProgress) {
 		debug('Update already in progress, skipping...');
 		return;
@@ -539,23 +490,19 @@ update = function()
 	updateInProgress = true;
 	debug('method : Update called');
 	syncVars();
-	csInterface.evalScript('update()', function()
-	{
+	csInterface.evalScript('update()', function() {
 		updateInProgress = false;
 		debug('Gridz pathItem updated');
 	});
 
-	if (document.querySelector('#visibility').classList.contains('active'))
-	{
+	if (document.querySelector('#visibility').classList.contains('active')) {
 		document.querySelector('#visibility').classList.remove('active');
 		debug('updated panel state');
 	}
 }
 
-print = function()
-{
-	if (!inGrabMode)
-	{
+print = function() {
+	if (!inGrabMode) {
 		document.querySelector('.visibility').classList.add('active');
 		csInterface.evalScript("printGrid()");
 		debug("call hostScript's printGrid method");
@@ -566,34 +513,25 @@ print = function()
 /*------------------------------------------------------------------
 PERSPECTIVE MATCH
 ------------------------------------------------------------------*/
-vpMatch= function()
-{
-	if (document.querySelector('#LVP') && document.querySelector('#LVP').classList.contains('active'))
-	{
+vpMatch= function() {
+	if (document.querySelector('#LVP') && document.querySelector('#LVP').classList.contains('active')) {
 		debug('lVP pathItem selected');
 		csInterface.evalScript('lVPMatch()');
-	}
-	else if (document.querySelector('#RVP') && document.querySelector('#RVP').classList.contains('active')) 
-	{
+	} else if (document.querySelector('#RVP') && document.querySelector('#RVP').classList.contains('active')) {
 		debug('rVP pathItem selected');
 		csInterface.evalScript('rVPMatch()');
-	}
-	else if (document.querySelector('#TVP') && document.querySelector('#TVP').classList.contains('active'))
-	{
+	} else if (document.querySelector('#TVP') && document.querySelector('#TVP').classList.contains('active')) {
 		debug('tVP pathItem selected');
 		csInterface.evalScript('tVPMatch()');
-	}
-	else //if none selected
+	} else //if none selected
 	{
 		csInterface.evalScript('deselectVPMatch()');
 	}
 }
 
-perspMatch = function()
-{
+perspMatch = function() {
 	syncVars();
-	document.querySelectorAll('.vpMatch').forEach(item =>
-		{
+	document.querySelectorAll('.vpMatch').forEach(item => {
 			item.classList.remove('active');
 		})
 	csInterface.addEventListener('varArray', displayVarArray)
@@ -607,34 +545,25 @@ perspMatch = function()
 	debug('updated panel state');
 }
 
-clearVPMatch = function(item)
-{
-	if(item.id=='LVPclear')
-	{
+clearVPMatch = function(item) {
+	if(item.id=='LVPclear') {
 		csInterface.evalScript('clear("lVP")');
 		debug('lVP pathItem cleared');
-		document.querySelectorAll('.vpMatch').forEach(item =>
-			{
+		document.querySelectorAll('.vpMatch').forEach(item => {
 				item.classList.remove('active');
 			})
 		document.querySelector('#LVP').classList.add('active');
-	}
-	else if(item.id=='RVPclear')
-	{
+	} else if(item.id=='RVPclear') {
 		csInterface.evalScript('clear("rVP")');
 		debug('rVP pathItem cleared');
-		document.querySelectorAll('.vpMatch').forEach(item =>
-		{
+		document.querySelectorAll('.vpMatch').forEach(item => {
 			item.classList.remove('active');
 		})
 		document.querySelector('#RVP').classList.add('active');
-	}
-	else if(item.id=='TVPclear')
-	{
+	} else if(item.id=='TVPclear') {
 		csInterface.evalScript('clear("tVP")');
 		debug('tVP pathItem cleared');
-		document.querySelectorAll('.vpMatch').forEach(item =>
-		{
+		document.querySelectorAll('.vpMatch').forEach(item => {
 			item.classList.remove('active');
 		})
 		document.querySelector('#TVP').classList.add('active');
@@ -644,8 +573,7 @@ clearVPMatch = function(item)
 /*------------------------------------------------------------------
 COOKIES
 ------------------------------------------------------------------*/
-getCookie = function(cname) 
-{
+getCookie = function(cname) {
  	var name = cname + "=";
   	var decodedCookie = decodeURIComponent(document.cookie);
   	var ca = decodedCookie.split(';');
@@ -658,18 +586,15 @@ getCookie = function(cname)
       return c.substring(name.length, c.length);
     }
   	}
+
   	return "";
 }
 
-saveCookies = function(event)
-{
-	function saveLockCookie(lockName)
-	{
-		if (document.querySelector('#'+lockName).classList.contains('active'))
-		{
+saveCookies = function(event) {
+	function saveLockCookie(lockName) {
+		if (document.querySelector('#'+lockName).classList.contains('active')) {
 			document.cookie = documentId+'['+lockName+']=true';
-		}else
-		{
+		}else {
 			document.cookie = documentId+'['+lockName+']=false';
 		}
 	}
@@ -681,21 +606,15 @@ saveCookies = function(event)
 	saveLockCookie('ryLock');
 	saveLockCookie('rzLock');
 
-	if (document.querySelector('#fovAxis').classList.contains('a'))
-	{
+	if (document.querySelector('#fovAxis').classList.contains('a')) {
 		document.cookie = documentId+'[fovAxis]=a';
-	} 
-	else if (document.querySelector('#fovAxis').classList.contains('b'))
-	{
+	} else if (document.querySelector('#fovAxis').classList.contains('b')) {
 		document.cookie = documentId+'[fovAxis]=b';
-	} 
-	else if (document.querySelector('#fovAxis').classList.contains('c'))
-	{
+	} else if (document.querySelector('#fovAxis').classList.contains('c')) {
 		document.cookie = documentId+'[fovAxis]=c';
 	}
 
-	if (document.querySelector('#visibility').classList.contains('active'))
-	{
+	if (document.querySelector('#visibility').classList.contains('active')) {
 		document.cookie = documentId+'[visibility]=false';
 	} else {
 		document.cookie = documentId+'[visibility]=true';
@@ -704,34 +623,26 @@ saveCookies = function(event)
 }
 
 // Step 3
-loadCookies = function(event)
-{
-	if(event)
-	{ 
+loadCookies = function(event) {
+	if(event) { 
 		csInterface.removeEventListener('docId', loadCookies);
 		debug('received docId : '+event.data);
 		documentId = event.data;
 		debug('docId listener removed');
 	}
 
-	matchLockStateToCookie = function(lockName)
-	{
-		if (getCookie(documentId+'['+lockName+']')=='true')
-		{
+	matchLockStateToCookie = function(lockName) {
+		if (getCookie(documentId+'['+lockName+']')=='true') {
 			document.querySelector('#'+ lockName).classList.add('active');
 			lockTarget=document.querySelector('#'+ lockName).getAttribute('target').split(" ");
-			lockTarget.forEach(target => 
-			{
+			lockTarget.forEach(target => {
 				document.getElementById(target).disabled=true;
 				document.getElementById(target).classList.add('disabled');
 			})
-		}
-		else
-		{
+		} else {
 			document.querySelector('#'+ lockName).classList.remove('active');
 			lockTarget=document.querySelector('#'+ lockName).getAttribute('target').split(" ");
-			lockTarget.forEach(target => 
-			{
+			lockTarget.forEach(target => {
 				document.getElementById(target).disabled=false;
 				document.getElementById(target).classList.remove('disabled');
 			})
@@ -745,28 +656,20 @@ loadCookies = function(event)
 	matchLockStateToCookie('rzLock');
 	matchLockStateToCookie('ryLock');
 	matchLockStateToCookie('rxLock');
-	if (getCookie(documentId+'[fovAxis]')=='a')
-	{
+	if (getCookie(documentId+'[fovAxis]')=='a') {
 		document.querySelector('#fovAxis').classList.remove('b', 'c');
 		document.querySelector('#fovAxis').classList.add('a');
-	} 
-	else if (getCookie(documentId+'[fovAxis]')=='b')
-	{
+	} else if (getCookie(documentId+'[fovAxis]')=='b') {
 		document.querySelector('#fovAxis').classList.remove('a', 'c');
 		document.querySelector('#fovAxis').classList.add('b');
-	}
-	else if (getCookie(documentId+ '[fovAxis]')=='c')
-	{
+	} else if (getCookie(documentId+ '[fovAxis]')=='c') {
 		document.querySelector('#fovAxis').classList.remove('a', 'b');
 		document.querySelector('#fovAxis').classList.add('c');
 	}
 	
-	if (getCookie(documentId+'[visibility]')=='true')
-	{
+	if (getCookie(documentId+'[visibility]')=='true') {
 		document.querySelector('#visibility').classList.remove('active');
-	} 
-	else if (getCookie(documentId + '[visibility]')=='false')
-	{
+	} else if (getCookie(documentId + '[visibility]')=='false') {
 
 		document.querySelector('#visibility').classList.add('active');
 	}
@@ -778,20 +681,16 @@ loadCookies = function(event)
 /*------------------------------------------------------------------
 GRAB MODE
 ------------------------------------------------------------------*/
-grab = function()
-{
+grab = function() {
 	inGrabMode= true;
-	if (document.querySelector('#grabBtn').classList.contains('active'))
-	{
+	if (document.querySelector('#grabBtn').classList.contains('active')) {
 		//store state of all lock buttons.
 		saveCookies();
-		document.querySelectorAll('input').forEach(item =>
-		{
+		document.querySelectorAll('input').forEach(item => {
 			item.disabled=true;
 			item.classList.add('disabled');
 		})
-		document.querySelectorAll('.lock').forEach(item =>
-		{
+		document.querySelectorAll('.lock').forEach(item => {
 			item.classList.add('active');
 			item.disabled=true;
 		})
@@ -809,8 +708,7 @@ grab = function()
 		//then construct path Item with just VP (handles) and select it
 		//then set current tool to penTool
 		//then user should move a point around.
-	} else
-	{
+	} else {
 		syncVars();
 		csInterface.evalScript('calculatePointCoordinates()')
 		csInterface.evalScript('setTool("storedTool")');
@@ -822,34 +720,25 @@ grab = function()
 	}
 }
 
-exitGrabMode = function(event)
-{
+exitGrabMode = function(event) {
 	inGrabMode=false;
 	csInterface.removeEventListener('grabExit', exitGrabMode);
-	if (!event.data)
-	{
+	if (!event.data) {
 		document.querySelector('#grabBtn').classList.add('active');
-	}
-	else if (event.data)
-	{
+	} else if (event.data) {
 		document.querySelector('#grabBtn').classList.remove('active');
 		loadCookies();
-		document.querySelectorAll('button').forEach(item =>
-		{
+		document.querySelectorAll('button').forEach(item => {
 			item.disabled=false;
 		})
 		csInterface.evalScript('revealGrid()');
 	}
 }
 
-distantGrab = function()
-{
-	if (document.querySelector('#grabBtn').classList.contains('active'))
-	{
+distantGrab = function() {
+	if (document.querySelector('#grabBtn').classList.contains('active')) {
 		document.querySelector('#grabBtn').classList.remove('active');
-	} 
-	else
-	{
+	} else {
 		document.querySelector('#grabBtn').classList.add('active');
 	}
 	

@@ -51,8 +51,7 @@
 
 			document.querySelector('#generate').addEventListener('click', generate);
 
-			document.querySelectorAll('.numInput').forEach(item =>
-			{
+			document.querySelectorAll('.numInput').forEach(item => {
 				//construct the grid when user is done either dragging the numInput value or typing it.
 				item.addEventListener('fire', update);
 			});

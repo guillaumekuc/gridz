@@ -1,6 +1,5 @@
 function sendEvent(type) {
-    if (ExternalObject.PlugPlugExternalObject == undefined) 
-	{
+    if (ExternalObject.PlugPlugExternalObject == undefined) {
 		ExternalObject.PlugPlugExternalObject = new ExternalObject("lib:PlugPlugExternalObject");
 	}
     var event = new CSXSEvent();

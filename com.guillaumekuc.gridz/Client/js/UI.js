@@ -41,37 +41,28 @@
 	/* ----------------------------------------------------------------
 	FUNCTIONS
 	------------------------------------------------------------------*/
-	mouseIsUpTracker = function()
-	{
-		document.addEventListener('mouseup', event => 
-		{
+	mouseIsUpTracker = function() {
+		document.addEventListener('mouseup', event => {
 			mouseIsDown=false;
 		})
 	}
 
-	topnavEventHandler = function()
-	{
-		document.querySelectorAll('.topnav').forEach(item =>
-		{
-			item.addEventListener('click', event => 
-			{
+	topnavEventHandler = function() {
+		document.querySelectorAll('.topnav').forEach(item => {
+			item.addEventListener('click', event => {
 
 				item.target=item.getAttribute('target');
-				document.querySelectorAll('.tab').forEach(tab => 
-				{
-					if (!tab.classList.contains('hidden'))
-					{
+				document.querySelectorAll('.tab').forEach(tab => {
+					if (!tab.classList.contains('hidden')) {
 						tab.classList.add('hidden');
 					}
 				})
 
-				if(document.getElementById(item.target))
-				{
+				if(document.getElementById(item.target)) {
 					document.getElementById(item.target).classList.remove('hidden');
 				}
 				
-				document.querySelectorAll('.topnav').forEach(topNavItem =>
-				{
+				document.querySelectorAll('.topnav').forEach(topNavItem => {
 					topNavItem.classList.remove('active');
 				})
 				item.classList.add('active');
@@ -79,100 +70,74 @@
 		})
 	}
 
-	inputsEventHandler = function()
-	{
-		document.querySelectorAll('input').forEach(item =>
-		{
-			item.addEventListener('mouseover', event=>
-			{
+	inputsEventHandler = function() {
+		document.querySelectorAll('input').forEach(item => {
+			item.addEventListener('mouseover', event=> {
 				item.classList.add('hover');
 			})
-			item.addEventListener('mouseout', event=>
-			{
+			item.addEventListener('mouseout', event=> {
 				item.classList.remove('hover');
 			})
-			item.addEventListener('focus', event=>
-			{
+			item.addEventListener('focus', event=> {
 				item.classList.add('focus');
 			})
-			item.addEventListener('focusout', event=>
-			{
+			item.addEventListener('focusout', event=> {
 				item.classList.remove('focus');
 			})
 		})
 	}
 
-	buttonsEventHandler = function()
-	{
-		document.querySelectorAll('button').forEach(item =>
-		{
-		    item.addEventListener('mouseover', event=>
-		    {
+	buttonsEventHandler = function() {
+		document.querySelectorAll('button').forEach(item => {
+		    item.addEventListener('mouseover', event=> {
 		    	item.classList.add('hover');
 		    })
-		    item.addEventListener('mouseout', event=>
-		    {
+		    item.addEventListener('mouseout', event=> {
 		    	item.classList.remove('hover');
 		    	item.classList.remove('hideTooltip');
 		    })
-		    item.addEventListener('click', event=>
-		    {
+		    item.addEventListener('click', event=> {
 		    	item.classList.add('hideTooltip');
 		    })
 		})
 	}
 
-	triggerButtonsEventHandler = function()
-	{
-		document.querySelectorAll('.triggerBtn').forEach(item =>
-		{
-			item.addEventListener('mousedown', event=>
-		    {
+	triggerButtonsEventHandler = function() {
+		document.querySelectorAll('.triggerBtn').forEach(item => {
+			item.addEventListener('mousedown', event=> {
 		    	item.classList.add('active');
 		    })
-		    document.addEventListener('mouseup', event=>
-		    {
+		    document.addEventListener('mouseup', event=> {
 		    	item.classList.remove('active');
 		    })
 		})	
 	}
 		
-	switchEventHandler = function()
-	{
-		document.querySelectorAll('.switch').forEach(item => 
-		{
-			item.addEventListener('click', event => 
-			{
-				if (!item.classList.contains('active'))
-				{
+	switchEventHandler = function() {
+		document.querySelectorAll('.switch').forEach(item => {
+			item.addEventListener('click', event => {
+				if (!item.classList.contains('active')) {
 					item.classList.add('active');
 				} else 
-				if (item.classList.contains('active'))
-				{
+				if (item.classList.contains('active')) {
 					item.classList.remove('active');
 				}
 		    })
 		})
 	}
 
-	switch3EventHandler = function()
-	{
-		document.querySelectorAll('.switch3').forEach(item => 
-		{
-			item.addEventListener('click', event => 
-			{
-				if (item.classList.contains('a'))
-				{
+	switch3EventHandler = function() {
+		document.querySelectorAll('.switch3').forEach(item => {
+			item.addEventListener('click', event => {
+				if (item.classList.contains('a')) {
 					item.classList.remove('a');
 					item.classList.add('b');
 				} else
-				if (item.classList.contains('b'))
-				{
+				if (item.classList.contains('b')) {
 					item.classList.remove('b');
 					item.classList.add('c');
 				} else
-				if (item.classList.contains('c'))
-				{
+				if (item.classList.contains('c')) {
 					item.classList.remove('c');
 					item.classList.add('a');
 				}
@@ -180,29 +145,22 @@
 		})	
 	}
 		
-	switch4EventHandler = function()
-	{
-		document.querySelectorAll('.switch4').forEach(item => 
-		{
-			item.addEventListener('click', event => 
-			{
-				if (item.classList.contains('a'))
-				{
+	switch4EventHandler = function() {
+		document.querySelectorAll('.switch4').forEach(item => {
+			item.addEventListener('click', event => {
+				if (item.classList.contains('a')) {
 					item.classList.remove('a');
 					item.classList.add('b');
 				} else
-				if (item.classList.contains('b'))
-				{
+				if (item.classList.contains('b')) {
 					item.classList.remove('b');
 					item.classList.add('c');
 				} else
-				if (item.classList.contains('c'))
-				{
+				if (item.classList.contains('c')) {
 					item.classList.remove('c');
 					item.classList.add('d');
 				} else
-				if (item.classList.contains('d'))
-				{
+				if (item.classList.contains('d')) {
 					item.classList.remove('d');
 					item.classList.add('a');
 				}
@@ -210,62 +168,43 @@
 		})
 	}
 
-	lockButtonsEventHandler = function() 
-	{
-		document.querySelectorAll('.lock').forEach(item =>
-		{
-			item.addEventListener('mousedown', event =>
-			{
+	lockButtonsEventHandler = function() {
+		document.querySelectorAll('.lock').forEach(item => {
+			item.addEventListener('mousedown', event => {
 				mouseIsDown= true;
 
 				item.target=item.getAttribute('target').split(" ");
-				item.target.forEach(target => 
-				{
+				item.target.forEach(target => {
 					document.getElementById(target).disabled=!document.getElementById(target).disabled;
-					if(document.getElementById(target).classList.contains('disabled'))
-					{
+					if(document.getElementById(target).classList.contains('disabled')) {
 						document.getElementById(target).classList.remove('disabled');
-					}
-					else
-					{
+					} else {
 						document.getElementById(target).classList.add('disabled');
 					}
 				})
 
-				if (!item.classList.contains('active'))
-					{
+				if (!item.classList.contains('active')) {
 						item.classList.add('active');
-					}
-					else
-					{
+					} else {
 						item.classList.remove('active');
 					}
 			})
 
-			item.addEventListener('mouseover', event =>
-			{
-				if (mouseIsDown)
-				{
+			item.addEventListener('mouseover', event => {
+				if (mouseIsDown) {
 
 					item.target=item.getAttribute('target').split(" ");
-					item.target.forEach(target => 
-					{
+					item.target.forEach(target => {
 						document.getElementById(target).disabled=!document.getElementById(target).disabled;
-						if(document.getElementById(target).classList.contains('disabled'))
-						{
+						if(document.getElementById(target).classList.contains('disabled')) {
 							document.getElementById(target).classList.remove('disabled');
-						}
-						else
-						{
+						} else {
 							document.getElementById(target).classList.add('disabled');
 						}
 					})
-					if (!item.classList.contains('active'))
-					{
+					if (!item.classList.contains('active')) {
 						item.classList.add('active');
-					}
-					else
-					{
+					} else {
 						item.classList.remove('active');
 					}
 				}
@@ -273,26 +212,20 @@
 		})
 	}
 
-	submitButtonsEventHandler = function() 
-	{
-		document.querySelectorAll('.submit').forEach(item =>
-		{
-			item.addEventListener('mousedown', event=>
-			{
+	submitButtonsEventHandler = function() {
+		document.querySelectorAll('.submit').forEach(item => {
+			item.addEventListener('mousedown', event=> {
 				item.classList.add('active');
 			})
-			document.addEventListener('mouseup', event=>
-			{
+			document.addEventListener('mouseup', event=> {
 				item.classList.remove('active');
 			})
 		})	
 	}
 
-	flyoutMenuClickedHandler = function(event)
-	{
+	flyoutMenuClickedHandler = function(event) {
 		var csInterface = new CSInterface();
-		switch (event.data.menuId)
-		{
+		switch (event.data.menuId) {
 			case 'more':
 				csInterface.openURLInDefaultBrowser('https://gumroad.com/guillaumekuc');
 				break;
@@ -374,113 +307,71 @@
 		}
 	}
 
-	returnAllowedChars = function(item) 
-	{
-		if (item.unit == ' px')
-		{
+	returnAllowedChars = function(item) {
+		if (item.unit == ' px') {
 			return /[0-9/+/\-/%/p/x/ ]+/;
 		}
-		else if (item.unit == '°')
-		{
+		if (item.unit == '°') {
 			return /[0-9/+/\-/°/r/a/d/ /\.]+/;
 		}
-		else if (item.unit == ' mm')
-		{
+		if (item.unit == ' mm') {
 			return /[0-9/+/\-/m/ ]+/;
 		}
 	}
 
-	interpretValue = function(item) 
-	{
+	interpretValue = function(item) {
 		//if item.value is only numbers
-		if (/^[0-9]+$/.test(item.value))
-		{
+		if (/^[0-9]+$/.test(item.value)) {
 			item.value=parseInt(item.value) + item.unit;
-		}
-		else if (item.id == 'fx')
-		{
-			if (/^[-\+]*[0-9]+[ ]?%$/.test(item.value))
-			{
+		} else if (item.id == 'fx') {
+			if (/^[-\+]*[0-9]+[ ]?%$/.test(item.value)) {
 				item.value= Math.round(parseInt(item.value)/100 * canvas.w) + item.unit;
 			}
-			if (/^[-\+]*[0-9]+[ ]?px?$/.test(item.value))
-			{
+			if (/^[-\+]*[0-9]+[ ]?px?$/.test(item.value)) {
 				item.value=parseInt(item.value) + item.unit;
-			}
-			else 
-			{
+			} else {
 				item.value= 0 +item.unit
 			}
-		}
-		else if (item.id == 'fy')
-		{
-			if (/^[-\+]*[0-9]+[ ]?%$/.test(item.value))
-			{
+		} else if (item.id == 'fy') {
+			if (/^[-\+]*[0-9]+[ ]?%$/.test(item.value)) {
 				item.value= Math.round(parseInt(item.value)/100 * canvas.h) + item.unit;
 			}
-			if (/^[-\+]*[0-9]+[ ]?px?$/.test(item.value))
-			{
+			if (/^[-\+]*[0-9]+[ ]?px?$/.test(item.value)) {
 				item.value=parseInt(item.value) + item.unit;
-			}
-			else 
-			{
+			} else {
 				item.value=0 + item.unit;
 			}
-		}
-		else if (item.id == 'fov')
-		{
-			if (/^[-\+]*[0-9]+\.?[0-9]*[ ]?rad$/.test(item.value))
-			{
+		} else if (item.id == 'fov') {
+			if (/^[-\+]*[0-9]+\.?[0-9]*[ ]?rad$/.test(item.value)) {
 				item.value=deg(parseFloat(item.value)) + item.unit;
 				document.querySelector('#fov').dispatchEvent(new Event('change'));
-			}
-			else if (/^[-\+]*[0-9]*[ ]?°?$/.test(item.value))
-			{
+			} else if (/^[-\+]*[0-9]*[ ]?°?$/.test(item.value)) {
 				item.value=parseInt(item.value) + item.unit;
-			}
-			else 
-			{
+			} else {
 				item.value=90 + item.unit;
 				item.dispatchEvent(new Event('change'));
 			}
-		}
-		else if (item.id == 'fLength')
-		{
-			if (/^[-\+]*[0-9]*,?[0-9]*[ ]?mm?$/.test(item.value))
-			{
+		} else if (item.id == 'fLength') {
+			if (/^[-\+]*[0-9]*,?[0-9]*[ ]?mm?$/.test(item.value)) {
 				item.value=parseInt(item.value) + item.unit;
 
-			}
-			else
-			{
+			} else {
 				document.querySelector('#fov').value=90 + document.querySelector('#fov').unit;
 				document.querySelector('#fov').dispatchEvent(new Event('change'));
 			}
-		}
-		else if (item.id == 'rx' || item.id == 'ry' || item.id == 'rz')
-		{
-			if (/^[-\+]*[0-9]*\.?[0-9]*[ ]?°?$/.test(item.value))
-			{
+		} else if (item.id == 'rx' || item.id == 'ry' || item.id == 'rz') {
+			if (/^[-\+]*[0-9]*\.?[0-9]*[ ]?°?$/.test(item.value)) {
 				item.value=parseInt(item.value) + item.unit;
-			}
-			else if (/^[-\+]*[0-9]+\.?[0-9]*[ ]?rad$/.test(item.value))
-			{
+			} else if (/^[-\+]*[0-9]+\.?[0-9]*[ ]?rad$/.test(item.value)) {
 				var itemNewValue = deg(parseFloat(item.value));
-				if (itemNewValue>item.max)
-				{
+				if (itemNewValue>item.max) {
 					item.value=item.max + item.unit;
-				}
-				else if (itemNewValue <item.min)
-				{
+				} else if (itemNewValue <item.min) {
 					item.value=item.min + item.unit;
-				}
-				else
-				{
+				} else {
 					item.value=itemNewValue + item.unit;
 				}	
-			}
-			else 
-			{
+			} else {
 				item.value=0 + item.unit;
 			}
 		}
@@ -488,31 +379,24 @@
 		item.value=parseInt(item.value) + item.unit;
 	}
 
-	vpMatchToButton = function()
-	{
-		document.querySelectorAll('.vpMatch').forEach(item =>
-		{
-		    item.addEventListener('mouseover', event=>
-		    {
+	vpMatchToButton = function() {
+		document.querySelectorAll('.vpMatch').forEach(item => {
+		    item.addEventListener('mouseover', event=> {
 		    	item.classList.add('hover');
 		    })
 		    
-		    item.addEventListener('mouseout', event=>
-		    {
+		    item.addEventListener('mouseout', event=> {
 		    	item.classList.remove('hover');
 		    })
 
-		    item.addEventListener('click', e =>
-			{
+		    item.addEventListener('click', e => {
 				perspMatchBtnClicked=true;
-				if (!item.classList.contains('active'))
-				{
+				if (!item.classList.contains('active')) {
 					var vpMatchArray = document.querySelectorAll('.vpMatch');
 					//if doesn't contain active and none else contains active : store tool.
 					if (   !vpMatchArray[0].classList.contains('active') 
 					 	&& !vpMatchArray[1].classList.contains('active')
-						&& !vpMatchArray[2].classList.contains('active'))
-					{
+						&& !vpMatchArray[2].classList.contains('active')) {
 						csInterface.evalScript('storedTool = getTool();')
 						debug('current tool stored');
 						csInterface.evalScript('setTool("penTool")');
@@ -520,14 +404,11 @@
 						document.querySelector('#visibility').classList.add('active');
 					}
 
-					document.querySelectorAll('.vpMatch').forEach(item =>
-					{
+					document.querySelectorAll('.vpMatch').forEach(item => {
 						item.classList.remove('active');
 					})
 					item.classList.add('active');
-				}
-				else if (item.classList.contains('active'))
-				{
+				} else if (item.classList.contains('active')) {
 					item.classList.remove('active');
 					csInterface.evalScript('setTool(storedTool);')
 					debug('user tool restored');
@@ -537,26 +418,21 @@
 			})
 		})
 
-		document.querySelectorAll('.clear').forEach(item =>
-		{
-		    item.addEventListener('mouseover', event=>
-		    {
+		document.querySelectorAll('.clear').forEach(item => {
+		    item.addEventListener('mouseover', event=> {
 		    	item.classList.add('hover');
 		    })
-		    item.addEventListener('mouseout', event=>
-		    {
+		    item.addEventListener('mouseout', event=> {
 		    	item.classList.remove('hover');
 		    })
 
-		    item.addEventListener('click', event =>
-		    {
+		    item.addEventListener('click', event => {
 		    	clearVPMatch(item);
 		    })
 		})
 	}
 		
-	initMatchButtons = function()
-	{
+	initMatchButtons = function() {
 		document.querySelector('#firstSlot').innerHTML = LVPBtnString;
 		document.querySelector('#secondSlot').innerHTML = TVPBtnString;
 		document.querySelector('#thirdSlot').innerHTML = RVPBtnString;
@@ -566,58 +442,41 @@
 		document.querySelector('#thirdSlotClear').innerHTML = RVPClearString;	
 	}
 
-	settingBtnEventHandler = function()
-	{
-		document.querySelector('#settingsBtn').addEventListener('click', e =>
-		{
+	settingBtnEventHandler = function() {
+		document.querySelector('#settingsBtn').addEventListener('click', e => {
 			csInterface.evalScript('setTool(storedTool)');
-			if (storedVisibilityState==false)
-			{
+			if (storedVisibilityState==false) {
 				document.querySelector('#visibility').classList.remove('active');
-			}
-			else if (storedVisibilityState==true)
-			{
+			} else if (storedVisibilityState==true) {
 
 				document.querySelector('#visibility').classList.add('active');
 			}
 			//if a Perspective Match Btn was clicked (grid visibility has been previously disabled) and if grid is supposed to be visible
-			if (!document.querySelector('#visibility').classList.contains('active') && perspMatchBtnClicked==true)
-			{
+			if (!document.querySelector('#visibility').classList.contains('active') && perspMatchBtnClicked==true) {
 				csInterface.evalScript('deselectVPMatch()');
 				csInterface.evalScript('revealGrid()');
 				perspMatchBtnClicked=false;
-			} 
-			else if (document.querySelector('#visibility').classList.contains('active') && perspMatchBtnClicked==true)
-			{
+			} else if (document.querySelector('#visibility').classList.contains('active') && perspMatchBtnClicked==true) {
 				csInterface.evalScript('deselectVPMatch()');
 				perspMatchBtnClicked=false;
 			}
 		})
 	}
 
-	perspMatchBtnEventHandler = function()
-	{
-		document.querySelector('#perspMatchBtn').addEventListener('click', e=>
-		{
+	perspMatchBtnEventHandler = function() {
+		document.querySelector('#perspMatchBtn').addEventListener('click', e=> {
 			storedVisibilityState = document.querySelector('#visibility').classList.contains('active');
 
-			if (document.querySelector('#LVP').classList.contains('active'))
-			{
+			if (document.querySelector('#LVP').classList.contains('active')) {
 				csInterface.evalScript('lVPMatch()');
 				perspMatchBtnClicked=true;
-			}
-			else if (document.querySelector('#TVP').classList.contains('active'))
-			{
+			} else if (document.querySelector('#TVP').classList.contains('active')) {
 				csInterface.evalScript('tVPMatch()');
 				perspMatchBtnClicked=true;
-			}
-			else if (document.querySelector('#RVP').classList.contains('active'))
-			{
+			} else if (document.querySelector('#RVP').classList.contains('active')) {
 				csInterface.evalScript('rVPMatch()');
 				perspMatchBtnClicked=true;
-			}
-			else
-			{
+			} else {
 
 			}
 		})
@@ -628,8 +487,7 @@ NAMESPACE
 ------------------------------------------------------------------*/
 var GridzUI = {};
 
-GridzUI.init = function()
-{
+GridzUI.init = function() {
 	themeManager.init();
 	numInput.init();
 	csInterface.setPanelFlyoutMenu(flyoutXML);

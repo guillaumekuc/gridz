@@ -1,19 +1,14 @@
-    var themeManager=(function themeManager()
-    {
+    var themeManager=(function themeManager() {
         //Child functions
         function toHex(color, delta)
         //Converts the color object to a string in hexadecimal format.
         {
-            function computeValue(value, delta)
-            {
+            function computeValue(value, delta) {
                 var computedValue = !isNaN(delta) ? value + delta : value;
 
-                if (computedValue < 0) 
-                {
+                if (computedValue < 0) {
                     computedValue = 0;
-                }
-                else if (computedValue > 255)
-                {
+                } else if (computedValue > 255) {
                     computedValue = 255;
                 }
                 
@@ -25,10 +20,10 @@
             }
         
             var hex = "";
-            if (color) 
-            {
+            if (color) {
                 hex = computeValue(color.red, delta) + computeValue(color.green, delta) + computeValue(color.blue, delta);
             }
+
             return hex;
         }
 
@@ -37,16 +32,12 @@
         {
             var stylesheet = document.getElementById(stylesheetId);
             
-            if (stylesheet)
-            {
+            if (stylesheet) {
                 stylesheet = stylesheet.sheet;
                 
-                if (stylesheet.addRule)
-                {
+                if (stylesheet.addRule) {
                     stylesheet.addRule(selector, rule);
-                } 
-                else if (stylesheet.insertRule)
-                {
+                } else if (stylesheet.insertRule) {
                     stylesheet.insertRule(selector + ' { ' + rule + ' }', stylesheet.cssRules.length);
                 }
             }
@@ -66,20 +57,13 @@
             addCSSRule(styleId, "*", "font-family:" + appSkinInfo.baseFontFamily);
 
             //Darkest/Dark/Light/Lightest stylesheets loading
-    		if (appSkinInfo.panelBackgroundColor.color.red<83) 
-    		{
+    		if (appSkinInfo.panelBackgroundColor.color.red<83) {
     		    document.getElementById("theme").href = "css/darkest.css";
-    		} 
-            else if (appSkinInfo.panelBackgroundColor.color.red<184)
-    		{
+    		} else if (appSkinInfo.panelBackgroundColor.color.red<184) {
     		    document.getElementById("theme").href = "css/dark.css";
-    		}
-            else if (appSkinInfo.panelBackgroundColor.color.red<240)
-            {
+    		} else if (appSkinInfo.panelBackgroundColor.color.red<240) {
                 document.getElementById("theme").href = "css/light.css";
-            }
-            else if (appSkinInfo.panelBackgroundColor.color.red<256)
-            {
+            } else if (appSkinInfo.panelBackgroundColor.color.red<256) {
                 document.getElementById("theme").href = "css/lightest.css";
             }
     	}
