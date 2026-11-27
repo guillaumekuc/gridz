@@ -139,23 +139,30 @@ Gridz.rays = (function () {
   // The angles from the point to the four corners; straight above or below
   // the canvas, two of them need half a turn to stay on one side.
   function cornerAngles(point, canvas) {
-    var angles = [
-      cornerAngle(point, { x: 0, y: 0 }),
-      cornerAngle(point, { x: canvas.width, y: 0 }),
-      cornerAngle(point, { x: 0, y: canvas.height }),
-      cornerAngle(point, { x: canvas.width, y: canvas.height })
-    ];
+    var angles = {
+      topLeft: cornerAngle(point, { x: 0, y: 0 }),
+      topRight: cornerAngle(point, { x: canvas.width, y: 0 }),
+      bottomLeft: cornerAngle(point, { x: 0, y: canvas.height }),
+      bottomRight: cornerAngle(point, { x: canvas.width, y: canvas.height })
+    };
     var isAboveOrBelow = point.x > 0 && point.x < canvas.width;
     if (isAboveOrBelow && point.y < 0) {
-      angles[0] += Math.PI;
-      angles[2] += Math.PI;
+      angles.topLeft += Math.PI;
+      angles.bottomLeft += Math.PI;
     }
     if (isAboveOrBelow && point.y > canvas.height) {
-      angles[1] += Math.PI;
-      angles[3] += Math.PI;
+      angles.topRight += Math.PI;
+      angles.bottomRight += Math.PI;
     }
 
     return angles;
+  }
+
+  function cornerRange(angles) {
+    return {
+      minimum: Math.min(angles.topLeft, angles.topRight, angles.bottomLeft, angles.bottomRight),
+      maximum: Math.max(angles.topLeft, angles.topRight, angles.bottomLeft, angles.bottomRight)
+    };
   }
 
   function isInside(point, canvas) {
@@ -168,20 +175,16 @@ Gridz.rays = (function () {
   // only the angles that reach the canvas, with as many rays.
   function fanFor(point, canvas, rayCount) {
     var count = halfRayCount(rayCount);
-    var angles;
-    var minimum;
+    var range;
     if (isInside(point, canvas)) {
       return { startDegrees: 0, stepDegrees: 180 / count, lastIndex: count - 1 };
     }
 
-    angles = cornerAngles(point, canvas);
-    minimum = Math.min(angles[0], angles[1], angles[2], angles[3]);
+    range = cornerRange(cornerAngles(point, canvas));
 
     return {
-      startDegrees: geometry.toDegrees(minimum),
-      stepDegrees: geometry.toDegrees(
-        Math.max(angles[0], angles[1], angles[2], angles[3]) - minimum
-      ) / count,
+      startDegrees: geometry.toDegrees(range.minimum),
+      stepDegrees: geometry.toDegrees(range.maximum - range.minimum) / count,
       lastIndex: count
     };
   }
