@@ -45,14 +45,14 @@
     <p class="hint">Drag the guide end points. Each pair of same-colour lines meets at one VP.</p>
   </section>
   <section aria-label="Guides">
-    <svg id="svg" role="img" aria-label="Guide lines, their vanishing points and the recovered focus point"></svg>
+    <svg id="svg" role="img" aria-label="Guide lines, their vanishing points and the recovered center of vision"></svg>
   </section>
 </main>
 <article>
   <h2>The construction, step by step</h2>
   <p><b>1. VPs from guides.</b> Each VP is the crossing of its two guide lines (<span class="m">twoLinesCrossPoint</span>, slope/offset form; parallel guides are rejected). A single one-point path is taken as the VP itself.</p>
   <p><b>2. Horizon.</b> lVP and rVP define the horizon axis; its angle is <span class="m">rz</span>.</p>
-  <p><b>3. Focus point.</b> f is the foot of the perpendicular dropped from tVP onto the horizon (dashed). It must land between lVP and rVP, else both points sit on the same side of f and cannot be a left/right pair: "Unable to match user perspective guides".</p>
+  <p><b>3. Center of vision.</b> f is the foot of the perpendicular dropped from tVP onto the horizon (dashed). It must land between lVP and rVP, else both points sit on the same side of f and cannot be a left/right pair: "Unable to match user perspective guides".</p>
   <p><b>4. Radius and FoV.</b> In Gridz's model <span class="m">|f lVP| · |f rVP| = R²</span> (see the explorer), so <span class="m">R = √|dl · dr|</span> and <span class="m">FoV = 2·atan(canvasUnit / R)</span>. Geometrically R is the height of the right angle at the eye E: the semicircle on [lVP, rVP] meets the perpendicular at f exactly at E (Thales).</p>
   <p><b>5. Angles.</b> <span class="m">ry = atan(dl / R) + 90°</span>, <span class="m">rx = atan(dt / R) + 90°</span>, with dl, dt the signed distances from f after rotating by −rz.</p>
   <p><b>Model limit.</b> The three drawn VPs land exactly on your guides, so the grid fits the photo. What differs is the camera Gridz reports: it puts f on the horizon (the foot of the altitude from tVP), while a real pitched camera's centre is the orthocentre of the l/r/t triangle, above or below the horizon. Gridz's R is then the eye's distance to that foot, longer than the true focal distance, so FoV reads narrower. tVP's distance only sets rx. See <code>docs/04-inverse-problems.md</code>.</p>

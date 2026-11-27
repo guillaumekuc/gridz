@@ -4,7 +4,7 @@ From the panel values (f, FoV, rx, ry, rz) to the four vanishing points. Code: `
 
 ## Two axes through f
 
-The focus point f is where both screen axes cross. Unit vectors (y down):
+The center of vision f is where both screen axes cross. Unit vectors (y down):
 
 - horizon axis, angle rz: $\mathbf u = (\cos r_z, \sin r_z)$, holds **lVP** and **rVP**
 - vertical axis: $\mathbf v = (-\sin r_z, \cos r_z)$, holds **tVP** and **bVP**

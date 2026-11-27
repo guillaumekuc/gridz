@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Gridz** is an Adobe CEP (Common Extensibility Platform) extension that creates a comprehensive perspective grid system for Adobe Photoshop and Illustrator. It allows artists and designers to generate perspective grids covering all possible angles for any given focus point and field of view (FoV), making it easier to draw objects in any orientation with accurate perspective.
+**Gridz** is an Adobe CEP (Common Extensibility Platform) extension that creates a comprehensive perspective grid system for Adobe Photoshop and Illustrator. It allows artists and designers to generate perspective grids covering all possible angles for any given center of vision and field of view (FoV), making it easier to draw objects in any orientation with accurate perspective.
 
 **Version:** 1.0  
 **Author:** Guillaume Kuc  
@@ -73,7 +73,7 @@ gridz/                          # repo
 
 The extension generates perspective grids using mathematical calculations based on:
 
-- **Focus Point (f.x, f.y):** The origin/horizon point of the grid
+- **Center of Vision (f.x, f.y):** The origin/horizon point of the grid
 - **Field of View (FoV):** The viewing angle (can be specified in degrees or converted from focal length)
 - **Rotations (r.x, r.y, r.z):** 3D rotation angles around X, Y, and Z axes
 - **Vanishing Points:** three vanishing points (Left, Right, Top) calculated from the above parameters; the fourth (Bottom) is never drawn
@@ -81,7 +81,7 @@ The extension generates perspective grids using mathematical calculations based 
 ### 2. **Three Methods of Grid Creation**
 
 #### Method 1: Manual Settings (Settings Tab)
-- User inputs focus point coordinates, FoV, and rotation values
+- User inputs center of vision coordinates, FoV, and rotation values
 - Grid is generated using `construct()` function
 - Real-time updates as values change
 
@@ -115,7 +115,7 @@ The grid is created by emitting rays from vanishing points:
 ### Core Functionality
 
 1. **Flexible Grid Generation**
-   - Adjustable focus point (X, Y coordinates with pixel or percentage support)
+   - Adjustable center of vision (X, Y coordinates with pixel or percentage support)
    - Field of View control (degrees or radians) with focal length conversion
    - 3-axis rotation (X, Y, Z) for any orientation
    - Fixed three vanishing point set (Left, Right, Top)
@@ -159,7 +159,7 @@ Main application controller that:
 
 #### `js/model.js`
 Data model and business logic:
-- Variable storage (focus point, FoV, rotations, canvas dimensions)
+- Variable storage (center of vision, FoV, rotations, canvas dimensions)
 - Unit conversions (degrees ↔ radians)
 - Variable synchronization with host
 - Cookie management for UI state
@@ -268,7 +268,7 @@ CEP extension manifest defining:
 1. **Open Gridz Panel:** `Window > Extensions > Gridz`
 
 2. **Create Grid (Settings Tab):**
-   - Adjust focus point X, Y (default: center of canvas)
+   - Adjust center of vision X, Y (default: center of canvas)
    - Set FoV (default: 90°) or focal length
    - Set rotations if needed (default: 0°)
    - Click "Generate"
@@ -314,7 +314,7 @@ Bind the shortcut scripts in `Host/` folder to keyboard shortcuts:
 
 ### Mathematical Concepts
 
-**Focus Point (f):**
+**Center of Vision (f):**
 - Origin of the perspective system
 - Y coordinate defines horizon line height
 
@@ -328,7 +328,7 @@ Bind the shortcut scripts in `Host/` folder to keyboard shortcuts:
 - Converts to pixels based on canvas dimensions
 
 **Vanishing Point Calculation:**
-- Distance from focus: `VP.d.radiusUnit = tan(rotation - π/2)`
+- Distance from the center of vision: `VP.d.radiusUnit = tan(rotation - π/2)`
 - Coordinates: `VP.x = f.x + VP.d * cos(r.z) * radius`
 - Handles infinite vanishing points (parallel lines)
 
@@ -341,7 +341,7 @@ Bind the shortcut scripts in `Host/` folder to keyboard shortcuts:
 
 1. **Canvas Coordinates:** Pixel coordinates in document
 2. **Rotated Coordinates:** After Z-axis rotation (r.z)
-3. **Radius Units:** Normalized distance from focus point
+3. **Radius Units:** Normalized distance from center of vision
 
 ### Data Flow
 
@@ -361,7 +361,7 @@ User Input → UI Event → Controller → Model (storeVars)
 ### Path Item Structure
 
 The grid is stored as a single path item with multiple sub-paths:
-- SubPath 0: Focus point (single point)
+- SubPath 0: Center of vision (single point)
 - SubPath 1: Left vanishing point (single point)
 - SubPath 2: Top vanishing point (single point)
 - SubPath 3: Right vanishing point (single point)

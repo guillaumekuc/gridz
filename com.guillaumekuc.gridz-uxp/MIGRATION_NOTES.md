@@ -9,7 +9,7 @@ migration without re-deriving context from scratch.
 ## 1. What this plugin actually does (for orientation)
 
 Gridz is a Photoshop panel that generates perspective grids as path items.
-The user sets a focus point, FOV, rotation (X/Y/Z), and the plugin
+The user sets a center of vision, FOV, rotation (X/Y/Z), and the plugin
 calculates vanishing points and emits rays from each VP to the canvas edges.
 The result is a single named path item ("Gridz") containing 100–220 subpaths.
 
