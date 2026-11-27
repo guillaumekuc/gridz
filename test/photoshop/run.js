@@ -25,12 +25,20 @@ function optionValue(name) {
   return index === -1 ? undefined : process.argv[index + 1];
 }
 
+// Documents saved by Gridz 1.x, whose Gridz path has a fifth point (bVP).
+// Photoshop only: the golden stub test has no 1.x documents.
+function legacyScenarios() {
+  return scenarios
+    .buildScenarios()
+    .filter((scenario) => scenario.kind === 'grab' && scenario.move.handles.length === 0)
+    .map(({ move, ...scenario }) => ({ ...scenario, kind: 'legacy' }));
+}
+
 function buildAll() {
   const source = hostSource.readHostSource();
   const count = Number(optionValue('--only') ?? Infinity);
 
-  return scenarios
-    .buildScenarios()
+  return [...scenarios.buildScenarios(), ...legacyScenarios()]
     .slice(0, count)
     .map((scenario, index) => scenarioSteps.buildScenario(scenario, source, index));
 }

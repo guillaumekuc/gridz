@@ -392,7 +392,7 @@ In `controller.js`, `GridzPanel.settings`: `isDebugging` (console), `isAlerting`
 
 - `npm install`, then `npm run check`: host build is current, golden + unit tests, style check (Coding QC rules, `eslint.config.js` and `style/`). `npm run hooks` once per checkout: the check runs before every merge into `main`.
 - Edit `Host/gridz.jsx`, `Host/photoshop.jsx` or `core/`, then `npm run build`: Photoshop loads only `Host/hostScript.jsx`.
-- `npm run test:photoshop`: every golden scenario replayed on real documents in Photoshop 2023 over COM (`test/photoshop/photoshop.ps1`), paths and alerts compared with the stub's; report in `test/photoshop/out/report.json`. Photoshop must be free (a modal dialog blocks COM). `npm test` runs the same harness against the stub, so it stays working without Photoshop.
+- `npm run test:photoshop`: every golden scenario replayed on real documents in Photoshop 2023 over COM (`test/photoshop/photoshop.ps1`), plus three documents whose Gridz path has the fifth point (bVP) Gridz 1.x saved, paths and alerts compared with the stub's; report in `test/photoshop/out/report.json`. Photoshop must be free (a modal dialog blocks COM). `npm test` runs the same harness against the stub, so it stays working without Photoshop.
 - One global per side: `Gridz` (host), `GridzPanel` (panel).
 - Patterns: Facade (`Gridz`), Adapter (`Gridz.photoshop`), Strategy (ray tracing per vanishing point; typed-value parsing per input), Observer (CSXS events, Photoshop theme changes).
 
