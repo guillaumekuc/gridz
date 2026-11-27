@@ -1,650 +1,263 @@
-/*
- * UI.js — Generic UI behaviour and event-handler setup.
- *
- * Owns: all input/button styling listeners, scrubbing (via numInput),
- *       theme setup, flyout menu handler, VP-match button wiring,
- *       and GridzUI.init() which must be called once on load.
- *
- * Depends on: csInterface (global, set by controller.js),
- *             numInput (numInput.js), themeManager (themeManager.js),
- *             flyoutXML (declared below).
- */
+// Generic panel behaviour: hover and press styling, tabs, switches, locks,
+// the flyout menu and the Perspective Match buttons. GridzPanel.ui.init()
+// runs once on load.
+/* exported GridzPanel */
+var GridzPanel = GridzPanel || {};
 
-	/* ----------------------------------------------------------------
-	VARIABLES
-	------------------------------------------------------------------*/
-	var mouseIsDown=false;
-	var perspMatchBtnClicked=false;
+GridzPanel.ui = (function () {
+  const RAY_DENSITIES = [
+    { id: '108Rays', label: 'Denser', rayCount: 108 },
+    { id: '72Rays', label: 'Dense', rayCount: 72 },
+    { id: '48Rays', label: 'Light', rayCount: 48 },
+    { id: '32Rays', label: 'Lighter', rayCount: 32 },
+  ];
+  const MORE_PRODUCTS_URL = 'https://gumroad.com/guillaumekuc';
+  const MATCH_TOOLTIP = 'Input either a 1 point pathItem or a pair of 2 points pathItems';
+  const MATCH_SLOTS = [
+    { slot: 'first', id: 'LVP', label: 'Left Vanishing Point' },
+    { slot: 'second', id: 'TVP', label: 'Top Vanishing Point' },
+    { slot: 'third', id: 'RVP', label: 'Right Vanishing Point' },
+  ];
+  let isMouseDown = false;
+  let storedVisibilityState;
 
-	var flyoutXML = '\
-		<Menu>\
-			<MenuItem Id="108Rays" Label="Denser" Enabled="true" Checked="false"/>\
-			<MenuItem Id="72Rays" Label="Dense" Enabled="true" Checked="true"/>\
-			<MenuItem Id="48Rays" Label="Light" Enabled="true" Checked="false"/>\
-			<MenuItem Id="32Rays" Label="Lighter" Enabled="true" Checked="false"/>\
-			<MenuItem Label="---" />\
-			<MenuItem Id="more" Label="More Products" Enabled="true" Checked="false" />\
-			<MenuItem Label="---" />\
-			<MenuItem Id="version" Label="Version : 1.0" Enabled="false" Checked="false" />\
-		</Menu>\
-	';
+  function host() {
+    return GridzPanel.host;
+  }
 
-	var LVPBtnString = '<button id="LVP" class="submitSwitch vpMatch tooltip">Left Vanishing Point<span class="tooltiptext">Input either a 1 point pathItem or a pair of 2 points pathItems</span></button>';
-	var TVPBtnString = '<button id="TVP" class="submitSwitch vpMatch tooltip">Top Vanishing Point<span class="tooltiptext">Input either a 1 point pathItem or a pair of 2 points pathItems</span></button>';
-	var RVPBtnString = '<button id="RVP" class="submitSwitch vpMatch tooltip">Right Vanishing Point<span class="tooltiptext">Input either a 1 point pathItem or a pair of 2 points pathItems</span></button>';
+  function evalHost(script) {
+    host().evalScript(script);
+  }
 
-	var LVPClearString = '<button id="LVPclear" class="ml2 clear triggerBtn tltooltip"><span class="tooltiptext">Clears pathItem</span></button>';
-	var TVPClearString = '<button id="TVPclear" class="ml2 clear triggerBtn tltooltip"><span class="tooltiptext">Clears pathItem</span></button>';
-	var RVPClearString = '<button id="RVPclear" class="ml2 clear triggerBtn tltooltip"><span class="tooltiptext">Clears pathItem</span></button>';
+  function flyoutXml(checkedId) {
+    const densities = RAY_DENSITIES.map((density) =>
+      `<MenuItem Id="${density.id}" Label="${density.label}" Enabled="true" ` +
+      `Checked="${density.id === checkedId}"/>`,
+    ).join('');
 
-	var storedVisibilityState;
-	/* ----------------------------------------------------------------
-	FUNCTIONS
-	------------------------------------------------------------------*/
-	mouseIsUpTracker = function()
-	{
-		document.addEventListener('mouseup', event => 
-		{
-			mouseIsDown=false;
-		})
-	}
+    return '<Menu>' + densities +
+      '<MenuItem Label="---" />' +
+      '<MenuItem Id="more" Label="More Products" Enabled="true" Checked="false" />' +
+      '<MenuItem Label="---" />' +
+      '<MenuItem Id="version" Label="Version : 1.0" Enabled="false" Checked="false" />' +
+      '</Menu>';
+  }
 
-	topnavEventHandler = function()
-	{
-		document.querySelectorAll('.topnav').forEach(item =>
-		{
-			item.addEventListener('click', event => 
-			{
+  function onFlyoutMenuClicked(event) {
+    const menuId = event.data.menuId;
+    const density = RAY_DENSITIES.find((candidate) => candidate.id === menuId);
+    if (menuId === 'more') {
+      host().openURLInDefaultBrowser(MORE_PRODUCTS_URL);
+      return;
+    }
+    if (!density) {
+      return;
+    }
 
-				item.target=item.getAttribute('target');
-				document.querySelectorAll('.tab').forEach(tab => 
-				{
-					if (!tab.classList.contains('hidden'))
-					{
-						tab.classList.add('hidden');
-					}
-				})
+    host().setPanelFlyoutMenu(flyoutXml(density.id));
+    evalHost('Gridz.setRayCount(' + density.rayCount + ')');
+    GridzPanel.model.syncVars();
+    evalHost('Gridz.update()');
+  }
 
-				if(document.getElementById(item.target))
-				{
-					document.getElementById(item.target).classList.remove('hidden');
-				}
-				
-				document.querySelectorAll('.topnav').forEach(topNavItem =>
-				{
-					topNavItem.classList.remove('active');
-				})
-				item.classList.add('active');
-			})
-		})
-	}
+  function toggleClass(item, className) {
+    item.classList.toggle(className);
+  }
 
-	inputsEventHandler = function()
-	{
-		document.querySelectorAll('input').forEach(item =>
-		{
-			item.addEventListener('mouseover', event=>
-			{
-				item.classList.add('hover');
-			})
-			item.addEventListener('mouseout', event=>
-			{
-				item.classList.remove('hover');
-			})
-			item.addEventListener('focus', event=>
-			{
-				item.classList.add('focus');
-			})
-			item.addEventListener('focusout', event=>
-			{
-				item.classList.remove('focus');
-			})
-		})
-	}
+  function listenForMouseUp() {
+    document.addEventListener('mouseup', () => {
+      isMouseDown = false;
+    });
+  }
 
-	buttonsEventHandler = function()
-	{
-		document.querySelectorAll('button').forEach(item =>
-		{
-		    item.addEventListener('mouseover', event=>
-		    {
-		    	item.classList.add('hover');
-		    })
-		    item.addEventListener('mouseout', event=>
-		    {
-		    	item.classList.remove('hover');
-		    	item.classList.remove('hideTooltip');
-		    })
-		    item.addEventListener('click', event=>
-		    {
-		    	item.classList.add('hideTooltip');
-		    })
-		})
-	}
+  function listenToTabs() {
+    document.querySelectorAll('.topnav').forEach((item) => {
+      item.addEventListener('click', () => {
+        const target = document.getElementById(item.getAttribute('target'));
+        document.querySelectorAll('.tab').forEach((tab) => tab.classList.add('hidden'));
+        if (target) {
+          target.classList.remove('hidden');
+        }
+        document.querySelectorAll('.topnav').forEach((tab) => tab.classList.remove('active'));
+        item.classList.add('active');
+      });
+    });
+  }
 
-	triggerButtonsEventHandler = function()
-	{
-		document.querySelectorAll('.triggerBtn').forEach(item =>
-		{
-			item.addEventListener('mousedown', event=>
-		    {
-		    	item.classList.add('active');
-		    })
-		    document.addEventListener('mouseup', event=>
-		    {
-		    	item.classList.remove('active');
-		    })
-		})	
-	}
-		
-	switchEventHandler = function()
-	{
-		document.querySelectorAll('.switch').forEach(item => 
-		{
-			item.addEventListener('click', event => 
-			{
-				if (!item.classList.contains('active'))
-				{
-					item.classList.add('active');
-				} else 
-				if (item.classList.contains('active'))
-				{
-					item.classList.remove('active');
-				}
-		    })
-		})
-	}
+  function listenForHover(item) {
+    item.addEventListener('mouseover', () => item.classList.add('hover'));
+    item.addEventListener('mouseout', () => item.classList.remove('hover'));
+  }
 
-	switch3EventHandler = function()
-	{
-		document.querySelectorAll('.switch3').forEach(item => 
-		{
-			item.addEventListener('click', event => 
-			{
-				if (item.classList.contains('a'))
-				{
-					item.classList.remove('a');
-					item.classList.add('b');
-				} else
-				if (item.classList.contains('b'))
-				{
-					item.classList.remove('b');
-					item.classList.add('c');
-				} else
-				if (item.classList.contains('c'))
-				{
-					item.classList.remove('c');
-					item.classList.add('a');
-				}
-		    })
-		})	
-	}
-		
-	switch4EventHandler = function()
-	{
-		document.querySelectorAll('.switch4').forEach(item => 
-		{
-			item.addEventListener('click', event => 
-			{
-				if (item.classList.contains('a'))
-				{
-					item.classList.remove('a');
-					item.classList.add('b');
-				} else
-				if (item.classList.contains('b'))
-				{
-					item.classList.remove('b');
-					item.classList.add('c');
-				} else
-				if (item.classList.contains('c'))
-				{
-					item.classList.remove('c');
-					item.classList.add('d');
-				} else
-				if (item.classList.contains('d'))
-				{
-					item.classList.remove('d');
-					item.classList.add('a');
-				}
-		    })
-		})
-	}
+  function styleInputs() {
+    document.querySelectorAll('input').forEach((item) => {
+      listenForHover(item);
+      item.addEventListener('focus', () => item.classList.add('focus'));
+      item.addEventListener('focusout', () => item.classList.remove('focus'));
+    });
+  }
 
-	lockButtonsEventHandler = function() 
-	{
-		document.querySelectorAll('.lock').forEach(item =>
-		{
-			item.addEventListener('mousedown', event =>
-			{
-				mouseIsDown= true;
+  function styleButtons() {
+    document.querySelectorAll('button').forEach((item) => {
+      listenForHover(item);
+      item.addEventListener('mouseout', () => item.classList.remove('hideTooltip'));
+      item.addEventListener('click', () => item.classList.add('hideTooltip'));
+    });
+    document.querySelectorAll('.triggerBtn').forEach((item) => {
+      item.addEventListener('mousedown', () => item.classList.add('active'));
+      document.addEventListener('mouseup', () => item.classList.remove('active'));
+    });
+  }
 
-				item.target=item.getAttribute('target').split(" ");
-				item.target.forEach(target => 
-				{
-					document.getElementById(target).disabled=!document.getElementById(target).disabled;
-					if(document.getElementById(target).classList.contains('disabled'))
-					{
-						document.getElementById(target).classList.remove('disabled');
-					}
-					else
-					{
-						document.getElementById(target).classList.add('disabled');
-					}
-				})
+  function cycleClass(item, classNames) {
+    const current = classNames.findIndex((className) => item.classList.contains(className));
+    if (current === -1) {
+      return;
+    }
 
-				if (!item.classList.contains('active'))
-					{
-						item.classList.add('active');
-					}
-					else
-					{
-						item.classList.remove('active');
-					}
-			})
+    item.classList.remove(classNames[current]);
+    item.classList.add(classNames[(current + 1) % classNames.length]);
+  }
 
-			item.addEventListener('mouseover', event =>
-			{
-				if (mouseIsDown)
-				{
+  function listenToSwitches() {
+    document.querySelectorAll('.switch').forEach((item) => {
+      item.addEventListener('click', () => toggleClass(item, 'active'));
+    });
+    document.querySelectorAll('.switch3').forEach((item) => {
+      item.addEventListener('click', () => cycleClass(item, ['a', 'b', 'c']));
+    });
+    document.querySelectorAll('.switch4').forEach((item) => {
+      item.addEventListener('click', () => cycleClass(item, ['a', 'b', 'c', 'd']));
+    });
+  }
 
-					item.target=item.getAttribute('target').split(" ");
-					item.target.forEach(target => 
-					{
-						document.getElementById(target).disabled=!document.getElementById(target).disabled;
-						if(document.getElementById(target).classList.contains('disabled'))
-						{
-							document.getElementById(target).classList.remove('disabled');
-						}
-						else
-						{
-							document.getElementById(target).classList.add('disabled');
-						}
-					})
-					if (!item.classList.contains('active'))
-					{
-						item.classList.add('active');
-					}
-					else
-					{
-						item.classList.remove('active');
-					}
-				}
-			})
-		})
-	}
+  // A lock disables the inputs it targets. Dragging over several locks with
+  // the mouse down toggles each one.
+  function toggleLock(item) {
+    item.getAttribute('target').split(' ').forEach((targetId) => {
+      const target = document.getElementById(targetId);
+      target.disabled = !target.disabled;
+      toggleClass(target, 'disabled');
+    });
+    toggleClass(item, 'active');
+  }
 
-	submitButtonsEventHandler = function() 
-	{
-		document.querySelectorAll('.submit').forEach(item =>
-		{
-			item.addEventListener('mousedown', event=>
-			{
-				item.classList.add('active');
-			})
-			document.addEventListener('mouseup', event=>
-			{
-				item.classList.remove('active');
-			})
-		})	
-	}
+  function listenToLocks() {
+    document.querySelectorAll('.lock').forEach((item) => {
+      item.addEventListener('mousedown', () => {
+        isMouseDown = true;
+        toggleLock(item);
+      });
+      item.addEventListener('mouseover', () => {
+        if (isMouseDown) {
+          toggleLock(item);
+        }
+      });
+    });
+  }
 
-	flyoutMenuClickedHandler = function(event)
-	{
-		var csInterface = new CSInterface();
-		switch (event.data.menuId)
-		{
-			case 'more':
-				csInterface.openURLInDefaultBrowser('https://gumroad.com/guillaumekuc');
-				break;
-			case 'patreon' :
-				csInterface.openURLInDefaultBrowser('https://patreon.com/guillaumekuc');
-				break;
-			case '108Rays':
-				var flyoutXML = '\
-					<Menu>\
-						<MenuItem Id="108Rays" Label="Denser" Enabled="true" Checked="true"/>\
-						<MenuItem Id="72Rays" Label="Dense" Enabled="true" Checked="false"/>\
-						<MenuItem Id="48Rays" Label="Light" Enabled="true" Checked="false"/>\
-						<MenuItem Id="32Rays" Label="Lighter" Enabled="true" Checked="false"/>\
-						<MenuItem Label="---" />\
-						<MenuItem Id="more" Label="More Products" Enabled="true" Checked="false" />\
-						<MenuItem Label="---" />\
-						<MenuItem Id="version" Label="Version : 1.0" Enabled="false" Checked="false" />\
-					</Menu>\
-					';
-				csInterface.setPanelFlyoutMenu(flyoutXML);
-				csInterface.evalScript('maxNumberOfRays=108');
-				syncVars();
-				csInterface.evalScript('update();');
-				break;
-			case '72Rays':
-				var flyoutXML = '\
-					<Menu>\
-						<MenuItem Id="108Rays" Label="Denser" Enabled="true" Checked="false"/>\
-						<MenuItem Id="72Rays" Label="Dense" Enabled="true" Checked="true"/>\
-						<MenuItem Id="48Rays" Label="Light" Enabled="true" Checked="false"/>\
-						<MenuItem Id="32Rays" Label="Lighter" Enabled="true" Checked="false"/>\
-						<MenuItem Label="---" />\
-						<MenuItem Id="more" Label="More Products" Enabled="true" Checked="false" />\
-						<MenuItem Label="---" />\
-						<MenuItem Id="version" Label="Version : 1.0" Enabled="false" Checked="false" />\
-					</Menu>\
-					';
-				csInterface.setPanelFlyoutMenu(flyoutXML);
-				csInterface.evalScript('maxNumberOfRays=72');
-				syncVars();
-				csInterface.evalScript('update();');
-				break;
-			case '48Rays':
-				var flyoutXML = '\
-					<Menu>\
-						<MenuItem Id="108Rays" Label="Denser" Enabled="true" Checked="false"/>\
-						<MenuItem Id="72Rays" Label="Dense" Enabled="true" Checked="false"/>\
-						<MenuItem Id="48Rays" Label="Light" Enabled="true" Checked="true"/>\
-						<MenuItem Id="32Rays" Label="Lighter" Enabled="true" Checked="false"/>\
-						<MenuItem Label="---" />\
-						<MenuItem Id="more" Label="More Products" Enabled="true" Checked="false" />\
-						<MenuItem Label="---" />\
-						<MenuItem Id="version" Label="Version : 1.0" Enabled="false" Checked="false" />\
-					</Menu>\
-					';
-				csInterface.setPanelFlyoutMenu(flyoutXML);
-				csInterface.evalScript('maxNumberOfRays=48');
-				syncVars();
-				csInterface.evalScript('update();');
-				break;
-			case '32Rays':
-				var flyoutXML = '\
-					<Menu>\
-						<MenuItem Id="108Rays" Label="Denser" Enabled="true" Checked="false"/>\
-						<MenuItem Id="72Rays" Label="Dense" Enabled="true" Checked="false"/>\
-						<MenuItem Id="48Rays" Label="Light" Enabled="true" Checked="false"/>\
-						<MenuItem Id="32Rays" Label="Lighter" Enabled="true" Checked="true"/>\
-						<MenuItem Label="---" />\
-						<MenuItem Id="more" Label="More Products" Enabled="true" Checked="false" />\
-						<MenuItem Label="---" />\
-						<MenuItem Id="version" Label="Version : 1.0" Enabled="false" Checked="false" />\
-					</Menu>\
-					';
-				csInterface.setPanelFlyoutMenu(flyoutXML);
-				csInterface.evalScript('maxNumberOfRays=32');
-				syncVars();
-				csInterface.evalScript('update();');
-				break;
-		}
-	}
+  function isAnyMatchButtonActive() {
+    return Array.from(document.querySelectorAll('.vpMatch'))
+      .some((button) => button.classList.contains('active'));
+  }
 
-	returnAllowedChars = function(item) 
-	{
-		if (item.unit == ' px')
-		{
-			return /[0-9/+/\-/%/p/x/ ]+/;
-		}
-		else if (item.unit == '°')
-		{
-			return /[0-9/+/\-/°/r/a/d/ /\.]+/;
-		}
-		else if (item.unit == ' mm')
-		{
-			return /[0-9/+/\-/m/ ]+/;
-		}
-	}
+  // The first vanishing point picked: keep the user's tool, switch to the pen.
+  function activateMatchButton(item) {
+    if (!isAnyMatchButtonActive()) {
+      evalHost('Gridz.storeTool()');
+      GridzPanel.model.debug('current tool stored');
+      evalHost("Gridz.selectTool('penTool')");
+      GridzPanel.model.debug("current tool set to 'penTool'");
+      document.querySelector('#visibility').classList.add('active');
+    }
+    document.querySelectorAll('.vpMatch').forEach((button) => button.classList.remove('active'));
+    item.classList.add('active');
+  }
 
-	interpretValue = function(item) 
-	{
-		//if item.value is only numbers
-		if (/^[0-9]+$/.test(item.value))
-		{
-			item.value=parseInt(item.value) + item.unit;
-		}
-		else if (item.id == 'fx')
-		{
-			if (/^[-\+]*[0-9]+[ ]?%$/.test(item.value))
-			{
-				item.value= Math.round(parseInt(item.value)/100 * canvas.w) + item.unit;
-			}
-			if (/^[-\+]*[0-9]+[ ]?px?$/.test(item.value))
-			{
-				item.value=parseInt(item.value) + item.unit;
-			}
-			else 
-			{
-				item.value= 0 +item.unit
-			}
-		}
-		else if (item.id == 'fy')
-		{
-			if (/^[-\+]*[0-9]+[ ]?%$/.test(item.value))
-			{
-				item.value= Math.round(parseInt(item.value)/100 * canvas.h) + item.unit;
-			}
-			if (/^[-\+]*[0-9]+[ ]?px?$/.test(item.value))
-			{
-				item.value=parseInt(item.value) + item.unit;
-			}
-			else 
-			{
-				item.value=0 + item.unit;
-			}
-		}
-		else if (item.id == 'fov')
-		{
-			if (/^[-\+]*[0-9]+\.?[0-9]*[ ]?rad$/.test(item.value))
-			{
-				item.value=deg(parseFloat(item.value)) + item.unit;
-				document.querySelector('#fov').dispatchEvent(new Event('change'));
-			}
-			else if (/^[-\+]*[0-9]*[ ]?°?$/.test(item.value))
-			{
-				item.value=parseInt(item.value) + item.unit;
-			}
-			else 
-			{
-				item.value=90 + item.unit;
-				item.dispatchEvent(new Event('change'));
-			}
-		}
-		else if (item.id == 'fLength')
-		{
-			if (/^[-\+]*[0-9]*,?[0-9]*[ ]?mm?$/.test(item.value))
-			{
-				item.value=parseInt(item.value) + item.unit;
+  function onMatchButtonClick(item) {
+    GridzPanel.state.isPerspectiveMatchClicked = true;
+    if (item.classList.contains('active')) {
+      item.classList.remove('active');
+      evalHost('Gridz.restoreTool()');
+      GridzPanel.model.debug('user tool restored');
+    } else {
+      activateMatchButton(item);
+    }
+    GridzPanel.model.vpMatch();
+  }
 
-			}
-			else
-			{
-				document.querySelector('#fov').value=90 + document.querySelector('#fov').unit;
-				document.querySelector('#fov').dispatchEvent(new Event('change'));
-			}
-		}
-		else if (item.id == 'rx' || item.id == 'ry' || item.id == 'rz')
-		{
-			if (/^[-\+]*[0-9]*\.?[0-9]*[ ]?°?$/.test(item.value))
-			{
-				item.value=parseInt(item.value) + item.unit;
-			}
-			else if (/^[-\+]*[0-9]+\.?[0-9]*[ ]?rad$/.test(item.value))
-			{
-				var itemNewValue = deg(parseFloat(item.value));
-				if (itemNewValue>item.max)
-				{
-					item.value=item.max + item.unit;
-				}
-				else if (itemNewValue <item.min)
-				{
-					item.value=item.min + item.unit;
-				}
-				else
-				{
-					item.value=itemNewValue + item.unit;
-				}	
-			}
-			else 
-			{
-				item.value=0 + item.unit;
-			}
-		}
+  function listenToMatchButtons() {
+    document.querySelectorAll('.vpMatch').forEach((item) => {
+      listenForHover(item);
+      item.addEventListener('click', () => onMatchButtonClick(item));
+    });
+    document.querySelectorAll('.clear').forEach((item) => {
+      listenForHover(item);
+      item.addEventListener('click', () => GridzPanel.model.clearVPMatch(item));
+    });
+  }
 
-		item.value=parseInt(item.value) + item.unit;
-	}
+  function fillMatchSlots() {
+    MATCH_SLOTS.forEach((slot) => {
+      document.querySelector('#' + slot.slot + 'Slot').innerHTML =
+        `<button id="${slot.id}" class="submitSwitch vpMatch tooltip">${slot.label}` +
+        `<span class="tooltiptext">${MATCH_TOOLTIP}</span></button>`;
+      document.querySelector('#' + slot.slot + 'SlotClear').innerHTML =
+        `<button id="${slot.id}clear" class="ml2 clear triggerBtn tltooltip">` +
+        '<span class="tooltiptext">Clears pathItem</span></button>';
+    });
+  }
 
-	vpMatchToButton = function()
-	{
-		document.querySelectorAll('.vpMatch').forEach(item =>
-		{
-		    item.addEventListener('mouseover', event=>
-		    {
-		    	item.classList.add('hover');
-		    })
-		    
-		    item.addEventListener('mouseout', event=>
-		    {
-		    	item.classList.remove('hover');
-		    })
+  // Back on the settings tab: the user's tool back, the grid shown again if
+  // it was visible before Perspective Match hid it.
+  function onSettingsTab() {
+    const visibility = document.querySelector('#visibility');
+    evalHost('Gridz.restoreTool()');
+    if (storedVisibilityState === false) {
+      visibility.classList.remove('active');
+    } else if (storedVisibilityState === true) {
+      visibility.classList.add('active');
+    }
+    if (!GridzPanel.state.isPerspectiveMatchClicked) {
+      return;
+    }
 
-		    item.addEventListener('click', e =>
-			{
-				perspMatchBtnClicked=true;
-				if (!item.classList.contains('active'))
-				{
-					var vpMatchArray = document.querySelectorAll('.vpMatch');
-					//if doesn't contain active and none else contains active : store tool.
-					if (   !vpMatchArray[0].classList.contains('active') 
-					 	&& !vpMatchArray[1].classList.contains('active')
-						&& !vpMatchArray[2].classList.contains('active'))
-					{
-						csInterface.evalScript('storedTool = getTool();')
-						debug('current tool stored');
-						csInterface.evalScript('setTool("penTool")');
-						debug("current tool set to 'penTool'");
-						document.querySelector('#visibility').classList.add('active');
-					}
+    evalHost('Gridz.deselectMatchPaths()');
+    if (!visibility.classList.contains('active')) {
+      evalHost('Gridz.revealGrid()');
+    }
+    GridzPanel.state.isPerspectiveMatchClicked = false;
+  }
 
-					document.querySelectorAll('.vpMatch').forEach(item =>
-					{
-						item.classList.remove('active');
-					})
-					item.classList.add('active');
-				}
-				else if (item.classList.contains('active'))
-				{
-					item.classList.remove('active');
-					csInterface.evalScript('setTool(storedTool);')
-					debug('user tool restored');
-				}
+  function onPerspectiveMatchTab() {
+    const active = MATCH_SLOTS.find((slot) =>
+      document.querySelector('#' + slot.id).classList.contains('active'),
+    );
+    storedVisibilityState = document.querySelector('#visibility').classList.contains('active');
+    if (!active) {
+      return;
+    }
 
-				vpMatch();
-			})
-		})
+    evalHost("Gridz.selectMatchPath('" + active.id.charAt(0).toLowerCase() + "VP')");
+    GridzPanel.state.isPerspectiveMatchClicked = true;
+  }
 
-		document.querySelectorAll('.clear').forEach(item =>
-		{
-		    item.addEventListener('mouseover', event=>
-		    {
-		    	item.classList.add('hover');
-		    })
-		    item.addEventListener('mouseout', event=>
-		    {
-		    	item.classList.remove('hover');
-		    })
+  function init() {
+    GridzPanel.theme.init();
+    GridzPanel.numInput.init();
+    host().setPanelFlyoutMenu(flyoutXml('72Rays'));
+    host().addEventListener('com.adobe.csxs.events.flyoutMenuClicked', onFlyoutMenuClicked);
+    fillMatchSlots();
+    listenForMouseUp();
+    listenToTabs();
+    styleInputs();
+    styleButtons();
+    listenToSwitches();
+    listenToLocks();
+    listenToMatchButtons();
+    document.querySelector('#settingsBtn').addEventListener('click', onSettingsTab);
+    document.querySelector('#perspMatchBtn').addEventListener('click', onPerspectiveMatchTab);
+  }
 
-		    item.addEventListener('click', event =>
-		    {
-		    	clearVPMatch(item);
-		    })
-		})
-	}
-		
-	initMatchButtons = function()
-	{
-		document.querySelector('#firstSlot').innerHTML = LVPBtnString;
-		document.querySelector('#secondSlot').innerHTML = TVPBtnString;
-		document.querySelector('#thirdSlot').innerHTML = RVPBtnString;
-
-		document.querySelector('#firstSlotClear').innerHTML = LVPClearString;
-		document.querySelector('#secondSlotClear').innerHTML = TVPClearString;
-		document.querySelector('#thirdSlotClear').innerHTML = RVPClearString;	
-	}
-
-	settingBtnEventHandler = function()
-	{
-		document.querySelector('#settingsBtn').addEventListener('click', e =>
-		{
-			csInterface.evalScript('setTool(storedTool)');
-			if (storedVisibilityState==false)
-			{
-				document.querySelector('#visibility').classList.remove('active');
-			}
-			else if (storedVisibilityState==true)
-			{
-
-				document.querySelector('#visibility').classList.add('active');
-			}
-			//if a Perspective Match Btn was clicked (grid visibility has been previously disabled) and if grid is supposed to be visible
-			if (!document.querySelector('#visibility').classList.contains('active') && perspMatchBtnClicked==true)
-			{
-				csInterface.evalScript('deselectVPMatch()');
-				csInterface.evalScript('revealGrid()');
-				perspMatchBtnClicked=false;
-			} 
-			else if (document.querySelector('#visibility').classList.contains('active') && perspMatchBtnClicked==true)
-			{
-				csInterface.evalScript('deselectVPMatch()');
-				perspMatchBtnClicked=false;
-			}
-		})
-	}
-
-	perspMatchBtnEventHandler = function()
-	{
-		document.querySelector('#perspMatchBtn').addEventListener('click', e=>
-		{
-			storedVisibilityState = document.querySelector('#visibility').classList.contains('active');
-
-			if (document.querySelector('#LVP').classList.contains('active'))
-			{
-				csInterface.evalScript('lVPMatch()');
-				perspMatchBtnClicked=true;
-			}
-			else if (document.querySelector('#TVP').classList.contains('active'))
-			{
-				csInterface.evalScript('tVPMatch()');
-				perspMatchBtnClicked=true;
-			}
-			else if (document.querySelector('#RVP').classList.contains('active'))
-			{
-				csInterface.evalScript('rVPMatch()');
-				perspMatchBtnClicked=true;
-			}
-			else
-			{
-
-			}
-		})
-	}
-
-/* ----------------------------------------------------------------
-NAMESPACE
-------------------------------------------------------------------*/
-var GridzUI = {};
-
-GridzUI.init = function()
-{
-	themeManager.init();
-	numInput.init();
-	csInterface.setPanelFlyoutMenu(flyoutXML);
-	csInterface.addEventListener('com.adobe.csxs.events.flyoutMenuClicked', flyoutMenuClickedHandler);
-	initMatchButtons();
-	mouseIsUpTracker();
-	topnavEventHandler();
-	inputsEventHandler();
-	buttonsEventHandler();
-	triggerButtonsEventHandler();
-	switchEventHandler();
-	switch3EventHandler();
-	switch4EventHandler();
-	lockButtonsEventHandler();
-	vpMatchToButton();
-	settingBtnEventHandler();
-	perspMatchBtnEventHandler();
-}
+  return { init };
+}());

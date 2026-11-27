@@ -1,191 +1,270 @@
-	var numInput={};
-	numInput.init=function()
-	{
-		function fireEvent(item) 
-		{
-			var fireEvent = new CustomEvent('fire');
-	    	item.dispatchEvent(fireEvent);
-		}
+// Number inputs (.numInput): type a value in px, %, °, rad or mm, or drag
+// sideways to scrub it. Each fires 'fire' when the user is done.
+/* exported GridzPanel */
+var GridzPanel = GridzPanel || {};
 
-		document.querySelectorAll('.numInput').forEach(item => 
-		{
-			item.mouseIsDown = false;
-			item.mouseIsMoving = false;
-			item.DownX = 0;
-			item.mouseDownValue = 0;
-			item.step=1;
-			item.min = item.getAttribute("min") || {};
-			item.max = item.getAttribute("max") || {};
-			item.range = parseInt(item.max) - parseInt(item.min);
-			item.unit = item.getAttribute("unit") || {};
+GridzPanel.numInput = (function () {
+  const ENTER_KEY = 13;
+  const PIXEL_INPUT_CHARS = /[0-9/+/\-/%/p/x/ ]+/;
+  const ANGLE_INPUT_CHARS = /[0-9/+/\-/°/r/a/d/ /\.]+/;
+  const MILLIMETRE_INPUT_CHARS = /[0-9/+/\-/m/ ]+/;
+  const DIGITS_ONLY = /^[0-9]+$/;
+  const PERCENT_VALUE = /^[-\+]*[0-9]+[ ]?%$/;
+  const PIXEL_VALUE = /^[-\+]*[0-9]+[ ]?px?$/;
+  const RADIAN_VALUE = /^[-\+]*[0-9]+\.?[0-9]*[ ]?rad$/;
+  const WHOLE_DEGREE_VALUE = /^[-\+]*[0-9]*[ ]?°?$/;
+  const MILLIMETRE_VALUE = /^[-\+]*[0-9]*,?[0-9]*[ ]?mm?$/;
+  const DECIMAL_DEGREE_VALUE = /^[-\+]*[0-9]*\.?[0-9]*[ ]?°?$/;
+  const DEFAULT_FOV_DEG = 90;
 
-			item.value = item.value + item.unit ; 
+  function allowedChars(item) {
+    if (item.unit === ' px') {
+      return PIXEL_INPUT_CHARS;
+    }
+    if (item.unit === '°') {
+      return ANGLE_INPUT_CHARS;
+    }
+    if (item.unit === ' mm') {
+      return MILLIMETRE_INPUT_CHARS;
+    }
 
-			//on Keypress
-			item.addEventListener('keypress', event =>
-			{
-				var allowedChars = returnAllowedChars(item); //function defined in the controller js file
-				if(!allowedChars.test(event.key))
-				{
-					event.preventDefault();
-				}
-			})
+    return undefined;
+  }
 
-			//on Click
-			item.addEventListener('click', e => 
-			{
-				if (item.mouseIsMoving==false) 
-				{			
-					item.select();
-				}
-				item.mouseIsMoving= false;
-				item.classList.remove('isMoving');
-			})
+  function toDegrees(radians) {
+    return radians * 180 / Math.PI;
+  }
 
-			//on Focus In (when accessing numInput with Tab key)
-			item.addEventListener('focusin', e => 
-			{
-				item.select();
-			})
+  // fx and fy also take a percentage of the canvas side.
+  function interpretFocus(item, side) {
+    if (PERCENT_VALUE.test(item.value)) {
+      item.value = Math.round(parseInt(item.value) / 100 * side) + item.unit;
+    }
+    if (PIXEL_VALUE.test(item.value)) {
+      item.value = parseInt(item.value) + item.unit;
+      return;
+    }
 
-			item.addEventListener('focusout', e => 
-			{
-				interpretValue(item);
-				fireEvent(item);
-			})
+    item.value = 0 + item.unit;
+  }
 
-			//on press Enter
-			item.addEventListener('keydown', e => 
-			{
-				if (e.keyCode == 13)
-				{
-		        	item.blur();
-		      	}
-			})
-		
-			//on Change
-			item.addEventListener('change', e=>
-			//corrects value if bouded by min and max values
-			{
-				if (item.max && parseInt(item.value)>item.max)
-				{
-					item.value=item.max + item.unit;
-				}
-				if (item.min && parseInt(item.value)<item.min)
-				{
-				    item.value=item.min + item.unit;
-				}
-			})
+  function interpretFov(item) {
+    if (RADIAN_VALUE.test(item.value)) {
+      item.value = toDegrees(parseFloat(item.value)) + item.unit;
+      document.querySelector('#fov').dispatchEvent(new Event('change'));
+      return;
+    }
+    if (WHOLE_DEGREE_VALUE.test(item.value)) {
+      item.value = parseInt(item.value) + item.unit;
+      return;
+    }
 
-			//on Mouse Down
-			item.addEventListener('mousedown', e => 
-			{
-				item.mouseIsDown= true;
-				item.mouseDownX = e.clientX;
-				item.mouseDownValue = parseInt(item.value);
-				e.preventDefault();
-			})
+    item.value = DEFAULT_FOV_DEG + item.unit;
+    item.dispatchEvent(new Event('change'));
+  }
 
-			//on Mouse Move (drag behaviour)
-			document.addEventListener('mousemove', e=> 
-			{
-				if (item.mouseIsDown === true) 
-				{
+  function interpretFocalLength(item) {
+    const fovInput = document.querySelector('#fov');
+    if (MILLIMETRE_VALUE.test(item.value)) {
+      item.value = parseInt(item.value) + item.unit;
+      return;
+    }
 
-					item.parentNode.classList.add('hideTooltip');
-					//insertNewCSSRule('.tooltip:hover .tooltiptext { visibility : hidden !important; }');
-					item.focus();
-					item.classList.add('isMoving');
-					item.mouseIsMoving=true;
-					var translateX = e.clientX-item.mouseDownX;
-					var newValue= item.mouseDownValue + (translateX * item.step);
-					
-					if (item.classList.contains("infinite")==true)
-					//jumps to min value each time max value is crossed and vice versa for numInputs with .infinite class.
-					{
-						if (item.max && newValue > item.max)
-						{
-							do
-							{
-							newValue= parseInt(newValue)-item.range;
-							}
-							while (newValue> item.max)
-						}
-						if (item.max && newValue < item.min)
-						{
-							do 
-							{
-							newValue= parseInt(newValue)+item.range;
-							}
-							while (newValue < item.min)
-						}
-					}
-					else
-					//prevents going above max value and below min value
-					{
-						if (item.max && newValue > item.max)
-						{ 
-							newValue=item.max;
-						}
-						if (item.min && newValue < item.min)
-						{
-							newValue=item.min;
-						}
-					}
+    fovInput.value = DEFAULT_FOV_DEG + fovInput.unit;
+    fovInput.dispatchEvent(new Event('change'));
+  }
 
-					item.value = newValue + item.unit;
-					item.dispatchEvent(new Event('change'));		
-				}
-			})
+  function clampedDegrees(item, degrees) {
+    if (degrees > item.max) {
+      return item.max;
+    }
+    if (degrees < item.min) {
+      return item.min;
+    }
 
-			//on Mouse release	
-			document.addEventListener('mouseup', e => 
-			{
-				if (item.mouseIsDown===true){
-					item.parentNode.classList.remove('hideTooltip');
-					item.mouseIsDown = false;
-					
-					// Only blur once, not twice - consolidate the logic
-					if (item.mouseIsMoving===true)
-					{
-						item.mouseIsMoving = false;
-						item.dispatchEvent(new Event('change'));
-						item.blur(); // Single blur call
-					}
-					else
-					{
-						item.blur();
-					}
-				}
+    return degrees;
+  }
 
-			})
+  function interpretRotation(item) {
+    if (DECIMAL_DEGREE_VALUE.test(item.value)) {
+      item.value = parseInt(item.value) + item.unit;
+      return;
+    }
+    if (RADIAN_VALUE.test(item.value)) {
+      item.value = clampedDegrees(item, toDegrees(parseFloat(item.value))) + item.unit;
+      return;
+    }
 
-			//right click
-			item.addEventListener('contextmenu', e =>
-			{
-				item.preventDefault();
-			}, false)
-		})
+    item.value = 0 + item.unit;
+  }
 
-		// F length and FOV focusin disable each other until focusout.
-		document.querySelector('#fov').addEventListener('focusin', event =>
-		{
-			document.querySelector('#fLength').classList.add('disabled');
-		})
-		
-		document.querySelector('#fov').addEventListener('focusout', event =>
-		{
-			document.querySelector('#fLength').classList.remove('disabled');
-		})
+  // Strategy per input: how a typed value reads.
+  const interpreters = {
+    fx: (item) => interpretFocus(item, GridzPanel.state.canvas.w),
+    fy: (item) => interpretFocus(item, GridzPanel.state.canvas.h),
+    fov: interpretFov,
+    fLength: interpretFocalLength,
+    rx: interpretRotation,
+    ry: interpretRotation,
+    rz: interpretRotation,
+  };
 
-		document.querySelector('#fLength').addEventListener('focusin', event =>
-		{
-			document.querySelector('#fov').classList.add('disabled');
-		})
+  function interpretValue(item) {
+    if (DIGITS_ONLY.test(item.value)) {
+      item.value = parseInt(item.value) + item.unit;
+    } else if (interpreters[item.id]) {
+      interpreters[item.id](item);
+    }
 
-		document.querySelector('#fLength').addEventListener('focusout', event =>
-		{
-			document.querySelector('#fov').classList.remove('disabled');
-		})
-	}
+    item.value = parseInt(item.value) + item.unit;
+  }
 
+  function fireEvent(item) {
+    item.dispatchEvent(new CustomEvent('fire'));
+  }
+
+  // Scrubbing past either end of an .infinite input (angles) comes back in
+  // from the other end.
+  function wrapIntoRange(item, value) {
+    let wrapped = value;
+    while (item.max && wrapped > item.max) {
+      wrapped = parseInt(wrapped) - item.range;
+    }
+    while (item.max && wrapped < item.min) {
+      wrapped = parseInt(wrapped) + item.range;
+    }
+
+    return wrapped;
+  }
+
+  function clampIntoRange(item, value) {
+    if (item.max && value > item.max) {
+      return item.max;
+    }
+    if (item.min && value < item.min) {
+      return item.min;
+    }
+
+    return value;
+  }
+
+  function scrubbedValue(item, clientX) {
+    const value = item.mouseDownValue + (clientX - item.mouseDownX) * item.step;
+    if (item.classList.contains('infinite')) {
+      return wrapIntoRange(item, value);
+    }
+
+    return clampIntoRange(item, value);
+  }
+
+  function onScrub(item, event) {
+    if (item.isMouseDown !== true) {
+      return;
+    }
+
+    item.parentNode.classList.add('hideTooltip');
+    item.focus();
+    item.classList.add('isMoving');
+    item.isMouseMoving = true;
+    item.value = scrubbedValue(item, event.clientX) + item.unit;
+    item.dispatchEvent(new Event('change'));
+  }
+
+  function onScrubEnd(item) {
+    if (item.isMouseDown !== true) {
+      return;
+    }
+
+    item.parentNode.classList.remove('hideTooltip');
+    item.isMouseDown = false;
+    if (item.isMouseMoving === true) {
+      item.isMouseMoving = false;
+      item.dispatchEvent(new Event('change'));
+    }
+    item.blur();
+  }
+
+  function setUpState(item) {
+    item.isMouseDown = false;
+    item.isMouseMoving = false;
+    item.mouseDownX = 0;
+    item.mouseDownValue = 0;
+    item.step = 1;
+    item.min = item.getAttribute('min') || {};
+    item.max = item.getAttribute('max') || {};
+    item.range = parseInt(item.max) - parseInt(item.min);
+    item.unit = item.getAttribute('unit') || {};
+    item.value = item.value + item.unit;
+  }
+
+  function listenForTyping(item) {
+    item.addEventListener('keypress', (event) => {
+      if (!allowedChars(item).test(event.key)) {
+        event.preventDefault();
+      }
+    });
+    item.addEventListener('click', () => {
+      if (item.isMouseMoving === false) {
+        item.select();
+      }
+      item.isMouseMoving = false;
+      item.classList.remove('isMoving');
+    });
+    item.addEventListener('focusin', () => item.select());
+    item.addEventListener('focusout', () => {
+      interpretValue(item);
+      fireEvent(item);
+    });
+    item.addEventListener('keydown', (event) => {
+      if (event.keyCode === ENTER_KEY) {
+        item.blur();
+      }
+    });
+    item.addEventListener('change', () => {
+      const value = parseInt(item.value);
+      const clamped = clampIntoRange(item, value);
+      if (clamped === value || isNaN(value)) {
+        return;
+      }
+
+      item.value = clamped + item.unit;
+    });
+  }
+
+  function listenForScrubbing(item) {
+    item.addEventListener('mousedown', (event) => {
+      item.isMouseDown = true;
+      item.mouseDownX = event.clientX;
+      item.mouseDownValue = parseInt(item.value);
+      event.preventDefault();
+    });
+    document.addEventListener('mousemove', (event) => onScrub(item, event));
+    document.addEventListener('mouseup', () => onScrubEnd(item));
+    item.addEventListener('contextmenu', (event) => event.preventDefault(), false);
+  }
+
+  // Field of view and focal length are one value: while one is edited, the
+  // other is greyed out.
+  function linkFovAndFocalLength() {
+    const pairs = [['#fov', '#fLength'], ['#fLength', '#fov']];
+    pairs.forEach(([edited, other]) => {
+      document.querySelector(edited).addEventListener('focusin', () => {
+        document.querySelector(other).classList.add('disabled');
+      });
+      document.querySelector(edited).addEventListener('focusout', () => {
+        document.querySelector(other).classList.remove('disabled');
+      });
+    });
+  }
+
+  function init() {
+    document.querySelectorAll('.numInput').forEach((item) => {
+      setUpState(item);
+      listenForTyping(item);
+      listenForScrubbing(item);
+    });
+    linkFovAndFocalLength();
+  }
+
+  return { init };
+}());

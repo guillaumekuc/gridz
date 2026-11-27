@@ -1,0 +1,309 @@
+// Gridz geometry: the camera (focus, field of view, three rotations) and its
+// three vanishing points, both ways. No Photoshop calls and ES3 only, so the
+// same file runs in ExtendScript, in Node (tests) and in later hosts.
+// Maths: docs/ in the repo.
+/* exported Gridz */
+var Gridz = Gridz || {};
+
+Gridz.geometry = (function () {
+  // 0.01°: angles this close count as equal (a vanishing point at the focus
+  // or at infinity). After a Grab they come from atan, never exactly 0 or 90°.
+  var ANGLE_EPSILON = 0.01 * Math.PI / 180;
+  var NEAR_ZERO_EPSILON = 0.0001;
+  // cos(90°) is 6e-17, not 0: below this a rotation term is a rounding left-over.
+  var NEGLIGIBLE_FACTOR = 1e-9;
+
+  function toRadians(degrees) {
+    return degrees * Math.PI / 180;
+  }
+
+  function toDegrees(radians) {
+    return radians * 180 / Math.PI;
+  }
+
+  // ExtendScript (ES3) has no Math.sign.
+  function signOf(value) {
+    return ((value > 0) - (value < 0)) || +value;
+  }
+
+  function isAngle(angle, target) {
+    return Math.abs(angle - target) < ANGLE_EPSILON;
+  }
+
+  function isHalfTurn(angle) {
+    return isAngle(angle, Math.PI) || isAngle(angle, -Math.PI);
+  }
+
+  function isNearZero(value) {
+    return Math.abs(value) < NEAR_ZERO_EPSILON;
+  }
+
+  // rx and rx ± 180° give the same grid: keep the one closest to the previous
+  // value, within ±180°.
+  function nearestHalfTurn(angle, previous) {
+    var result = angle;
+    while (result - previous > Math.PI / 2) {
+      result -= Math.PI;
+    }
+    while (result - previous < -Math.PI / 2) {
+      result += Math.PI;
+    }
+    if (result > Math.PI + ANGLE_EPSILON) {
+      result -= 2 * Math.PI;
+    }
+    if (result < -Math.PI - ANGLE_EPSILON) {
+      result += 2 * Math.PI;
+    }
+
+    return result;
+  }
+
+  function wrapToHalfTurn(angle) {
+    var result = angle;
+    while (result > Math.PI || result < -Math.PI) {
+      if (result > Math.PI) {
+        result -= 2 * Math.PI;
+      }
+      if (result < -Math.PI) {
+        result += 2 * Math.PI;
+      }
+    }
+
+    return result;
+  }
+
+  // Half the canvas along the axis the field of view is measured on.
+  function canvasUnitFor(canvas, axis) {
+    if (axis === 'h') {
+      return (1 / 2) * canvas.width;
+    }
+    if (axis === 'v') {
+      return (1 / 2) * canvas.height;
+    }
+    if (axis === 'k') {
+      return Math.round((1 / 2) * Math.sqrt(
+        Math.pow(canvas.height, 2) + Math.pow(canvas.width, 2)
+      ));
+    }
+
+    return undefined;
+  }
+
+  // Radius of the 90° circle, in pixels: the focal distance.
+  function radiusFor(fovRadians, canvasUnit) {
+    var radiusInCanvasUnits = 1 / (Math.tan((1 / 2) * fovRadians));
+
+    return radiusInCanvasUnits * canvasUnit;
+  }
+
+  function sumIgnoringNegligible(terms) {
+    var sum = 0;
+    var termIndex;
+    for (termIndex = 0; termIndex < terms.length; termIndex++) {
+      if (Math.abs(terms[termIndex].factor) > NEGLIGIBLE_FACTOR) {
+        sum += terms[termIndex].factor * terms[termIndex].value;
+      }
+    }
+
+    return sum;
+  }
+
+  // A vanishing point at infinity is stored as ±Infinity coordinates. Turning
+  // it back would give Infinity - Infinity (NaN): drop the terms whose factor
+  // is only a rounding left-over, so the direction survives.
+  function rotateInfinite(offset, cosine, sine) {
+    return {
+      x: sumIgnoringNegligible([
+        { factor: cosine, value: offset.x },
+        { factor: -sine, value: offset.y }
+      ]),
+      y: sumIgnoringNegligible([
+        { factor: sine, value: offset.x },
+        { factor: cosine, value: offset.y }
+      ])
+    };
+  }
+
+  // The point in the camera's frame: origin at the focus, turned back by rz.
+  function toCameraFrame(point, focus, rotationZ) {
+    var offset = { x: point.x - focus.x, y: point.y - focus.y };
+    var cosine = Math.cos(-rotationZ);
+    var sine = Math.sin(-rotationZ);
+    if (!isFinite(offset.x) || !isFinite(offset.y)) {
+      return rotateInfinite(offset, cosine, sine);
+    }
+
+    return {
+      x: cosine * offset.x - sine * offset.y,
+      y: sine * offset.x + cosine * offset.y
+    };
+  }
+
+  // Signed distances from the focus along the horizon (left, right) and the
+  // vertical (top), in radii.
+  function leftDistance(rotationY) {
+    if (isAngle(rotationY, 0)) {
+      return -Infinity;
+    }
+    if (isHalfTurn(rotationY)) {
+      return Infinity;
+    }
+
+    return Math.tan(rotationY - Math.PI / 2);
+  }
+
+  function topDistance(rotationX) {
+    if (isAngle(rotationX, 0)) {
+      return -Infinity;
+    }
+    if (isHalfTurn(rotationX)) {
+      return Infinity;
+    }
+
+    return Math.tan(rotationX - Math.PI / 2);
+  }
+
+  function rightDistance(rotationY) {
+    if (isAngle(rotationY, Math.PI / 2)) {
+      return Infinity;
+    }
+    if (isAngle(rotationY, -Math.PI / 2)) {
+      return -Infinity;
+    }
+
+    return Math.tan(rotationY);
+  }
+
+  // A vanishing point at the focus (distance 0 × infinite radius) is NaN.
+  function roundedOrFocus(value, focusValue) {
+    var rounded = Math.round(value);
+    if (isNaN(rounded)) {
+      return focusValue;
+    }
+
+    return rounded;
+  }
+
+  function alongHorizon(focus, distance, frame) {
+    return {
+      x: roundedOrFocus(
+        focus.x + distance * Math.cos(frame.rotationZ) * frame.radius,
+        focus.x
+      ),
+      y: roundedOrFocus(
+        focus.y + distance * Math.sin(frame.rotationZ) * frame.radius,
+        focus.y
+      )
+    };
+  }
+
+  function alongVertical(focus, distance, frame) {
+    return {
+      x: roundedOrFocus(
+        focus.x - distance * Math.sin(frame.rotationZ) * frame.radius,
+        focus.x
+      ),
+      y: roundedOrFocus(
+        focus.y + distance * Math.cos(frame.rotationZ) * frame.radius,
+        focus.y
+      )
+    };
+  }
+
+  // camera: { focus: {x, y}, fovRadians, rotation: {x, y, z} } in radians.
+  function vanishingPoints(camera, canvasUnit) {
+    var frame = {
+      radius: radiusFor(camera.fovRadians, canvasUnit),
+      rotationZ: camera.rotation.z
+    };
+    var focus = camera.focus;
+
+    return {
+      radius: frame.radius,
+      focus: { x: focus.x, y: focus.y },
+      left: alongHorizon(focus, leftDistance(camera.rotation.y), frame),
+      top: alongVertical(focus, topDistance(camera.rotation.x), frame),
+      right: alongHorizon(focus, rightDistance(camera.rotation.y), frame)
+    };
+  }
+
+  // rz from the horizon through the left and right vanishing points, over the
+  // full turn: the right point left of the focus means the grid is upside down.
+  function horizonRotation(points, slope) {
+    var rotationZ = Math.atan(slope);
+    var isRightBehind = points.right.x < points.focus.x;
+    if (isRightBehind && points.right.y > points.focus.y) {
+      return rotationZ + Math.PI;
+    }
+    if (isRightBehind && points.right.y < points.focus.y) {
+      return rotationZ - Math.PI;
+    }
+
+    return rotationZ;
+  }
+
+  // Distances of the three vanishing points to the focus, in pixels, in the
+  // camera's frame.
+  function frameDistances(points, rotationZ) {
+    return {
+      left: toCameraFrame(points.left, points.focus, rotationZ).x,
+      top: toCameraFrame(points.top, points.focus, rotationZ).y,
+      right: toCameraFrame(points.right, points.focus, rotationZ).x
+    };
+  }
+
+  function rotationYFrom(distances, radius) {
+    var rotationY = Math.atan(distances.left / radius) + Math.PI / 2;
+    if (isNaN(rotationY)) {
+      return Math.atan(distances.right / radius);
+    }
+
+    return rotationY;
+  }
+
+  // The camera back from the points of a drawn grid. previous: the camera the
+  // grid was drawn with (field of view when one point is at infinity, rx).
+  function cameraFromGrid(points, canvasUnit, previous) {
+    var slope = (points.right.y - points.left.y) /
+      (points.right.x - points.left.x) || 0;
+    var rotationZ = horizonRotation(points, slope);
+    var distances = frameDistances(points, rotationZ);
+    var radius = Math.sqrt(Math.abs(distances.left * distances.right)) ||
+      (canvasUnit / Math.tan(previous.fovRadians / 2)) || canvasUnit;
+    var safeUnit = isNearZero(canvasUnit) ? 1 : canvasUnit;
+
+    return {
+      canvasUnit: safeUnit,
+      focus: { x: points.focus.x, y: points.focus.y },
+      fovRadians: 2 * Math.atan(1 / (radius / safeUnit)),
+      rotation: {
+        x: nearestHalfTurn(
+          Math.atan(distances.top / radius) + Math.PI / 2,
+          previous.rotation.x || 0
+        ),
+        y: rotationYFrom(distances, radius),
+        z: rotationZ
+      }
+    };
+  }
+
+  return {
+    ANGLE_EPSILON: ANGLE_EPSILON,
+    NEAR_ZERO_EPSILON: NEAR_ZERO_EPSILON,
+    toRadians: toRadians,
+    toDegrees: toDegrees,
+    signOf: signOf,
+    isAngle: isAngle,
+    isHalfTurn: isHalfTurn,
+    isNearZero: isNearZero,
+    nearestHalfTurn: nearestHalfTurn,
+    wrapToHalfTurn: wrapToHalfTurn,
+    canvasUnitFor: canvasUnitFor,
+    radiusFor: radiusFor,
+    toCameraFrame: toCameraFrame,
+    vanishingPoints: vanishingPoints,
+    horizonRotation: horizonRotation,
+    frameDistances: frameDistances,
+    cameraFromGrid: cameraFromGrid
+  };
+}());

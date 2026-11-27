@@ -1,0 +1,73 @@
+// Golden test of the host: given the recorded output of the original
+// hostScript.jsx, the current one must draw the same grids, after a panel
+// update, a Grab and a Perspective Match. Run with --record to rewrite
+// expected.json (only when a change is intended).
+const fileSystem = require('fs');
+const path = require('path');
+const virtualMachine = require('vm');
+const assert = require('assert');
+const photoshopStub = require('./photoshopStub.js');
+const scenarios = require('./scenarios.js');
+const hostSource = require('./hostSource.js');
+const hostCalls = require('./hostCalls.js');
+const userPaths = require('./userPaths.js');
+
+const expectedFile = path.join(__dirname, 'expected.json');
+const runners = { grid: runGrid, grab: runGrab, match: runMatch };
+
+function drawGrid(scenario, context) {
+  virtualMachine.runInContext(hostCalls.setRayCount(scenario.rayCount), context);
+  virtualMachine.runInContext(hostCalls.receiveVars(scenario.vars), context);
+  virtualMachine.runInContext(hostCalls.drawGrid, context);
+}
+
+function runGrid(scenario, context) {
+  drawGrid(scenario, context);
+  virtualMachine.runInContext(hostCalls.fetchFromPath, context);
+}
+
+function runGrab(scenario, context, stub) {
+  drawGrid(scenario, context);
+  virtualMachine.runInContext(hostCalls.grabInit, context);
+  userPaths.moveGrabHandles(stub.globals.app, scenario.move);
+  virtualMachine.runInContext(hostCalls.receiveVars(scenario.vars), context);
+  virtualMachine.runInContext(hostCalls.grab, context);
+}
+
+function runMatch(scenario, context, stub) {
+  drawGrid(scenario, context);
+  userPaths.addMatchPaths(stub.globals.app, scenario.input);
+  virtualMachine.runInContext(hostCalls.perspectiveMatch, context);
+}
+
+function runScenario(scenario, source) {
+  const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
+  const context = virtualMachine.createContext(stub.globals);
+  virtualMachine.runInContext(source, context);
+  runners[scenario.kind](scenario, context, stub);
+
+  return JSON.parse(JSON.stringify(stub.recorded));
+}
+
+function runAll() {
+  const source = hostSource.readHostSource();
+
+  return scenarios
+    .buildScenarios()
+    .map((scenario) => runScenario(scenario, source));
+}
+
+function main() {
+  const actual = runAll();
+  if (process.argv.includes('--record')) {
+    fileSystem.writeFileSync(expectedFile, JSON.stringify(actual));
+    console.log(`golden: recorded ${actual.length} scenarios`);
+    return;
+  }
+
+  const expected = JSON.parse(fileSystem.readFileSync(expectedFile, 'utf8'));
+  assert.deepStrictEqual(actual, expected);
+  console.log(`golden: ${actual.length} scenarios match`);
+}
+
+main();
