@@ -39,32 +39,31 @@ Adobe Application → ExtendScript → CSXSEvent → JavaScript → UI Update
 ## Project Structure
 
 ```
-com.guillaumekuc.gridz/
-├── Client/                    # Frontend panel UI
-│   ├── css/                  # Stylesheets (theme-aware)
-│   │   ├── stylesheet.css    # Base styles
-│   │   ├── dark.css          # Dark theme
-│   │   ├── darkest.css       # Darkest theme
-│   │   ├── light.css         # Light theme
-│   │   └── lightest.css      # Lightest theme
-│   ├── icons/                # Extension icons and SVG assets
-│   ├── js/                   # Client-side JavaScript
-│   │   ├── main.js           # Bundled entry point (includes all modules)
-│   │   ├── CSInterface.js    # Adobe CEP communication library
-│   │   ├── controller.js     # Main application controller
-│   │   ├── model.js          # Data model and business logic
-│   │   ├── UI.js             # UI event handlers and interactions
-│   │   ├── numInput.js       # Custom numeric input with drag-to-scrub
-│   │   ├── themeManager.js   # Theme detection and application
-│   │   └── settingsController.js # Settings management (unused)
-│   └── index.html            # Main panel HTML
-├── CSXS/                     # CEP manifest
-│   └── manifest.xml          # Extension configuration
-└── Host/                     # Host-side ExtendScript files
-    ├── hostScript.jsx       # Main host script (grid generation logic)
-    ├── [Gridz] Grab.jsx     # Shortcut script for grab mode
-    ├── [Gridz] Grid to new layer.jsx  # Shortcut script for printing
-    └── [Gridz] Toggle grid visibility.jsx  # Shortcut script for visibility
+gridz/                          # repo
+├── core/                       # the maths: no Photoshop calls, ES3, tested in Node
+│   ├── geometry.js             # camera <-> vanishing points, both ways
+│   ├── rays.js                 # grid lines: fan from a point, or parallel (Strategy)
+│   └── solve.js                # Perspective Match and Grab
+├── com.guillaumekuc.gridz/     # the CEP extension (this folder)
+│   ├── Client/                 # panel UI
+│   │   ├── css/                # base styles + four Photoshop themes
+│   │   ├── js/
+│   │   │   ├── CSInterface.js  # Adobe's CEP library
+│   │   │   ├── themeManager.js # GridzPanel.theme
+│   │   │   ├── numInput.js     # GridzPanel.numInput: typed and scrubbed values
+│   │   │   ├── UI.js           # GridzPanel.ui: tabs, switches, locks, flyout
+│   │   │   ├── model.js        # GridzPanel.model / .state: values, host calls, cookies
+│   │   │   └── controller.js   # entry point: wiring
+│   │   └── index.html
+│   ├── CSXS/manifest.xml
+│   └── Host/
+│       ├── gridz.jsx           # Gridz facade: the panel's entry points, camera state
+│       ├── photoshop.jsx       # adapter: paths, tools, events, print layer
+│       ├── hostScript.jsx      # BUILT from the two above + core/ (npm run build)
+│       └── [Gridz] *.jsx       # menu scripts for shortcuts
+├── build/buildHost.js
+├── test/golden/                # host recorded against the original, Photoshop stubbed
+└── test/core/                  # unit tests of core/
 ```
 
 ## How It Works
@@ -150,9 +149,6 @@ Main panel structure with two tabs:
 - **Settings Tab:** Manual grid parameter inputs
 - **Persp. Match Tab:** Vanishing point input interface
 
-#### `js/main.js`
-Bundled JavaScript file containing all modules (CSInterface, themeManager, numInput, UI, model, controller).
-
 #### `js/controller.js`
 Main application controller that:
 - Initializes the extension
@@ -196,30 +192,19 @@ Adobe CEP communication library (standard Adobe library for CEP extensions).
 
 ### Host-Side Files
 
-#### `Host/hostScript.jsx`
-Main ExtendScript file containing:
+#### `Host/gridz.jsx` (built into `Host/hostScript.jsx`)
+The one host global, `Gridz`, called by the panel through `evalScript('Gridz.update()')`:
+- Grid: `receiveVars(vars)`, `setFovAxis(axis)`, `setRayCount(n)`, `getCanvas()`, `construct()`, `update()`, `fetchFromPath()`, `deleteGrid()`, `gridCheck()`
+- Perspective Match: `selectMatchPath('lVP'|'tVP'|'rVP')`, `clearMatchPath(side)`, `deselectMatchPaths()`, `perspectiveMatch()`, `deleteVPs()`
+- Grab: `grabInit()`, `grab()`
+- Tools: `storeTool()`, `selectTool(name)`, `restoreTool()`, `forgetTool()`
+- Other: `printGrid()`, `hideGrid()`, `revealGrid()`, `setResolution()`, `sendDocId()`
 
-**Core Functions:**
-- `construct()`: Generates the perspective grid path item
-- `update()`: Updates existing grid
-- `calculatePointCoordinates()`: Calculates vanishing point positions
-- `rayTracing()`: Emits rays from finite vanishing points
-- `paralellRaysTracing()`: Draws parallel lines for infinite vanishing points
+#### `Host/photoshop.jsx`
+Adapter to the Photoshop DOM: points and segments in, `PathPointInfo`/`SubPathInfo`, Action Manager descriptors and `CSXSEvent`s out.
 
-**Perspective Match:**
-- `perspectiveMatch()`: Calculates grid from user-drawn vanishing points
-- `lVPMatch()`, `rVPMatch()`, `tVPMatch()`: Select/create VP path items
-- `findPoint()`: Extracts point from path item or calculates intersection
-
-**Grab Mode:**
-- `grabInit()`: Creates grab handles path item
-- `grab()`: Processes point movement and recalculates grid
-
-**Utilities:**
-- `printGrid()`: Converts path to shape layer
-- `hideGrid()`/`revealGrid()`: Grid visibility control
-- `deleteGrid()`: Removes grid path item
-- `gridCheck()`: Checks if grid exists in document
+#### `core/*.js`
+Plain functions on `Gridz.geometry`, `Gridz.rays`, `Gridz.solve`. Maths: `docs/`.
 
 #### `Host/[Gridz] *.jsx`
 Shortcut scripts that can be bound to keyboard shortcuts:
@@ -267,13 +252,10 @@ CEP extension manifest defining:
 
 2. **Development Setup:**
    - Place extension in CEP extensions folder
-   - Enable debug mode in `controller.js`:
-     ```javascript
-     var debugState = true;  // Enable console logging
-     var inspectButton = true;  // Show inspect button
-     ```
+   - Enable debug mode in `controller.js`: `GridzPanel.settings.isDebugging = true`
 
 3. **Testing:**
+   - `npm run check` (see Code Organization)
    - Use Adobe CEP Developer Tools for debugging
    - Check browser console for client-side errors
    - Check ExtendScript Toolkit for host-side errors
@@ -403,36 +385,18 @@ The grid is stored as a single path item with multiple sub-paths:
 
 ### Debugging
 
-Enable debug mode in `controller.js`:
-```javascript
-var debugState = true;      // Console logging
-var alertMode = false;      // Alert popups (use sparingly)
-var inspectButton = true;   // Show debug button
-```
+In `controller.js`, `GridzPanel.settings`: `isDebugging` (console), `isAlerting` (alert popups), `isInspectButtonShown`.
 
 ### Code Organization
 
-- **Separation of Concerns:**
-  - `UI.js`: Presentation layer
-  - `model.js`: Business logic and data
-  - `controller.js`: Coordination
-  - `hostScript.jsx`: Adobe API interaction
+- `npm install`, then `npm run check`: host build is current, golden + unit tests, style check (Coding QC rules, `eslint.config.js` and `style/`). `npm run hooks` once per checkout: the check runs before every merge into `main`.
+- Edit `Host/gridz.jsx`, `Host/photoshop.jsx` or `core/`, then `npm run build`: Photoshop loads only `Host/hostScript.jsx`.
+- One global per side: `Gridz` (host), `GridzPanel` (panel).
+- Patterns: Facade (`Gridz`), Adapter (`Gridz.photoshop`), Strategy (ray tracing per vanishing point; typed-value parsing per input), Observer (CSXS events, Photoshop theme changes).
 
 ### Extending Functionality
 
-**Adding New Parameters:**
-1. Add input field in `index.html`
-2. Add variable in `model.js`
-3. Update `storeVars()` and `sendVars()`
-4. Add calculation in `hostScript.jsx`
-5. Update `fetchFromPath()` if needed
-
-**Adding New Features:**
-1. Create UI element
-2. Add event handler in `UI.js` or `controller.js`
-3. Add model logic in `model.js`
-4. Add host function in `hostScript.jsx`
-5. Wire up communication
+New parameter: input in `index.html` → `storeVars()`/`sendVars()` in `model.js` → `receiveVars()` in `Host/gridz.jsx` → the maths in `core/` (with a unit test) → `fetchFromPath()` if it reads back.
 
 ### Known Limitations
 
