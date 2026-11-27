@@ -20,6 +20,9 @@ GridzPanel.model = (function () {
   const FOV_AXIS_BY_CLASS = { a: 'h', b: 'v', c: 'k' };
   const MATCH_IDS = ['LVP', 'RVP', 'TVP'];
   const LEADING_SPACES = /^ +/;
+  // Host events carry comma-separated values in this order.
+  const CAMERA_FIELDS = ['fx', 'fy', 'fov', 'rx', 'ry', 'rz', 'axis', 'height', 'width'];
+  const CANVAS_FIELDS = ['width', 'height'];
   const state = GridzPanel.state;
   const focus = { x: unitOf('#fx'), y: unitOf('#fy') };
   const fov = { axis: 'h', unit: inputUnit('#fov') };
@@ -256,20 +259,29 @@ GridzPanel.model = (function () {
     element('#settingsBtn').classList.add('active');
   }
 
-  // The host's [fx, fy, fov, rx, ry, rz, axis, height, width].
+  function toNamedFields(data, fields) {
+    const values = String(data).split(',');
+    const named = {};
+    fields.forEach((field, position) => {
+      named[field] = values[position];
+    });
+
+    return named;
+  }
+
   function displayVarArray(event) {
     debug('varArray received');
     host().removeEventListener('varArray', displayVarArray);
-    const values = event.data.split(',');
-    focus.x.px = parseInt(values[0]);
-    focus.y.px = parseInt(values[1]);
-    fov.deg = parseInt(values[2]);
-    rotation.x.deg = parseInt(values[3]);
-    rotation.y.deg = parseInt(values[4]);
-    rotation.z.deg = parseInt(values[5]);
-    fov.axis = values[6];
-    state.canvas.h = values[7];
-    state.canvas.w = values[8];
+    const camera = toNamedFields(event.data, CAMERA_FIELDS);
+    focus.x.px = parseInt(camera.fx);
+    focus.y.px = parseInt(camera.fy);
+    fov.deg = parseInt(camera.fov);
+    rotation.x.deg = parseInt(camera.rx);
+    rotation.y.deg = parseInt(camera.ry);
+    rotation.z.deg = parseInt(camera.rz);
+    fov.axis = camera.axis;
+    state.canvas.h = camera.height;
+    state.canvas.w = camera.width;
     showValues();
     showSettingsTab();
   }
@@ -326,9 +338,9 @@ GridzPanel.model = (function () {
   function setDefaultValues(event) {
     debug('setting default values');
     host().removeEventListener('canvasArray', setDefaultValues);
-    const values = event.data.split(',');
-    state.canvas.w = parseInt(values[0]);
-    state.canvas.h = parseInt(values[1]);
+    const canvas = toNamedFields(event.data, CANVAS_FIELDS);
+    state.canvas.w = parseInt(canvas.width);
+    state.canvas.h = parseInt(canvas.height);
     focus.x.px = Math.round(state.canvas.w / 2);
     focus.y.px = Math.round(state.canvas.h / 2);
     fov.deg = DEFAULT_FOV_DEG;
