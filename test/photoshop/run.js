@@ -1,0 +1,76 @@
+// Golden test in a live Photoshop 2023: every golden scenario replayed on a
+// real document through COM, its paths and alerts compared with the Node
+// stub's. Needs Photoshop free (a modal dialog blocks COM).
+//   node test/photoshop/run.js          run in Photoshop
+//   node test/photoshop/run.js --stub   run harness.jsx against the stub (self-test, no Photoshop)
+//   --only <n>                          first n scenarios
+const fileSystem = require('fs');
+const path = require('path');
+const childProcess = require('child_process');
+const scenarios = require('../golden/scenarios.js');
+const hostSource = require('../golden/hostSource.js');
+const scenarioSteps = require('./scenarioSteps.js');
+const compare = require('./compare.js');
+const stubPhotoshop = require('./stubPhotoshop.js');
+
+const outFolder = path.join(__dirname, 'out');
+const harnessFile = path.join(__dirname, 'harness.jsx');
+const bridgeFile = path.join(__dirname, 'photoshop.ps1');
+const BACKSLASH = /\\/g;
+const hostFile = path.join(__dirname, '..', '..', 'com.guillaumekuc.gridz', 'Host', 'hostScript.jsx');
+
+function optionValue(name) {
+  const index = process.argv.indexOf(name);
+
+  return index === -1 ? undefined : process.argv[index + 1];
+}
+
+function buildAll() {
+  const source = hostSource.readHostSource();
+  const count = Number(optionValue('--only') ?? Infinity);
+
+  return scenarios
+    .buildScenarios()
+    .slice(0, count)
+    .map((scenario, index) => scenarioSteps.buildScenario(scenario, source, index));
+}
+
+// The script Photoshop runs: the scenarios as a literal, then the harness.
+function writeRunScript(built) {
+  const input = {
+    hostFile: hostFile.replace(BACKSLASH, '/'),
+    scenarios: built.map(({ id, canvas, steps }) => ({ id, canvas, steps })),
+  };
+  const script = `var GRIDZ_TEST = ${JSON.stringify(input)};\n${fileSystem.readFileSync(harnessFile, 'utf8')}`;
+  const runFile = path.join(outFolder, 'run.jsx');
+  fileSystem.mkdirSync(outFolder, { recursive: true });
+  fileSystem.writeFileSync(runFile, script);
+
+  return runFile;
+}
+
+function runInPhotoshop(runFile) {
+  const output = childProcess.execFileSync(
+    'powershell',
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', bridgeFile, runFile],
+    { encoding: 'utf8', maxBuffer: 1 << 28 },
+  );
+
+  return JSON.parse(output);
+}
+
+function main() {
+  const built = buildAll();
+  const runFile = writeRunScript(built);
+  const isStub = process.argv.includes('--stub');
+  const results = isStub ? stubPhotoshop.runHarness(runFile) : runInPhotoshop(runFile);
+  const report = compare.compareAll(built, results);
+  fileSystem.writeFileSync(path.join(outFolder, 'report.json'), JSON.stringify(report, null, 2));
+  console.log(`photoshop${isStub ? ' (stub)' : ''}: ${report.passed}/${report.total} scenarios match`);
+  for (const failure of report.failures.slice(0, 10)) {
+    console.log(`  ${failure.id}: ${failure.reason}`);
+  }
+  process.exitCode = report.failures.length > 0 ? 1 : 0;
+}
+
+main();
