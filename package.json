@@ -1,0 +1,17 @@
+{
+  "name": "gridz",
+  "version": "1.0.0",
+  "description": "Gridz: dev tooling (style check, tests)",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node test/golden/run.js",
+    "check:style": "eslint .",
+    "check:style:summary": "node style/summary.js",
+    "check": "npm test && npm run check:style"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0"
+  }
+}
