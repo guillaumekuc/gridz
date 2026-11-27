@@ -1,0 +1,183 @@
+// Runs in Photoshop (DoJavaScriptFile, main engine): replays the golden
+// scenarios on real documents and returns what each one left, as JSON.
+// run.js writes the scenarios and the host script path in front of this file
+// (GRIDZ_TEST = { hostFile, scenarios }). ES3: no JSON, no Array.map.
+(function runGoldenInPhotoshop(testInput) {
+  var BACKSLASH = /\\/g;
+  var DOUBLE_QUOTE = /"/g;
+  var NEW_LINE = /\n/g;
+  var CARRIAGE_RETURN = /\r/g;
+  var alerts = [];
+
+  // An alert opens a modal dialog, which blocks COM: recorded instead.
+  function recordAlert(message) {
+    alerts.push(String(message));
+  }
+
+  function quote(text) {
+    return '"' + String(text).replace(BACKSLASH, '\\\\').replace(DOUBLE_QUOTE, '\\"')
+      .replace(NEW_LINE, '\\n').replace(CARRIAGE_RETURN, '\\r') + '"';
+  }
+
+  function toJson(value) {
+    var parts = [];
+    var key;
+    if (value === null || value === undefined) {
+      return 'null';
+    }
+    // Handles of a vanishing point at infinity sit at ±Infinity: kept as text.
+    if (typeof value === 'number') {
+      return isFinite(value) ? String(value) : quote(value);
+    }
+    if (typeof value === 'boolean') {
+      return String(value);
+    }
+    if (typeof value === 'string') {
+      return quote(value);
+    }
+    if (Object.prototype.toString.call(value) === '[object Array]') {
+      for (key = 0; key < value.length; key++) {
+        parts.push(toJson(value[key]));
+      }
+      return '[' + parts.join(',') + ']';
+    }
+
+    for (key in value) {
+      if (value.hasOwnProperty(key)) {
+        parts.push(quote(key) + ':' + toJson(value[key]));
+      }
+    }
+
+    return '{' + parts.join(',') + '}';
+  }
+
+  function pointInfo(anchor) {
+    var point = new PathPointInfo();
+    point.kind = PointKind.CORNERPOINT;
+    point.anchor = anchor;
+    point.leftDirection = anchor;
+    point.rightDirection = anchor;
+
+    return point;
+  }
+
+  function subPathInfo(anchors) {
+    var subPath = new SubPathInfo();
+    var points = [];
+    var index;
+    for (index = 0; index < anchors.length; index++) {
+      points.push(pointInfo(anchors[index]));
+    }
+    subPath.operation = ShapeOperation.SHAPEADD;
+    subPath.closed = false;
+    subPath.entireSubPath = points;
+
+    return subPath;
+  }
+
+  // What the user draws with the pen tool. A path's points cannot be moved
+  // from a script, so a moved Grab handle is the path drawn again.
+  function drawUserPath(name, subPaths) {
+    var infos = [];
+    var index;
+    for (index = 0; index < subPaths.length; index++) {
+      infos.push(subPathInfo(subPaths[index]));
+    }
+    try {
+      app.activeDocument.pathItems.getByName(name).remove();
+    } catch (missing) {
+      // Not drawn yet.
+    }
+
+    app.activeDocument.pathItems.add(name, infos);
+  }
+
+  function readSubPath(subPathItem) {
+    var anchors = [];
+    var index;
+    for (index = 0; index < subPathItem.pathPoints.length; index++) {
+      anchors.push(subPathItem.pathPoints[index].anchor);
+    }
+
+    return anchors;
+  }
+
+  function readPaths(document) {
+    var paths = [];
+    var pathIndex;
+    var subIndex;
+    var subPaths;
+    for (pathIndex = 0; pathIndex < document.pathItems.length; pathIndex++) {
+      subPaths = [];
+      for (subIndex = 0; subIndex < document.pathItems[pathIndex].subPathItems.length; subIndex++) {
+        subPaths.push(readSubPath(document.pathItems[pathIndex].subPathItems[subIndex]));
+      }
+      paths.push({ name: document.pathItems[pathIndex].name, subPaths: subPaths });
+    }
+
+    return paths;
+  }
+
+  function runStep(step) {
+    if (step.call) {
+      eval(step.call);
+      return;
+    }
+
+    drawUserPath(step.path, step.subPaths);
+  }
+
+  function newDocument(canvas) {
+    var rulerUnits = app.preferences.rulerUnits;
+    var document;
+    app.preferences.rulerUnits = Units.PIXELS;
+    try {
+      document = app.documents.add(canvas.width, canvas.height, 72, 'Gridz test', NewDocumentMode.RGB);
+    } finally {
+      app.preferences.rulerUnits = rulerUnits;
+    }
+
+    return document;
+  }
+
+  // Each scenario starts from a fresh host, as each golden one gets a fresh
+  // context.
+  function runScenario(scenario) {
+    var document = newDocument(scenario.canvas);
+    var result = { id: scenario.id };
+    var index;
+    alerts = [];
+    try {
+      $.global.Gridz = undefined;
+      $.evalFile(new File(testInput.hostFile));
+      for (index = 0; index < scenario.steps.length; index++) {
+        runStep(scenario.steps[index]);
+      }
+      result.paths = readPaths(document);
+    } catch (error) {
+      result.error = error.message + ' (line ' + error.line + ')';
+    }
+    result.alerts = alerts;
+    document.close(SaveOptions.DONOTSAVECHANGES);
+
+    return result;
+  }
+
+  function runAll() {
+    var results = [];
+    var shownAlert = $.global.alert;
+    var index;
+    $.global.alert = recordAlert;
+    try {
+      for (index = 0; index < testInput.scenarios.length; index++) {
+        results.push(runScenario(testInput.scenarios[index]));
+      }
+    } finally {
+      $.global.alert = shownAlert;
+    }
+
+    return toJson(results);
+  }
+
+  return runAll();
+}(GRIDZ_TEST));

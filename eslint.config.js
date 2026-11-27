@@ -55,6 +55,7 @@ module.exports = [
   {
     ignores: [
       'node_modules/**',
+      'test/photoshop/out/**',
       'docs/**',
       'style/**',
       'eslint.config.js',
@@ -95,6 +96,20 @@ module.exports = [
       ecmaVersion: 3,
       sourceType: 'script',
       globals: { ...photoshopGlobals, Gridz: 'writable' },
+    },
+    plugins: { style: stylePlugin },
+    rules: glueRules,
+  },
+  {
+    // Run by Photoshop itself (test/photoshop): ExtendScript, like the host.
+    files: ['test/**/*.jsx'],
+    languageOptions: {
+      ecmaVersion: 3,
+      sourceType: 'script',
+      globals: {
+        ...photoshopGlobals, $: 'readonly', File: 'readonly', NewDocumentMode: 'readonly',
+        SaveOptions: 'readonly', GRIDZ_TEST: 'readonly',
+      },
     },
     plugins: { style: stylePlugin },
     rules: glueRules,
