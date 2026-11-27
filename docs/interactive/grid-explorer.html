@@ -49,7 +49,6 @@
     <label>ry <input id="ry" type="range" min="-180" max="180" value="35"><output id="ryO"></output></label>
     <label>rz <input id="rz" type="range" min="-180" max="180" value="0"><output id="rzO"></output></label>
     <div class="row">FoV axis <select id="axis"><option value="h">h: canvas width</option><option value="v">v: canvas height</option><option value="k">k: diagonal</option></select></div>
-    <div class="row">VPs shown <select id="cycle"><option value="top">top: t · l · r</option><option value="right">right: r · t · b</option><option value="bottom">bottom: b · r · l</option><option value="left">left: l · b · t</option></select></div>
     <div class="row">Rays <select id="rays"><option>32</option><option>48</option><option selected>72</option><option>108</option></select></div>
     <div class="row">Canvas <select id="size"><option value="1600x1000">1600 × 1000</option><option value="1000x1000">1000 × 1000</option><option value="1000x1600">1000 × 1600</option></select></div>
     <div class="check"><input id="cons" type="checkbox" checked><label for="cons" style="display:inline;margin:0">Show construction (eye points, radius circle)</label></div>
@@ -78,7 +77,7 @@
   var G = window.GridzMath, $ = function (id) { return document.getElementById(id); };
   var NS = 'http://www.w3.org/2000/svg', svg = $('svg');
   var FILM_K = Math.sqrt(36 * 36 + 24 * 24); // model.js filmFrame.k, mm
-  var s = { w: 1600, h: 1000, fx: 700, fy: 430, fov: 70, axis: 'h', rx: 60, ry: 35, rz: 0, cycle: 'top', rays: 72 };
+  var s = { w: 1600, h: 1000, fx: 700, fy: 430, fov: 70, axis: 'h', rx: 60, ry: 35, rz: 0, rays: 72 };
   var colors = { l: 'var(--l)', r: 'var(--r)', t: 'var(--t)', b: 'var(--b)' };
   var view;
 
@@ -168,7 +167,6 @@
     $(k).addEventListener('input', function () { s[k] = +this.value; draw(); });
   });
   $('axis').addEventListener('change', function () { s.axis = this.value; draw(); });
-  $('cycle').addEventListener('change', function () { s.cycle = this.value; draw(); });
   $('rays').addEventListener('change', function () { s.rays = +this.value; draw(); });
   $('cons').addEventListener('change', draw);
   $('size').addEventListener('change', function () {

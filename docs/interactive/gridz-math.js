@@ -113,8 +113,8 @@
     return out;
   }
 
-  // construct(): which 3 families are drawn, and whether each is a fan or parallels.
-  var CYCLES = { top: ['t', 'l', 'r'], right: ['r', 't', 'b'], bottom: ['b', 'r', 'l'], left: ['l', 'b', 't'] };
+  // construct(): the 3 families drawn (fixed set, bVP never), and whether each is a fan or parallels.
+  var DRAWN = ['t', 'l', 'r'];
   function families(s) {
     var vp = vanishingPoints(s), z = s.rz * D2R, n = s.rays || 72;
     var atInf = {
@@ -125,7 +125,7 @@
     };
     var angle = { l: z, r: z, t: z + Math.PI / 2, b: z + Math.PI / 2 };
     var res = {};
-    CYCLES[s.cycle || 'top'].forEach(function (k) {
+    DRAWN.forEach(function (k) {
       res[k] = atInf[k] || !isFinite(vp[k].x) || !isFinite(vp[k].y)
         ? parallels(angle[k], s.w, s.h, n)
         : fan(vp[k].x, vp[k].y, s.w, s.h, n);
@@ -170,7 +170,7 @@
     return { x: (a * (p3.x - p4.x) - (p1.x - p2.x) * b) / d, y: (a * (p3.y - p4.y) - (p1.y - p2.y) * b) / d };
   }
 
-  // perspectiveMatch(), 'top' cycle: lVP, rVP, tVP -> f, rz, fov, ry, rx.
+  // perspectiveMatch(): lVP, rVP, tVP -> f, rz, fov, ry, rx.
   function match(L, Rv, T, base) {
     var s = Object.assign({}, base);
     var ux = Rv.x - L.x, uy = Rv.y - L.y, len2 = ux * ux + uy * uy;
@@ -193,6 +193,6 @@
   global.GridzMath = {
     canvasUnit: canvasUnit, radius: radius, distances: distances,
     vanishingPoints: vanishingPoints, families: families, fan: fan, parallels: parallels,
-    clipLine: clipLine, grab: grab, nearestHalfTurn: nearestHalfTurn, cross: cross, match: match, CYCLES: CYCLES
+    clipLine: clipLine, grab: grab, nearestHalfTurn: nearestHalfTurn, cross: cross, match: match, DRAWN: DRAWN
   };
 })(this);

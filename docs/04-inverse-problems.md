@@ -30,9 +30,9 @@ Because R is fixed and $d_l d_r = -R^2$, **the partner VP jumps**: drag lVP clos
 
 ## Perspective match
 
-The user draws paths named `lVP [Gridz]`, `rVP [Gridz]`, `tVP [Gridz]`, `bVP [Gridz]`. `checkValid()` accepts one subpath with one point (the VP itself) or two subpaths of two points (two guide lines). Three valid paths are needed, which three depends on the match cycle. Try it: [perspective match](interactive/perspective-match.html). GeoGebra: [05-perspective-match](geogebra/05-perspective-match.ggb).
+The user draws paths named `lVP [Gridz]`, `rVP [Gridz]`, `tVP [Gridz]`. `checkValid()` accepts one subpath with one point (the VP itself) or two subpaths of two points (two guide lines). All three must be valid. Try it: [perspective match](interactive/perspective-match.html). GeoGebra: [05-perspective-match](geogebra/05-perspective-match.ggb).
 
-"top" cycle (others are the same rotated: "right" uses tVP–bVP as the axis and rVP for the foot, etc.):
+Steps:
 
 1. **VPs from guides**, `twoLinesCrossPoint()`: lines in slope/offset form $y = m x + b$, crossing at $x = \frac{b_2 - b_1}{m_1 - m_2}$. Vertical guides are special-cased; parallel guides return no point.
 2. **Horizon** = line lVP–rVP, slope $m$. $r_z = \arctan m$, plus or minus 180° when rVP is left of f, so rz covers the full turn.
@@ -59,6 +59,6 @@ $$\vec{PV_i} \cdot \vec{PV_j} = -R^2 \quad \text{for every pair } i \ne j$$
 Gridz puts lVP, rVP on one line through f and tVP on the perpendicular through f. Then f is the foot of the altitude from tVP, and it is the orthocentre only if one VP is at f or at infinity. So:
 
 - **The grid is valid.** Any acute triangle of VPs is a real three-point perspective, and Gridz draws its fans exactly through the VPs. Perspective match therefore fits a photo perfectly: the three VPs land on the guides.
-- **The reported camera is not the real one.** For a pitched camera with principal point P off the horizon, Gridz finds $f$ = foot F of the altitude and $R_{Gridz} = \sqrt{|FL|\cdot|FR|} = \sqrt{R^2 + |PF|^2} > R$. FoV reads narrower than the lens, f is on the horizon instead of at the image centre, and the 4th VP (bVP in the "top" cycle) is placed with $R_{Gridz}$.
+- **The reported camera is not the real one.** For a pitched camera with principal point P off the horizon, Gridz finds $f$ = foot F of the altitude and $R_{Gridz} = \sqrt{|FL|\cdot|FR|} = \sqrt{R^2 + |PF|^2} > R$. FoV reads narrower than the lens, and f is on the horizon instead of at the image centre.
 
 For two-point grids (one VP at infinity or at f) the two coincide. For a v2 that exports camera data (3D apps, Krita's assistants, a standalone tool), a true camera model is the fix: yaw/pitch/roll and focal length → rotation matrix → VPs as projections of the three axes, principal point fixed at the canvas centre (or f). The current behaviour can be kept as an "artist mode" since it lets f and the horizon move freely.

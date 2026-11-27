@@ -4,20 +4,11 @@ How a VP becomes the subpaths of the "Gridz" path item. Code: `construct()` (`ho
 
 ## The path item
 
-`construct()` writes one path item, `Gridz`, whose first five subpaths are single points: f, lVP, tVP, rVP, bVP, in that order. Grab and `fetchFromPath()` read them back by index, so **this order is a file format**: keep it in any port. Then come the rays of three VP families.
+`construct()` writes one path item, `Gridz`, whose first four subpaths are single points: f, lVP, tVP, rVP, in that order. Grab and `fetchFromPath()` read them back by index, so **this order is a file format**: keep it in any port. Then come the rays of the three VP families. Paths made before 2026-11-27 have a fifth point, bVP, before the rays: the first four indices are the same, so they still read.
 
-## VP cycle
+## Fixed VP set
 
-Only three of the four VPs are drawn. The panel's rotate button cycles which (`vpCycle`):
-
-| cycle | families drawn |
-|---|---|
-| top | tVP, lVP, rVP |
-| right | rVP, tVP, bVP |
-| bottom | bVP, rVP, lVP |
-| left | lVP, bVP, tVP |
-
-Each cycle is one VP of a pair plus both VPs of the other pair: a three-point perspective "looking up", "looking right", and so on.
+Three VPs are drawn, always the same: tVP, lVP, rVP (a three-point perspective; one- and two-point are its special cases). The fourth, bVP, is never drawn, written to the path or grabbable. Earlier versions had a rotate button cycling which three of the four were drawn (top, right, bottom, left); it was removed on 2026-11-27.
 
 ## Ray count
 
