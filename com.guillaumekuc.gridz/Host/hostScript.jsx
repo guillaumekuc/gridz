@@ -45,8 +45,6 @@ VARIABLES
 		r.z = {};
 			r.z.deg = undefined;
 		    r.z.rad = undefined;
-	var vpCycle= undefined;
-	var vpMatchCycle= undefined;
 
 //ADDITIONNAL VARIABLES
 	var maxNumberOfRays = 72;
@@ -84,13 +82,6 @@ VARIABLES
 			rVP.y.px = undefined;
 		rVP.d={};
 			rVP.d.radiusUnit= undefined;
-	var bVP = {};
-		bVP.x = {};
-			bVP.x.px = undefined;
-		bVP.y = {};
-			bVP.y.px = undefined;
-		bVP.d = {};
-			bVP.d.radiusUnit = undefined;
 
 //CALCULATION VARIABLES
 	var l$VP = {};
@@ -114,13 +105,6 @@ VARIABLES
 			t$VP.y.px = undefined;
 		t$VP.d = {};
 			t$VP.d.px = undefined;
-	var b$VP = {};
-		b$VP.x = {};
-			b$VP.x.px = undefined;
-		b$VP.y = {};
-			b$VP.y.px = undefined;
-		b$VP.d = {};
-			b$VP.d.px = undefined;
 
 	var r$ = {};
 		r$.x = {};
@@ -137,7 +121,6 @@ VARIABLES
 	var leftPointInfo = undefined;
 	var topPointInfo = undefined;
 	var rightPointInfo = undefined;
-	var bottomPointInfo = undefined;
 
 	var bezierRatio = BEZIER_CIRCLE_RATIO;
 
@@ -209,7 +192,7 @@ FUNCTIONS
 		try { app.activeDocument.pathItems.getByName(lVPPathName).remove(); } catch(e) {}
 		try { app.activeDocument.pathItems.getByName(tVPPathName).remove(); } catch(e) {}
 		try { app.activeDocument.pathItems.getByName(rVPPathName).remove(); } catch(e) {}
-		try { app.activeDocument.pathItems.getByName(bVPPathName).remove(); } catch(e) {}
+		try { app.activeDocument.pathItems.getByName(bVPPathName).remove(); } catch(e) {} // left over from older versions (VP cycles)
 	}
 
 	function printGrid()
@@ -323,8 +306,6 @@ FUNCTIONS
 		r.y.rad      = vars.ryRad;
 		r.z.deg      = vars.rzDeg;
 		r.z.rad      = vars.rzRad;
-		vpCycle      = vars.vpCycle;
-		vpMatchCycle = vars.vpMatchCycle;
 	}
 
 	function setDocId()
@@ -370,7 +351,6 @@ FUNCTIONS
 		leftPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[1].pathPoints[0].anchor;
 		topPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[2].pathPoints[0].anchor;
 		rightPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[3].pathPoints[0].anchor;
-		bottomPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[4].pathPoints[0].anchor;
 		
 		//Update point coordinates according to existing pathItem.
 		f.x.px = focusPointInfo[0];
@@ -381,8 +361,6 @@ FUNCTIONS
 		rVP.y.px = rightPointInfo[1];
 		tVP.x.px = topPointInfo[0];
 		tVP.y.px = topPointInfo[1];
-		bVP.x.px = bottomPointInfo[0];
-		bVP.y.px = bottomPointInfo[1];
 
 		//calculate canvas unit
 		getCanvas();
@@ -414,18 +392,14 @@ FUNCTIONS
 		r$VP.x.px = Math.cos(-r.z.rad) * (rVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (rVP.y.px - f.y.px);
 		r$VP.y.px = Math.sin(-r.z.rad) * (rVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (rVP.y.px - f.y.px);
 
-		b$VP.x.px = Math.cos(-r.z.rad) * (bVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (bVP.y.px - f.y.px);
-		b$VP.y.px = Math.sin(-r.z.rad) * (bVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (bVP.y.px - f.y.px);
-
 		// Distances to Focus Point
 		l$VP.d.px = l$VP.x.px;
 		r$VP.d.px = r$VP.x.px;
 		t$VP.d.px = t$VP.y.px;
-		b$VP.d.px = b$VP.y.px;
 
 		// Calculate radius so that both l$VP.d and r$VP.d are inverts of eachother 
-		//(or t$VP.d and b$VP.d in case one point is located at infinite distance, or fallback canvasUnit(radius.px=1) in case not enough info to know for sure).
-		radius.px = Math.sqrt(Math.abs(l$VP.d.px * r$VP.d.px)) || Math.sqrt(Math.abs(t$VP.d.px * b$VP.d.px)) || canvasUnit; 
+		//(or keep the current FoV's radius when one of them is at infinite distance, or fallback canvasUnit(radius.px=1) in case not enough info to know for sure).
+		radius.px = Math.sqrt(Math.abs(l$VP.d.px * r$VP.d.px)) || (canvasUnit / Math.tan(fov.rad / 2)) || canvasUnit; 
 		// Check for division by zero
 		if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
 			canvasUnit = 1; // Fallback to prevent crash
@@ -443,8 +417,7 @@ FUNCTIONS
 		
 		r.y.deg = Math.round(deg(r.y.rad));
 
-		r.x.rad = Math.atan(b$VP.d.px/radius.px);
-		if (isNaN(r.x.rad))	r.x.rad = Math.atan(t$VP.d.px/radius.px) + Math.PI/2;
+		r.x.rad = nearestHalfTurn(Math.atan(t$VP.d.px/radius.px) + Math.PI/2, r.x.rad || 0);
 
 		r.x.deg = Math.round(deg(r.x.rad));
 
@@ -521,19 +494,8 @@ FUNCTIONS
 		rightPointSubPath.operation= ShapeOperation.SHAPEADD;
 		rightPointSubPath.entireSubPath= [rightPoint];
 
-	    // Bottom PathPoint & SubPath Info 
-		bottomPoint = new PathPointInfo;
-		bottomPoint.kind= PointKind.CORNERPOINT;
-		bottomPoint.anchor = [bVP.x.px, bVP.y.px];
-		bottomPoint.leftDirection = bottomPoint.anchor;
-		bottomPoint.rightDirection = bottomPoint.anchor;
-
-		var bottomPointSubPath= new SubPathInfo();
-		bottomPointSubPath.closed= false;
-		bottomPointSubPath.operation= ShapeOperation.SHAPEADD;
-		bottomPointSubPath.entireSubPath= [bottomPoint];	
-
-		var vpArray = [focusPointSubPath, leftPointSubPath, topPointSubPath, rightPointSubPath, bottomPointSubPath];
+		// The fourth VP (bVP) is never drawn: the path holds f, lVP, tVP, rVP only.
+		var vpArray = [focusPointSubPath, leftPointSubPath, topPointSubPath, rightPointSubPath];
 
 		// emit Rays from VP or draw paralell lines at an angle if VP located at infinite distance.
 		if (isAngle(r.y.rad, 0) || isAngle(r.y.rad, Math.PI) || isAngle(r.y.rad, -Math.PI)){
@@ -554,31 +516,8 @@ FUNCTIONS
 	    	var rVPRays = rayTracing(rVP.x.px, rVP.y.px);
 		}
 
-		if (isAngle(r.x.rad, Math.PI/2) || isAngle(r.x.rad, -Math.PI/2)){
-	    	var bVPRays = paralellRaysTracing(r.z.rad+Math.PI/2);
-	    } else {
-	    	var bVPRays = rayTracing(bVP.x.px, bVP.y.px);
-	    }
-
-	    var VPRays= undefined;
-
-	    // Pick which VPs to display depending on user settings.
-	    if (vpCycle=='top')
-	    {
-	    	VPRays = vpArray.concat(tVPRays, lVPRays, rVPRays);
-		} 
-		else if (vpCycle=='right')
-		{
-			VPRays = vpArray.concat(rVPRays, tVPRays, bVPRays);
-		}
-		else if (vpCycle=='bottom')
-		{
-			VPRays = vpArray.concat(bVPRays, rVPRays, lVPRays);
-		}
-		else if (vpCycle=='left')
-		{
-			VPRays = vpArray.concat(lVPRays, bVPRays, tVPRays);
-		}
+	    // Fixed VP set: tVP, lVP, rVP.
+	    var VPRays = vpArray.concat(tVPRays, lVPRays, rVPRays);
 
 		// Create the pathItem
 	    var raysPathItem = app.activeDocument.pathItems.add(pathName, VPRays);
@@ -670,14 +609,6 @@ FUNCTIONS
 			rVP.d.radiusUnit= Math.tan(r.y.rad);
 		}
 
-		if(isAngle(r.x.rad, Math.PI/2)){
-			bVP.d.radiusUnit= Infinity;
-		} else if (isAngle(r.x.rad, -Math.PI/2)) {
-			bVP.d.radiusUnit= -Infinity;
-		} else {
-			bVP.d.radiusUnit= Math.tan(r.x.rad);	
-		}
-
 		//Calculate points coordinates
 
 		lVP.x.px= Math.round(f.x.px + lVP.d.radiusUnit * Math.cos(r.z.rad) * radiusUnit);
@@ -694,11 +625,6 @@ FUNCTIONS
 		if (isNaN(tVP.x.px)) tVP.x.px = f.x.px; 
 		tVP.y.px = Math.round(f.y.px + tVP.d.radiusUnit * Math.cos(r.z.rad) * radiusUnit);
 		if (isNaN(tVP.y.px)) tVP.y.px = f.y.px; 
-
-		bVP.x.px = Math.round(f.x.px - bVP.d.radiusUnit * Math.sin(r.z.rad) * radiusUnit);
-		if (isNaN(bVP.x.px)) bVP.x.px = f.x.px; 
-		bVP.y.px = Math.round(f.y.px + bVP.d.radiusUnit * Math.cos(r.z.rad) * radiusUnit);
-		if (isNaN(bVP.y.px)) bVP.y.px = f.y.px; 
 		
 	}
 
@@ -1099,24 +1025,11 @@ FUNCTIONS
 		}
 	}
 
-	function bVPMatch()
-	{
-		try 
-		{
-			app.activeDocument.pathItems.getByName(bVPPathName).select();
-		}
-		catch (e)
-		{
-			app.activeDocument.pathItems.add(bVPPathName, []);
-		}
-	}
-
 	function deselectVPMatch()
 	{
 		app.activeDocument.pathItems.getByName(lVPPathName).deselect();
 		app.activeDocument.pathItems.getByName(rVPPathName).deselect();
 		app.activeDocument.pathItems.getByName(tVPPathName).deselect();
-		app.activeDocument.pathItems.getByName(bVPPathName).deselect();
 	}
 
 	function clear(VP)
@@ -1132,10 +1045,6 @@ FUNCTIONS
 		else if (VP=='tVP')
 		{
 			pathToClear=tVPPathName;
-		}
-		else if (VP=='bVP') 
-		{
-			pathToClear=bVPPathName;
 		}
 		try 
 		{
@@ -1189,19 +1098,9 @@ FUNCTIONS
 		lVPValid = checkValid(lVPPathName);
 		tVPValid = checkValid(tVPPathName);
 		rVPValid = checkValid(rVPPathName);
-		bVPValid = checkValid(bVPPathName);
 
-		switch (vpMatchCycle)
-		{
-			case 'top': 
-				var vpInfo = [lVPValid, tVPValid, rVPValid]; break;
-			case 'right':
-				var vpInfo = [tVPValid, rVPValid, bVPValid]; break;
-			case 'bottom':
-				var vpInfo = [rVPValid, bVPValid, lVPValid]; break;
-			case 'left':
-				var vpInfo = [bVPValid, lVPValid, tVPValid]; break;
-		}
+		// Fixed VP set: lVP, tVP, rVP.
+		var vpInfo = [lVPValid, tVPValid, rVPValid];
 
 		//filter out invalid paths
 		var validVPInfo = [];
@@ -1297,438 +1196,110 @@ FUNCTIONS
 				return point
 			}
 			
-			switch (vpMatchCycle)
-			{
-				case 'top':
-				{
-					vpCycle='top';
-					// fetch all points coordinates
-					lVPcoordinates = findPoint(lVPValid, lVPPathName);
-					rVPcoordinates = findPoint(rVPValid, rVPPathName);
-					tVPcoordinates = findPoint(tVPValid, tVPPathName);
+				lVPcoordinates = findPoint(lVPValid, lVPPathName);
+				rVPcoordinates = findPoint(rVPValid, rVPPathName);
+				tVPcoordinates = findPoint(tVPValid, tVPPathName);
 
-					lVP.x.px= lVPcoordinates[0];
-					lVP.y.px= lVPcoordinates[1];
+				lVP.x.px= lVPcoordinates[0];
+				lVP.y.px= lVPcoordinates[1];
 
-					rVP.x.px= rVPcoordinates[0];
-					rVP.y.px= rVPcoordinates[1];
+				rVP.x.px= rVPcoordinates[0];
+				rVP.y.px= rVPcoordinates[1];
 
-					tVP.x.px= tVPcoordinates[0];
-					tVP.y.px= tVPcoordinates[1];
+				tVP.x.px= tVPcoordinates[0];
+				tVP.y.px= tVPcoordinates[1];
 
-					//find f coordinates
-					//is located at the intersecting between line (lVP-rVP) and line perpendicular to (lVP-rVP) crossing tVP (y and x Axis).
-					var yAxis={};
-					var xAxis={};
+				//find f coordinates
+				//is located at the intersecting between line (lVP-rVP) and line perpendicular to (lVP-rVP) crossing tVP (y and x Axis).
+				var yAxis={};
+				var xAxis={};
 
-					// Check for division by zero
-					if (Math.abs(rVP.x.px - lVP.x.px) < NEAR_ZERO_EPSILON) {
-						alert("Unable to match user perspective guides: Left and Right vanishing points have same x-coordinate");
-						return;
-					}
-					yAxis.slope = (rVP.y.px - lVP.y.px)/(rVP.x.px-lVP.x.px);
-					yAxis.offset = (rVP.x.px * lVP.y.px - lVP.x.px * rVP.y.px)/(rVP.x.px - lVP.x.px);
+				// Check for division by zero
+				if (Math.abs(rVP.x.px - lVP.x.px) < NEAR_ZERO_EPSILON) {
+					alert("Unable to match user perspective guides: Left and Right vanishing points have same x-coordinate");
+					return;
+				}
+				yAxis.slope = (rVP.y.px - lVP.y.px)/(rVP.x.px-lVP.x.px);
+				yAxis.offset = (rVP.x.px * lVP.y.px - lVP.x.px * rVP.y.px)/(rVP.x.px - lVP.x.px);
 
-					xAxis.slope = Math.tan(Math.atan(yAxis.slope) + Math.PI/2);
-					xAxis.offset = tVP.y.px - xAxis.slope * tVP.x.px;
+				xAxis.slope = Math.tan(Math.atan(yAxis.slope) + Math.PI/2);
+				xAxis.offset = tVP.y.px - xAxis.slope * tVP.x.px;
 
-					// Check for parallel lines (division by zero)
-					if (Math.abs(xAxis.slope - yAxis.slope) < NEAR_ZERO_EPSILON) {
-						alert("Unable to match user perspective guides: Lines are parallel");
-						return;
-					}
-					f.x.px = Math.round((yAxis.offset - xAxis.offset)/(xAxis.slope - yAxis.slope));
-					f.y.px = Math.round((xAxis.offset * yAxis.slope - yAxis.offset * xAxis.slope)/(yAxis.slope - xAxis.slope));
+				// Check for parallel lines (division by zero)
+				if (Math.abs(xAxis.slope - yAxis.slope) < NEAR_ZERO_EPSILON) {
+					alert("Unable to match user perspective guides: Lines are parallel");
+					return;
+				}
+				f.x.px = Math.round((yAxis.offset - xAxis.offset)/(xAxis.slope - yAxis.slope));
+				f.y.px = Math.round((xAxis.offset * yAxis.slope - yAxis.offset * xAxis.slope)/(yAxis.slope - xAxis.slope));
 
-					//check if f located on [lVP,rVP] segment. 
-					//f must be located between lVP and rVP otherwise they're both lVPs or both rVPs which makes no sense.
-					var segmentMinX = Math.min(lVP.x.px, rVP.x.px);
-					var segmentMaxX = Math.max(lVP.x.px, rVP.x.px);
-					var segmentMinY = Math.min(lVP.y.px, rVP.y.px);
-					var segmentMaxY = Math.max(lVP.y.px, rVP.y.px);
-					var fInvalid = f.x.px>segmentMaxX || f.x.px<segmentMinX || f.y.px>segmentMaxY || f.y.px<segmentMinY;
-					
-					if (fInvalid)
-					{ 
-						alert("Unable to match user perspective guides");
+				//check if f located on [lVP,rVP] segment. 
+				//f must be located between lVP and rVP otherwise they're both lVPs or both rVPs which makes no sense.
+				var segmentMinX = Math.min(lVP.x.px, rVP.x.px);
+				var segmentMaxX = Math.max(lVP.x.px, rVP.x.px);
+				var segmentMinY = Math.min(lVP.y.px, rVP.y.px);
+				var segmentMaxY = Math.max(lVP.y.px, rVP.y.px);
+				var fInvalid = f.x.px>segmentMaxX || f.x.px<segmentMinX || f.y.px>segmentMaxY || f.y.px<segmentMinY;
+				
+				if (fInvalid)
+				{ 
+					alert("Unable to match user perspective guides");
+				} 
+				else
+				{	
+					// if all is still well and good
+					var wellAndGood=true;
+					//find r.z
+					r.z.rad = Math.atan(yAxis.slope);
+					if (rVP.x.px < f.x.px && rVP.y.px > f.y.px){
+						r.z.rad = r.z.rad + Math.PI;
 					} 
-					else
-					{	
-						// if all is still well and good
-						var wellAndGood=true;
-						//find r.z
-						r.z.rad = Math.atan(yAxis.slope);
-						if (rVP.x.px < f.x.px && rVP.y.px > f.y.px){
-							r.z.rad = r.z.rad + Math.PI;
-						} 
-						else if (rVP.x.px < f.x.px && rVP.y.px < f.y.px){
-							r.z.rad = r.z.rad - Math.PI;
-						}
-						r.z.deg = Math.round(deg(r.z.rad));
-
-						// project points a r.z angle back. 
-						l$VP.x.px = Math.cos(-r.z.rad) * (lVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (lVP.y.px - f.y.px);
-						l$VP.y.px = Math.sin(-r.z.rad) * (lVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (lVP.y.px - f.y.px);
-
-						t$VP.x.px = Math.cos(-r.z.rad) * (tVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (tVP.y.px - f.y.px);
-						t$VP.y.px = Math.sin(-r.z.rad) * (tVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (tVP.y.px - f.y.px);
-
-						r$VP.x.px = Math.cos(-r.z.rad) * (rVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (rVP.y.px - f.y.px);
-						r$VP.y.px = Math.sin(-r.z.rad) * (rVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (rVP.y.px - f.y.px);
-
-						// distance values
-						l$VP.d.px = l$VP.x.px;
-						r$VP.d.px = r$VP.x.px;
-						t$VP.d.px = t$VP.y.px;
-
-						// fov
-						getCanvas();
-						calculateCanvasUnit();
-						
-						radius.px = Math.sqrt(Math.abs(l$VP.d.px * r$VP.d.px));
-						// Check for division by zero
-						if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
-							canvasUnit = 1; // Fallback to prevent crash
-						}
-						radius.canvasUnit = radius.px/canvasUnit;
-
-						fov.rad = 2 * Math.atan(1/radius.canvasUnit);
-						fov.deg = Math.round(deg(fov.rad));
-
-						// rx, ry
-						r.y.rad = Math.atan(l$VP.d.px/radius.px)+Math.PI/2;
-						r.y.deg = Math.round(deg(r.y.rad));
-
-						r.x.rad = Math.atan(t$VP.d.px/radius.px)+Math.PI/2;
-						r.x.deg = Math.round(deg(r.x.rad));
+					else if (rVP.x.px < f.x.px && rVP.y.px < f.y.px){
+						r.z.rad = r.z.rad - Math.PI;
 					}
+					r.z.deg = Math.round(deg(r.z.rad));
 
-					break;
-				}
-				case 'right':
-				{
-					vpCycle='right';
-					// fetch all points coordinates
-					tVPcoordinates = findPoint(tVPValid, tVPPathName);
-					rVPcoordinates = findPoint(rVPValid, rVPPathName);
-					bVPcoordinates = findPoint(bVPValid, bVPPathName);
+					// project points a r.z angle back. 
+					l$VP.x.px = Math.cos(-r.z.rad) * (lVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (lVP.y.px - f.y.px);
+					l$VP.y.px = Math.sin(-r.z.rad) * (lVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (lVP.y.px - f.y.px);
 
-					tVP.x.px= tVPcoordinates[0];
-					tVP.y.px= tVPcoordinates[1];
+					t$VP.x.px = Math.cos(-r.z.rad) * (tVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (tVP.y.px - f.y.px);
+					t$VP.y.px = Math.sin(-r.z.rad) * (tVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (tVP.y.px - f.y.px);
 
-					rVP.x.px= rVPcoordinates[0];
-					rVP.y.px= rVPcoordinates[1];
+					r$VP.x.px = Math.cos(-r.z.rad) * (rVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (rVP.y.px - f.y.px);
+					r$VP.y.px = Math.sin(-r.z.rad) * (rVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (rVP.y.px - f.y.px);
 
-					bVP.x.px= bVPcoordinates[0];
-					bVP.y.px= bVPcoordinates[1];
+					// distance values
+					l$VP.d.px = l$VP.x.px;
+					r$VP.d.px = r$VP.x.px;
+					t$VP.d.px = t$VP.y.px;
 
-					//find f coordinates
-					//is located at the intersecting between line (tVP-bVP) and line perpendicular to (tVP-bVP) crossing rVP (x and y Axis).
-					var xAxis={};
-					var yAxis={};
-
+					// fov
+					getCanvas();
+					calculateCanvasUnit();
+					
+					radius.px = Math.sqrt(Math.abs(l$VP.d.px * r$VP.d.px));
 					// Check for division by zero
-					if (Math.abs(tVP.x.px - bVP.x.px) < NEAR_ZERO_EPSILON) {
-						alert("Unable to match user perspective guides: Top and Bottom vanishing points have same x-coordinate");
-						return;
+					if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
+						canvasUnit = 1; // Fallback to prevent crash
 					}
-					xAxis.slope = (tVP.y.px - bVP.y.px)/(tVP.x.px-bVP.x.px);
-					xAxis.offset = (tVP.x.px * bVP.y.px - bVP.x.px * tVP.y.px)/(tVP.x.px - bVP.x.px);
+					radius.canvasUnit = radius.px/canvasUnit;
 
-					yAxis.slope = Math.tan(Math.atan(xAxis.slope) + Math.PI/2);
-					yAxis.offset = rVP.y.px - yAxis.slope * rVP.x.px;
+					fov.rad = 2 * Math.atan(1/radius.canvasUnit);
+					fov.deg = Math.round(deg(fov.rad));
 
-					// Check for parallel lines (division by zero)
-					if (Math.abs(xAxis.slope - yAxis.slope) < NEAR_ZERO_EPSILON) {
-						alert("Unable to match user perspective guides: Lines are parallel");
-						return;
-					}
-					f.x.px = Math.round((yAxis.offset - xAxis.offset)/(xAxis.slope - yAxis.slope));
-					f.y.px = Math.round((xAxis.offset * yAxis.slope - yAxis.offset * xAxis.slope)/(yAxis.slope - xAxis.slope));
+					// rx, ry
+					r.y.rad = Math.atan(l$VP.d.px/radius.px)+Math.PI/2;
+					r.y.deg = Math.round(deg(r.y.rad));
 
-					//check if f located on [tVP,bVP] segment. 
-					//f must be located between tVP and bVP otherwise they're both tVPs or both bVPs which makes no sense.
-					var segmentMinX = Math.min(tVP.x.px, bVP.x.px);
-					var segmentMaxX = Math.max(tVP.x.px, bVP.x.px);
-					var segmentMinY = Math.min(tVP.y.px, bVP.y.px);
-					var segmentMaxY = Math.max(tVP.y.px, bVP.y.px);
-					var fInvalid = f.x.px>segmentMaxX || f.x.px<segmentMinX || f.y.px>segmentMaxY || f.y.px<segmentMinY;
-					
-					if (fInvalid)
-					{ 
-						alert("Unable to match user perspective guides");
-					}
-					else
-					{
-						// if all is still well and good
-						var wellAndGood=true;
-						//find r.z
-						r.z.rad = Math.atan(yAxis.slope);
-						if (rVP.x.px < f.x.px && rVP.y.px > f.y.px){
-							r.z.rad = r.z.rad + Math.PI;
-						} 
-						else if (rVP.x.px < f.x.px && rVP.y.px < f.y.px){
-							r.z.rad = r.z.rad - Math.PI;
-						}
-						r.z.deg = Math.round(deg(r.z.rad));		
-
-						// project points a r.z angle back. 
-						t$VP.x.px = Math.cos(-r.z.rad) * (tVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (tVP.y.px - f.y.px);
-						t$VP.y.px = Math.sin(-r.z.rad) * (tVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (tVP.y.px - f.y.px);
-
-						r$VP.x.px = Math.cos(-r.z.rad) * (rVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (rVP.y.px - f.y.px);
-						r$VP.y.px = Math.sin(-r.z.rad) * (rVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (rVP.y.px - f.y.px);		
-					
-						b$VP.x.px = Math.cos(-r.z.rad) * (bVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (bVP.y.px - f.y.px);
-						b$VP.y.px = Math.sin(-r.z.rad) * (bVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (bVP.y.px - f.y.px);
-
-						// distance values
-						t$VP.d.px = t$VP.y.px;
-						r$VP.d.px = r$VP.x.px;
-						b$VP.d.px = b$VP.y.px;
-
-						// fov
-						getCanvas();
-						calculateCanvasUnit();
-
-						radius.px = Math.sqrt(Math.abs(t$VP.d.px * b$VP.d.px));
-						// Check for division by zero
-						if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
-							canvasUnit = 1; // Fallback to prevent crash
-						}
-						radius.canvasUnit = radius.px/canvasUnit;
-
-						fov.rad = 2 * Math.atan(1/radius.canvasUnit);
-						fov.deg = Math.round(deg(fov.rad));
-
-						// rx, ry
-						r.y.rad = Math.atan(r$VP.d.px/radius.px);
-						r.y.deg = Math.round(deg(r.y.rad));
-
-						r.x.rad = Math.atan(t$VP.d.px/radius.px)+Math.PI/2;
-						r.x.deg = Math.round(deg(r.x.rad));
-					}
-
-
-					break;
+					r.x.rad = Math.atan(t$VP.d.px/radius.px)+Math.PI/2;
+					r.x.deg = Math.round(deg(r.x.rad));
 				}
-				case 'bottom':
-				{
-					vpCycle='bottom';
-					// fetch all points coordinates
-					rVPcoordinates = findPoint(rVPValid, rVPPathName);
-					bVPcoordinates = findPoint(bVPValid, bVPPathName);
-					lVPcoordinates = findPoint(lVPValid, lVPPathName);
-					
-					rVP.x.px= rVPcoordinates[0];
-					rVP.y.px= rVPcoordinates[1];
-
-					bVP.x.px= bVPcoordinates[0];
-					bVP.y.px= bVPcoordinates[1];
-
-					lVP.x.px= lVPcoordinates[0];
-					lVP.y.px= lVPcoordinates[1];
-
-					//find f coordinates
-					//is located at the intersecting between line (lVP-rVP) and line perpendicular to (lVP-rVP) crossing bVP (y and x Axis).
-					var yAxis={};
-					var xAxis={};
-
-					// Check for division by zero
-					if (Math.abs(rVP.x.px - lVP.x.px) < NEAR_ZERO_EPSILON) {
-						alert("Unable to match user perspective guides: Left and Right vanishing points have same x-coordinate");
-						return;
-					}
-					yAxis.slope = (rVP.y.px - lVP.y.px)/(rVP.x.px-lVP.x.px);
-					yAxis.offset = (rVP.x.px * lVP.y.px - lVP.x.px * rVP.y.px)/(rVP.x.px - lVP.x.px);
-
-					xAxis.slope = Math.tan(Math.atan(yAxis.slope) + Math.PI/2);
-					xAxis.offset = bVP.y.px - xAxis.slope * bVP.x.px;
-
-					// Check for parallel lines (division by zero)
-					if (Math.abs(xAxis.slope - yAxis.slope) < NEAR_ZERO_EPSILON) {
-						alert("Unable to match user perspective guides: Lines are parallel");
-						return;
-					}
-					f.x.px = Math.round((yAxis.offset - xAxis.offset)/(xAxis.slope - yAxis.slope));
-					f.y.px = Math.round((xAxis.offset * yAxis.slope - yAxis.offset * xAxis.slope)/(yAxis.slope - xAxis.slope));
-
-					//check if f located on [lVP,rVP] segment. 
-					//f must be located between lVP and rVP otherwise they're both lVPs or both rVPs which makes no sense.
-					var segmentMinX = Math.min(lVP.x.px, rVP.x.px);
-					var segmentMaxX = Math.max(lVP.x.px, rVP.x.px);
-					var segmentMinY = Math.min(lVP.y.px, rVP.y.px);
-					var segmentMaxY = Math.max(lVP.y.px, rVP.y.px);
-					var fInvalid = f.x.px>segmentMaxX || f.x.px<segmentMinX || f.y.px>segmentMaxY || f.y.px<segmentMinY;
-
-					if (fInvalid)
-					{
-						alert("Unable to match user perspective guides");
-					}
-					else
-					{
-						// if all is still well and good
-						var wellAndGood=true;
-						//find r.z
-						r.z.rad = Math.atan(yAxis.slope);
-						if (rVP.x.px < f.x.px && rVP.y.px > f.y.px){
-							r.z.rad = r.z.rad + Math.PI;
-						} 
-						else if (rVP.x.px < f.x.px && rVP.y.px < f.y.px){
-							r.z.rad = r.z.rad - Math.PI;
-						}
-						r.z.deg = Math.round(deg(r.z.rad));
-
-						// project points a r.z angle back. 
-						r$VP.x.px = Math.cos(-r.z.rad) * (rVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (rVP.y.px - f.y.px);
-						r$VP.y.px = Math.sin(-r.z.rad) * (rVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (rVP.y.px - f.y.px);					
-
-						b$VP.x.px = Math.cos(-r.z.rad) * (bVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (bVP.y.px - f.y.px);
-						b$VP.y.px = Math.sin(-r.z.rad) * (bVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (bVP.y.px - f.y.px);
-
-						l$VP.x.px = Math.cos(-r.z.rad) * (lVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (lVP.y.px - f.y.px);
-						l$VP.y.px = Math.sin(-r.z.rad) * (lVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (lVP.y.px - f.y.px);
-					
-						// distance values
-						r$VP.d.px = r$VP.x.px;
-						b$VP.d.px = b$VP.y.px;
-						l$VP.d.px = l$VP.x.px;
-
-						// fov
-						getCanvas();
-						calculateCanvasUnit();
-
-						radius.px = Math.sqrt(Math.abs(l$VP.d.px * r$VP.d.px));
-						// Check for division by zero
-						if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
-							canvasUnit = 1; // Fallback to prevent crash
-						}
-						radius.canvasUnit = radius.px/canvasUnit;
-
-						fov.rad = 2 * Math.atan(1/radius.canvasUnit);
-						fov.deg = Math.round(deg(fov.rad));
-
-						r.y.rad = Math.atan(l$VP.d.px/radius.px)+Math.PI/2;
-						r.y.deg = Math.round(deg(r.y.rad));
-
-						r.x.rad = Math.atan(b$VP.d.px/radius.px);
-						r.x.deg = Math.round(deg(r.x.rad));
-					}
-
-					break;
-				}
-				case 'left':
-				{
-					vpCycle='left';
-					// fetch all points coordinates
-					bVPcoordinates = findPoint(bVPValid, bVPPathName);
-					lVPcoordinates = findPoint(lVPValid, lVPPathName);
-					tVPcoordinates = findPoint(tVPValid, tVPPathName);
-					
-					bVP.x.px= bVPcoordinates[0];
-					bVP.y.px= bVPcoordinates[1];
-
-					lVP.x.px= lVPcoordinates[0];
-					lVP.y.px= lVPcoordinates[1];
-
-					tVP.x.px= tVPcoordinates[0];
-					tVP.y.px= tVPcoordinates[1];
-
-					//find f coordinates
-					//is located at the intersecting between line (tVP-bVP) and line perpendicular to (tVP-bVP) crossing lVP (x and y Axis).
-					var xAxis={};
-					var yAxis={};
-
-					// Check for division by zero
-					if (Math.abs(tVP.x.px - bVP.x.px) < NEAR_ZERO_EPSILON) {
-						alert("Unable to match user perspective guides: Top and Bottom vanishing points have same x-coordinate");
-						return;
-					}
-					xAxis.slope = (tVP.y.px - bVP.y.px)/(tVP.x.px-bVP.x.px);
-					xAxis.offset = (tVP.x.px * bVP.y.px - bVP.x.px * tVP.y.px)/(tVP.x.px - bVP.x.px);
-
-					yAxis.slope = Math.tan(Math.atan(xAxis.slope) + Math.PI/2);
-					yAxis.offset = lVP.y.px - yAxis.slope * lVP.x.px;
-
-					// Check for parallel lines (division by zero)
-					if (Math.abs(xAxis.slope - yAxis.slope) < NEAR_ZERO_EPSILON) {
-						alert("Unable to match user perspective guides: Lines are parallel");
-						return;
-					}
-					f.x.px = Math.round((yAxis.offset - xAxis.offset)/(xAxis.slope - yAxis.slope));
-					f.y.px = Math.round((xAxis.offset * yAxis.slope - yAxis.offset * xAxis.slope)/(yAxis.slope - xAxis.slope));
-					
-					//check if f located on [tVP,bVP] segment. 
-					//f must be located between tVP and bVP otherwise they're both tVPs or both bVPs which makes no sense.
-					var segmentMinX = Math.min(tVP.x.px, bVP.x.px);
-					var segmentMaxX = Math.max(tVP.x.px, bVP.x.px);
-					var segmentMinY = Math.min(tVP.y.px, bVP.y.px);
-					var segmentMaxY = Math.max(tVP.y.px, bVP.y.px);
-					var fInvalid = f.x.px>segmentMaxX || f.x.px<segmentMinX || f.y.px>segmentMaxY || f.y.px<segmentMinY;
-					
-					if (fInvalid)
-					{
-						alert("Unable to match user perspective guides");
-					}
-					else
-					{
-						// if all is still well and good
-						var wellAndGood=true;
-						//find r.z
-						r.z.rad = Math.atan(yAxis.slope);
-						if (lVP.x.px > f.x.px && lVP.y.px < f.y.px){
-							r.z.rad = r.z.rad + Math.PI;
-						} 
-						else if (lVP.x.px > f.x.px && lVP.y.px > f.y.px){
-							r.z.rad = r.z.rad - Math.PI;
-						}
-						r.z.deg = Math.round(deg(r.z.rad));
-
-						// project points a r.z angle back. 
-						b$VP.x.px = Math.cos(-r.z.rad) * (bVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (bVP.y.px - f.y.px);
-						b$VP.y.px = Math.sin(-r.z.rad) * (bVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (bVP.y.px - f.y.px);
-
-						l$VP.x.px = Math.cos(-r.z.rad) * (lVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (lVP.y.px - f.y.px);
-						l$VP.y.px = Math.sin(-r.z.rad) * (lVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (lVP.y.px - f.y.px);		
-					
-						t$VP.x.px = Math.cos(-r.z.rad) * (tVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (tVP.y.px - f.y.px);
-						t$VP.y.px = Math.sin(-r.z.rad) * (tVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (tVP.y.px - f.y.px);
-						
-						// distance values
-						b$VP.d.px = b$VP.y.px;
-						l$VP.d.px = l$VP.x.px;
-						t$VP.d.px = t$VP.y.px;
-
-						// fov
-						getCanvas();
-						calculateCanvasUnit();
-
-						radius.px = Math.sqrt(Math.abs(t$VP.d.px * b$VP.d.px));
-						// Check for division by zero
-						if (canvasUnit == 0 || Math.abs(canvasUnit) < NEAR_ZERO_EPSILON) {
-							canvasUnit = 1; // Fallback to prevent crash
-						}
-						radius.canvasUnit = radius.px/canvasUnit;
-
-						fov.rad = 2 * Math.atan(1/radius.canvasUnit);
-						fov.deg = Math.round(deg(fov.rad));
-
-						// rx, ry
-						r.y.rad = Math.atan(l$VP.d.px/radius.px)+Math.PI/2;
-						r.y.deg = Math.round(deg(r.y.rad));
-
-						r.x.rad = Math.atan(t$VP.d.px/radius.px)+Math.PI/2;
-						r.x.deg = Math.round(deg(r.x.rad));
-					}
-
-					break;
-				}
-			}
 
 			if(wellAndGood)
 			{
 				// pack and send values.
-				varArray = [f.x.px, f.y.px, fov.deg, r.x.deg, r.y.deg, r.z.deg, fov.axis, canvas.h, canvas.w, vpCycle];
+				varArray = [f.x.px, f.y.px, fov.deg, r.x.deg, r.y.deg, r.z.deg, fov.axis, canvas.h, canvas.w];
 				sendVarArray.data = varArray;
 				sendVarArray.dispatch();
 
@@ -1750,7 +1321,6 @@ FUNCTIONS
 		leftPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[1].pathPoints[0].anchor;
 		topPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[2].pathPoints[0].anchor;
 		rightPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[3].pathPoints[0].anchor;
-		bottomPointInfo = app.activeDocument.pathItems.getByName(pathName).subPathItems[4].pathPoints[0].anchor;
 
 		//create subPaths with those infos
 		// Focus PathPoint and SubPath Info.
@@ -1789,12 +1359,7 @@ FUNCTIONS
 		setSimplePointInfo(rightPoint, rightPointInfo[0], rightPointInfo[1]);
 	    setSinglePointSubPathInfo(rightPointSubPath, rightPoint);
 
-	    bottomPoint = new PathPointInfo;
-	   	var bottomPointSubPath = new SubPathInfo();
-		setSimplePointInfo(bottomPoint, bottomPointInfo[0], bottomPointInfo[1]);
-	    setSinglePointSubPathInfo(bottomPointSubPath, bottomPoint);
-
-		var vpArray = [focusPointSubPath, leftPointSubPath, topPointSubPath, rightPointSubPath, bottomPointSubPath];
+		var vpArray = [focusPointSubPath, leftPointSubPath, topPointSubPath, rightPointSubPath];
 
 		var grabPathItem = app.activeDocument.pathItems.add(grabPathName, vpArray);
 
@@ -1808,7 +1373,6 @@ FUNCTIONS
 		var $leftPointInfo = app.activeDocument.pathItems.getByName(grabPathName).subPathItems[1].pathPoints[0].anchor;
 		var $topPointInfo = app.activeDocument.pathItems.getByName(grabPathName).subPathItems[2].pathPoints[0].anchor;
 		var $rightPointInfo = app.activeDocument.pathItems.getByName(grabPathName).subPathItems[3].pathPoints[0].anchor;
-		var $bottomPointInfo = app.activeDocument.pathItems.getByName(grabPathName).subPathItems[4].pathPoints[0].anchor;
 		
 		//check which point(s) have moved. 
 		pointHasMoved = function (oldPt, newPt)
@@ -1827,9 +1391,8 @@ FUNCTIONS
 		var leftPointHasMoved = pointHasMoved(leftPointInfo, $leftPointInfo);
 		var topPointHasMoved = pointHasMoved(topPointInfo, $topPointInfo);
 		var rightPointHasMoved = pointHasMoved(rightPointInfo, $rightPointInfo);
-		var bottomPointHasMoved = pointHasMoved(bottomPointInfo, $bottomPointInfo);
 
-		hasMovedInfo=[focusPointHasMoved, leftPointHasMoved, topPointHasMoved, rightPointHasMoved, bottomPointHasMoved];
+		hasMovedInfo=[focusPointHasMoved, leftPointHasMoved, topPointHasMoved, rightPointHasMoved];
 		
 		//filter out any point that hasn't moved from the array.
 		var pointsThatMoved = [];
@@ -1995,50 +1558,6 @@ FUNCTIONS
 				r.y.deg = Math.round(deg(r.y.rad));
 
 				//r.x unchanged
-			}
-			else if (bottomPointHasMoved) 
-			{
-				bVP.x.px = $bottomPointInfo[0];
-				bVP.y.px = $bottomPointInfo[1];
-
-				//Sanitize a r.z angle back, coordinate system origin focusPoint, unit px.
-				b$VP.x.px = Math.cos(-r.z.rad) * (bVP.x.px - f.x.px) - Math.sin(-r.z.rad) * (bVP.y.px - f.y.px);
-				b$VP.y.px = Math.sin(-r.z.rad) * (bVP.x.px - f.x.px) + Math.cos(-r.z.rad) * (bVP.y.px - f.y.px);
-
-				// distance to focus point
-				b$VP.d.px = Math.sign(b$VP.y.px) * Math.sqrt(Math.pow(b$VP.x.px,2)+ Math.pow(b$VP.y.px,2));
-				b$VP.d.radiusUnit = b$VP.d.px/radiusUnit;
-
-				// Find r.z
-				// domain of acos is 0,180 (all positives), so we need to account for it , we need range -90,90
-				if (b$VP.y.px<0)
-				{
-					r$.z.rad = Math.sign(b$VP.x.px) * Math.acos(b$VP.y.px/b$VP.d.px);
-				} else if (b$VP.y.px>=0)
-				{
-					r$.z.rad = -Math.sign(b$VP.x.px) * Math.acos(b$VP.y.px/b$VP.d.px);
-				}
-				
-				r.z.rad =r.z.rad + r$.z.rad;
-				
-				while (r.z.rad > Math.PI || r.z.rad < -Math.PI)
-				{
-					if (r.z.rad>Math.PI)
-					{
-						r.z.rad = r.z.rad - 2 * Math.PI;
-					}
-					if (r.z.rad<-Math.PI)
-					{
-						r.z.rad = r.z.rad + 2 * Math.PI;
-					}
-				}
-				r.z.deg = Math.round(deg(r.z.rad));
-
-				//Find r.x
-				r.x.rad = nearestHalfTurn(Math.atan(b$VP.d.radiusUnit), r.x.rad);
-				r.x.deg = Math.round(deg(r.x.rad));
-
-				//r.y unchanged
 			}
 
 			varArray = [f.x.px, f.y.px, fov.deg, r.x.deg, r.y.deg, r.z.deg, fov.axis, canvas.h, canvas.w];
