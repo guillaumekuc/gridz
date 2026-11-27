@@ -8,13 +8,14 @@ function isRegExpCall(node) {
   );
 }
 
-function isNamed(node) {
+// ExtendScript is ES3: no const there, so a named var counts.
+function isNamed(node, allowedKinds) {
   const parent = node.parent;
 
   return (
     parent.type === 'VariableDeclarator' &&
     parent.init === node &&
-    parent.parent.kind === 'const'
+    allowedKinds.includes(parent.parent.kind)
   );
 }
 
@@ -25,8 +26,10 @@ module.exports = {
     schema: [],
   },
   create(context) {
+    const isEs3 = context.languageOptions.ecmaVersion < 2015;
+    const allowedKinds = isEs3 ? ['const', 'var'] : ['const'];
     function check(node) {
-      if (!isNamed(node)) {
+      if (!isNamed(node, allowedKinds)) {
         context.report({
           node,
           message: 'Name this regex: const NAME = /.../ (what it matches).',
