@@ -18,11 +18,13 @@ function createPhotoshopStub(canvasSize) {
     documents: { length: 1 },
     preferences: { rulerUnits: 'cm', typeUnits: 'pt' },
   };
+
   return { recorded, globals: createGlobals(app, recorded) };
 }
 
 function createPathItems(recorded) {
   const byName = new Map();
+
   return {
     add(name, subPaths) {
       const pathItem = toPathItem(name, subPaths, byName);
@@ -71,6 +73,7 @@ function createGlobals(app, recorded) {
     recorded.events.push({ type: this.type, data: this.data });
   };
   function ExternalObject() {}
+
   return {
     app,
     CSXSEvent,
