@@ -76,7 +76,7 @@ The extension generates perspective grids using mathematical calculations based 
 - **Focus Point (f.x, f.y):** The origin/horizon point of the grid
 - **Field of View (FoV):** The viewing angle (can be specified in degrees or converted from focal length)
 - **Rotations (r.x, r.y, r.z):** 3D rotation angles around X, Y, and Z axes
-- **Vanishing Points:** Four vanishing points (Left, Right, Top, Bottom) calculated from the above parameters
+- **Vanishing Points:** three vanishing points (Left, Right, Top) calculated from the above parameters; the fourth (Bottom) is never drawn
 
 ### 2. **Three Methods of Grid Creation**
 
@@ -118,7 +118,7 @@ The grid is created by emitting rays from vanishing points:
    - Adjustable focus point (X, Y coordinates with pixel or percentage support)
    - Field of View control (degrees or radians) with focal length conversion
    - 3-axis rotation (X, Y, Z) for any orientation
-   - Four vanishing point system (Left, Right, Top, Bottom)
+   - Fixed three vanishing point set (Left, Right, Top)
 
 2. **Multiple Input Methods**
    - Manual parameter entry
@@ -128,7 +128,6 @@ The grid is created by emitting rays from vanishing points:
 3. **Advanced Controls**
    - Lock buttons to disable specific inputs
    - FoV axis selection (horizontal, vertical, or diagonal)
-   - Vanishing point cycle rotation (top, right, bottom, left views)
    - Grid density control (32-108 rays)
 
 4. **Utilities**
@@ -209,7 +208,7 @@ Main ExtendScript file containing:
 
 **Perspective Match:**
 - `perspectiveMatch()`: Calculates grid from user-drawn vanishing points
-- `lVPMatch()`, `rVPMatch()`, `tVPMatch()`, `bVPMatch()`: Select/create VP path items
+- `lVPMatch()`, `rVPMatch()`, `tVPMatch()`: Select/create VP path items
 - `findPoint()`: Extracts point from path item or calculates intersection
 
 **Grab Mode:**
