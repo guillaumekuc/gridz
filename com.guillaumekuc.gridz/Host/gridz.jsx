@@ -148,7 +148,10 @@
     return lists;
   }
 
+  // Reads the canvas itself: the panel's getCanvas may not have run for this
+  // document, and without it only the four handles are drawn.
   function construct() {
+    state.canvas = photoshop.canvasSize();
     photoshop.withPixelUnits(function () {
       photoshop.drawPath(PATH_NAMES.grid, gridPointLists());
     });
