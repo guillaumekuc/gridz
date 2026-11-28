@@ -1007,15 +1007,19 @@ Gridz.photoshop = (function () {
     event.dispatch();
   }
 
+  // In pixels whatever the ruler units (width and height follow them).
   function canvasSize() {
+    var size = { width: 0, height: 0 };
     if (app.documents.length == 0) {
-      return { width: 0, height: 0 };
+      return size;
     }
 
-    return {
-      width: parseInt(app.activeDocument.width),
-      height: parseInt(app.activeDocument.height)
-    };
+    withPixelUnits(function () {
+      size.width = parseInt(app.activeDocument.width);
+      size.height = parseInt(app.activeDocument.height);
+    });
+
+    return size;
   }
 
   function setResolution(dotsPerInch) {
@@ -1333,7 +1337,10 @@ Gridz.photoshop = (function () {
     return lists;
   }
 
+  // Reads the canvas itself: the panel's getCanvas may not have run for this
+  // document, and without it only the four handles are drawn.
   function construct() {
+    state.canvas = photoshop.canvasSize();
     photoshop.withPixelUnits(function () {
       photoshop.drawPath(PATH_NAMES.grid, gridPointLists());
     });

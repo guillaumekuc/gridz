@@ -1,12 +1,15 @@
 // Runs in Photoshop (DoJavaScriptFile, main engine): replays the golden
 // scenarios on real documents and returns what each one left, as JSON.
 // run.js writes the scenarios and the host script path in front of this file
-// (GRIDZ_TEST = { hostFile, scenarios }). ES3: no JSON, no Array.map.
+// (GRIDZ_TEST = { hostFile, imageFolder, scenarios }). ES3: no JSON, no Array.map.
 (function runGoldenInPhotoshop(testInput) {
   var BACKSLASH = /\\/g;
   var DOUBLE_QUOTE = /"/g;
   var NEW_LINE = /\n/g;
   var CARRIAGE_RETURN = /\r/g;
+  var UNSAFE_NAME = /[^A-Za-z0-9_.-]+/g;
+  // 0–9: the grid is thin lines on white, so the highest costs little time.
+  var PNG_COMPRESSION = 9;
   var alerts = [];
 
   // An alert opens a modal dialog, which blocks COM: recorded instead.
@@ -118,13 +121,22 @@
     return paths;
   }
 
-  function runStep(step) {
-    if (step.call) {
-      eval(step.call);
-      return;
+  // The grid printed to a layer (the panel's Print), the document saved as a
+  // PNG copy for the agent to read. Returns the file name, or why it failed.
+  function saveImage(document, id, runStep) {
+    var file = new File(testInput.imageFolder + '/' + id.replace(UNSAFE_NAME, '-') + '.png');
+    var options = new PNGSaveOptions();
+    options.compression = PNG_COMPRESSION;
+    try {
+      if (document.pathItems.length > 0) {
+        runStep({ call: 'Gridz.printGrid();' });
+      }
+      document.saveAs(file, options, true, Extension.LOWERCASE);
+    } catch (error) {
+      return 'error: ' + error.message;
     }
 
-    drawUserPath(step.path, step.subPaths);
+    return file.name;
   }
 
   function newDocument(canvas) {
@@ -141,11 +153,26 @@
   }
 
   // Each scenario starts from a fresh host, as each golden one gets a fresh
-  // context.
+  // context. Inside a function, Photoshop's $.evalFile declares the host's
+  // `var Gridz` in that function's scope, not the global one: the steps are
+  // evaluated in a function nested here so they see it.
   function runScenario(scenario) {
     var document = newDocument(scenario.canvas);
     var result = { id: scenario.id };
-    var index;
+    var index = -1;
+    // Photoshop keeps its own alert whatever $.global.alert is set to; the
+    // host code, evaluated in this scope, finds this one first.
+    var alert = recordAlert;
+
+    function runStep(step) {
+      if (step.call) {
+        eval(step.call);
+        return;
+      }
+
+      drawUserPath(step.path, step.subPaths);
+    }
+
     alerts = [];
     try {
       $.global.Gridz = undefined;
@@ -155,7 +182,12 @@
       }
       result.paths = readPaths(document);
     } catch (error) {
-      result.error = error.message + ' (line ' + error.line + ')';
+      // Step -1: loading the host script.
+      result.error = error.message + ' (step ' + index + ', ' +
+        (error.fileName ? File(error.fileName).name + ' ' : '') + 'line ' + error.line + ')';
+    }
+    if (testInput.imageFolder && !result.error) {
+      result.image = saveImage(document, scenario.id, runStep);
     }
     result.alerts = alerts;
     document.close(SaveOptions.DONOTSAVECHANGES);
