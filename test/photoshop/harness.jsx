@@ -118,15 +118,6 @@
     return paths;
   }
 
-  function runStep(step) {
-    if (step.call) {
-      eval(step.call);
-      return;
-    }
-
-    drawUserPath(step.path, step.subPaths);
-  }
-
   function newDocument(canvas) {
     var rulerUnits = app.preferences.rulerUnits;
     var document;
@@ -141,11 +132,26 @@
   }
 
   // Each scenario starts from a fresh host, as each golden one gets a fresh
-  // context.
+  // context. Inside a function, Photoshop's $.evalFile declares the host's
+  // `var Gridz` in that function's scope, not the global one: the steps are
+  // evaluated in a function nested here so they see it.
   function runScenario(scenario) {
     var document = newDocument(scenario.canvas);
     var result = { id: scenario.id };
-    var index;
+    var index = -1;
+    // Photoshop keeps its own alert whatever $.global.alert is set to; the
+    // host code, evaluated in this scope, finds this one first.
+    var alert = recordAlert;
+
+    function runStep(step) {
+      if (step.call) {
+        eval(step.call);
+        return;
+      }
+
+      drawUserPath(step.path, step.subPaths);
+    }
+
     alerts = [];
     try {
       $.global.Gridz = undefined;
@@ -155,7 +161,9 @@
       }
       result.paths = readPaths(document);
     } catch (error) {
-      result.error = error.message + ' (line ' + error.line + ')';
+      // Step -1: loading the host script.
+      result.error = error.message + ' (step ' + index + ', ' +
+        (error.fileName ? File(error.fileName).name + ' ' : '') + 'line ' + error.line + ')';
     }
     result.alerts = alerts;
     document.close(SaveOptions.DONOTSAVECHANGES);
