@@ -49,6 +49,7 @@ const photoshopGlobals = {
   CSXSEvent: 'readonly', ExternalObject: 'writable', PathPointInfo: 'readonly',
   SubPathInfo: 'readonly', PointKind: 'readonly', ShapeOperation: 'readonly',
   Units: 'readonly', TypeUnits: 'readonly', ResampleMethod: 'readonly', alert: 'readonly',
+  PNGSaveOptions: 'readonly', Extension: 'readonly',
 };
 
 module.exports = [
