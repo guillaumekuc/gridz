@@ -77,14 +77,19 @@
   }
 
   // The panel reads it as [cvx, cvy, fov, rx, ry, rz, axis, height, width].
-  function sendCamera() {
+  function cameraValues() {
     var camera = state.camera;
-    photoshop.dispatch('varArray', [
+
+    return [
       camera.centerOfVision.x, camera.centerOfVision.y, camera.fov.degrees,
       camera.rotation.x.degrees, camera.rotation.y.degrees,
       camera.rotation.z.degrees, camera.fov.axis,
       state.canvas.height, state.canvas.width
-    ]);
+    ];
+  }
+
+  function sendCamera() {
+    photoshop.dispatch('varArray', cameraValues());
   }
 
   function receiveVars(vars) {
@@ -194,6 +199,99 @@
     refreshCanvasUnit();
     applySolvedCamera(geometry.cameraFromGrid(points, state.canvasUnit, coreCamera()));
     sendCamera();
+  }
+
+  // The frame events the panel listens to, by kind. 'history' (undo, redo,
+  // a history state clicked) follows the frame only when the canvas size changed.
+  var FRAME_EVENTS = {
+    crop: 'crop',
+    canvasSize: 'canvasSize',
+    imageSize: 'imageSize',
+    rotate: 'rotateEventEnum',
+    trim: 'trim',
+    revealAll: 'revealAll',
+    history: 'select'
+  };
+  var PERSPECTIVE_GROUP = /^Perspective \[(-?\d+), (-?\d+), (\d+), ([hvk])\]$/;
+
+  function frameEventIds() {
+    return photoshop.eventIds(FRAME_EVENTS);
+  }
+
+  function isSameCanvas(first, second) {
+    return first.width === second.width && first.height === second.height;
+  }
+
+  function frameOf(canvas) {
+    var camera = state.camera;
+
+    return {
+      centerOfVision: { x: camera.centerOfVision.x, y: camera.centerOfVision.y },
+      radius: geometry.radiusFor(camera.fov.radians, geometry.canvasUnitFor(canvas, camera.fov.axis)),
+      rotationZ: camera.rotation.z.radians
+    };
+  }
+
+  // Printed grids' "Perspective [cvx, cvy, fov, axis]" groups, moved like the grid.
+  function renamePerspectiveGroups(change, oldCanvas, newCanvas) {
+    photoshop.renameGroups(function (name) {
+      var match = PERSPECTIVE_GROUP.exec(name);
+      var moved;
+      if (!match) {
+        return undefined;
+      }
+
+      moved = geometry.reframedPerspective({
+        centerOfVision: { x: parseInt(match[1], 10), y: parseInt(match[2], 10) },
+        fovRadians: geometry.toRadians(parseInt(match[3], 10)),
+        axis: match[4]
+      }, change, oldCanvas, newCanvas);
+
+      return 'Perspective [' + Math.round(moved.centerOfVision.x) + ', ' +
+        Math.round(moved.centerOfVision.y) + ', ' +
+        Math.round(geometry.toDegrees(moved.fovRadians)) + ', ' + moved.axis + ']';
+    });
+  }
+
+  // The document's frame changed (kind: one of FRAME_EVENTS). Photoshop moved
+  // the grid path with it: the camera is read back from the path on the new
+  // canvas, and printed grids' group names follow. Returns the camera values
+  // for the panel, or '' when nothing changed. One vanishing point at
+  // infinity: the focal distance is kept (scaled with the image on a resize).
+  function reframe(kind) {
+    var oldCanvas = state.canvas;
+    var newCanvas;
+    var before;
+    var previous;
+    var scaleHint;
+    if (app.documents.length == 0 || !photoshop.hasPath(PATH_NAMES.grid) ||
+      oldCanvas.width === undefined || state.camera.fov.radians === undefined) {
+      return '';
+    }
+
+    newCanvas = photoshop.canvasSize();
+    if (isSameCanvas(oldCanvas, newCanvas) && (kind === 'history' || kind === 'trim' ||
+      kind === 'revealAll')) {
+      return '';
+    }
+
+    before = frameOf(oldCanvas);
+    scaleHint = kind === 'imageSize' ? newCanvas.width / oldCanvas.width : 1;
+    state.canvas = newCanvas;
+    refreshCanvasUnit();
+    previous = coreCamera();
+    previous.fovRadians = 2 * Math.atan(state.canvasUnit / (before.radius * scaleHint));
+    applySolvedCamera(geometry.cameraFromGrid(
+      photoshop.readHandles(PATH_NAMES.grid), state.canvasUnit, previous
+    ));
+    if (kind !== 'history') {
+      photoshop.inHistoryStep('Gridz: follow new frame', function () {
+        renamePerspectiveGroups(geometry.frameChange(before, frameOf(newCanvas)),
+          oldCanvas, newCanvas);
+      });
+    }
+
+    return cameraValues().join(',');
   }
 
   // Each side: a point the user drew, or where their two lines cross.
@@ -375,6 +473,8 @@
   api.update = update;
   api.draft = draft;
   api.fetchFromPath = fetchFromPath;
+  api.frameEventIds = frameEventIds;
+  api.reframe = reframe;
   api.perspectiveMatch = perspectiveMatch;
   api.grabInit = grabInit;
   api.grab = grab;

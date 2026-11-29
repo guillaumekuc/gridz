@@ -1,5 +1,6 @@
 // What the user does with the pen tool: move a Grab handle, or draw the
-// vanishing points (or pairs of lines through them) for Perspective Match.
+// vanishing points (or pairs of lines through them) for Perspective Match;
+// and a crop, which moves the paths with the document.
 const GRID_PATH = 'Gridz';
 const GRAB_PATH = 'grab [Gridz]';
 const MATCH_PATHS = {
@@ -90,4 +91,17 @@ function addMatchPaths(app, input) {
   }
 }
 
-module.exports = { moveGrabHandles, addMatchPaths };
+// Image > Crop: Photoshop shifts every path by the crop's top-left corner
+// and the canvas takes the crop's size.
+function cropDocument(app, crop) {
+  const grid = app.activeDocument.pathItems.getByName(GRID_PATH);
+  for (const subPath of grid.subPathItems) {
+    for (const point of subPath.pathPoints) {
+      point.anchor = [point.anchor[0] - crop.left, point.anchor[1] - crop.top];
+    }
+  }
+  app.activeDocument.width = crop.width;
+  app.activeDocument.height = crop.height;
+}
+
+module.exports = { moveGrabHandles, addMatchPaths, cropDocument };

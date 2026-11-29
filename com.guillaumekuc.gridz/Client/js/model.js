@@ -278,7 +278,12 @@ GridzPanel.model = (function () {
   function displayVarArray(event) {
     debug('varArray received');
     host().removeEventListener('varArray', displayVarArray);
-    const camera = toNamedFields(event.data, CAMERA_FIELDS);
+    displayCamera(event.data);
+    showSettingsTab();
+  }
+
+  function displayCamera(data) {
+    const camera = toNamedFields(data, CAMERA_FIELDS);
     centerOfVision.x.px = parseInt(camera.cvx);
     centerOfVision.y.px = parseInt(camera.cvy);
     fov.deg = parseInt(camera.fov);
@@ -289,7 +294,66 @@ GridzPanel.model = (function () {
     state.canvas.h = parseInt(camera.height);
     state.canvas.w = parseInt(camera.width);
     showValues();
-    showSettingsTab();
+  }
+
+  // Crop, canvas size, image size, image rotation, trim, reveal all, and
+  // history steps: Photoshop moves the grid path with the document, the host
+  // reads the camera back on the new canvas and the panel shows it, silently.
+  // Event data: "ver1,{json}" or the parsed object, by Photoshop version.
+  function eventPayload(data) {
+    if (typeof data === 'object' && data !== null) {
+      return data;
+    }
+
+    const text = String(data);
+    try {
+      return JSON.parse(text.slice(text.indexOf('{')));
+    } catch (unreadable) {
+      return null;
+    }
+  }
+
+  // A history step selected, not a layer or a tool (same "select" event).
+  function isHistorySelect(payload) {
+    const text = JSON.stringify(payload.eventData || {});
+
+    return text.indexOf('historyState') !== -1 || text.indexOf('HstS') !== -1;
+  }
+
+  function initFrameEvents() {
+    const extensionId = host().getExtensionID();
+    evalHost('Gridz.frameEventIds()', (result) => {
+      const kindById = {};
+      String(result).split(',').forEach((pair) => {
+        const [kind, id] = pair.split(':');
+        if (kind && id) {
+          kindById[id] = kind;
+        }
+      });
+      const ids = Object.keys(kindById);
+      if (!ids.length) {
+        return;
+      }
+
+      host().addEventListener('com.adobe.PhotoshopJSONCallback' + extensionId, (event) => {
+        const payload = eventPayload(event.data);
+        const kind = payload && kindById[String(payload.eventID)];
+        if (!kind || state.isInGrabMode || (kind === 'history' && !isHistorySelect(payload))) {
+          return;
+        }
+
+        evalHost("Gridz.reframe('" + kind + "')", (camera) => {
+          if (camera && camera !== 'EvalScript error.') {
+            debug('frame changed (' + kind + '): ' + camera);
+            displayCamera(camera);
+          }
+        });
+      });
+      const register = new CSEvent('com.adobe.PhotoshopRegisterEvent', 'APPLICATION');
+      register.extensionId = extensionId;
+      register.data = ids.join(',');
+      host().dispatchEvent(register);
+    });
   }
 
   /*
@@ -600,6 +664,7 @@ GridzPanel.model = (function () {
     initDebugMode,
     initPersistent,
     initGridz,
+    initFrameEvents,
     saveCookies,
     fovToF,
     fToFov,
