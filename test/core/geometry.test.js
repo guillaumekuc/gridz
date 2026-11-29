@@ -170,3 +170,13 @@ test('given an image rotated 90° clockwise at half size, when the camera is mov
   assertDegrees(moved.rotation.z, 90, 'rz');
   assertDegrees(moved.rotation.y, 45, 'ry');
 });
+
+test('a point as centered % and back: the center is 0, up is +', () => {
+  const center = geometry.centeredFromPixels({ x: 960, y: 540 }, CANVAS);
+  const corner = geometry.centeredFromPixels({ x: 1920, y: 0 }, CANVAS);
+  const back = geometry.pixelsFromCentered({ x: -50, y: -50 }, CANVAS);
+
+  assert.deepStrictEqual([center.x, center.y], [0, 0]);
+  assert.deepStrictEqual([corner.x, corner.y], [100, 100]);
+  assert.deepStrictEqual([back.x, back.y], [480, 810]);
+});
