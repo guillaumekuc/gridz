@@ -138,12 +138,37 @@
     ];
   }
 
+  // A vanishing point at infinity gets its direction: along the horizon (left,
+  // right) or the vertical (top), on the side its infinite coordinates are.
+  function setDirection(point, centerOfVision, axis) {
+    var side;
+    if (isFinite(point.x) && isFinite(point.y)) {
+      return;
+    }
+
+    side = Math.abs(axis.x) >= Math.abs(axis.y) ?
+      (point.x > centerOfVision.x ? 1 : -1) * (axis.x > 0 ? 1 : -1) :
+      (point.y > centerOfVision.y ? 1 : -1) * (axis.y > 0 ? 1 : -1);
+    point.direction = { x: side * axis.x, y: side * axis.y };
+  }
+
+  function withDirections(points) {
+    var rotationZ = coreCamera().rotation.z;
+    var horizon = { x: Math.cos(rotationZ), y: Math.sin(rotationZ) };
+    var vertical = { x: -Math.sin(rotationZ), y: Math.cos(rotationZ) };
+    setDirection(points.left, points.centerOfVision, horizon);
+    setDirection(points.right, points.centerOfVision, horizon);
+    setDirection(points.top, points.centerOfVision, vertical);
+
+    return points;
+  }
+
   // The grid path: the four handles (center of vision, left, top, right; the panel and
   // Grab read them back), then the top, left and right rays.
   function gridPointLists() {
     var points = vanishingPoints();
     var strategies = rayStrategies(points);
-    var lists = photoshop.handleLists(points);
+    var lists = photoshop.handleLists(withDirections(points));
     var strategyIndex;
     for (strategyIndex = 0; strategyIndex < strategies.length; strategyIndex++) {
       lists = lists.concat(
@@ -270,8 +295,8 @@
     return isFinite(point.x) && isFinite(point.y);
   }
 
-  // A handle at infinity is ±Infinity in a path Gridz drew, NaN once
-  // Photoshop moved it.
+  // A handle at infinity is a direction in a path Gridz drew; in one from an
+  // older version it is ±Infinity, NaN once Photoshop moved it.
   function hasReadableHandles(handles) {
     var handleNames = ['centerOfVision', 'left', 'top', 'right'];
     var nameIndex;
@@ -303,8 +328,8 @@
 
   // The document's frame changed (kind: one of FRAME_EVENTS; angleDegrees:
   // the event's turn, clockwise, for a rotation or a straightened crop).
-  // Photoshop moved the grid path with it, but turns vanishing points at
-  // infinity into NaN: only the center of vision is read back, rotations stay,
+  // Photoshop moved the grid path with it (and turns the ±Infinity points of
+  // older paths into NaN): only the center of vision is read back, rotations stay,
   // the focal distance scales with the image. The grid is redrawn on the new
   // canvas and printed grids' group names follow, in one history step.
   // Returns the camera values for the panel, or '' when nothing changed.

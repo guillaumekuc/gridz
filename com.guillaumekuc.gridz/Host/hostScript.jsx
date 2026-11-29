@@ -949,6 +949,12 @@ Gridz.photoshop = (function () {
   var PRINT_STROKE_WIDTH = 0.5;
   // Safety limit for the printed-layer numbering loop.
   var MAX_PRINTED_LAYERS = 10000;
+  // A handle at infinity is a direction: its bezier handle (rightDirection)
+  // is this many pixels from the anchor.
+  var DIRECTION_LENGTH = 100;
+  // A direction component under this (unit length) is read as none: Photoshop
+  // stores path points in fixed point.
+  var DIRECTION_EPSILON = 1e-3;
 
   if (ExternalObject.PlugPlugExternalObject == undefined) {
     ExternalObject.PlugPlugExternalObject = new ExternalObject('lib:PlugPlugExternalObject');
@@ -958,12 +964,14 @@ Gridz.photoshop = (function () {
     return app.activeDocument.pathItems;
   }
 
+  // coordinates: [x, y], or [x, y, handleX, handleY] for a point whose
+  // bezier handle (rightDirection) carries a direction.
   function cornerPoint(coordinates) {
     var point = new PathPointInfo();
     point.kind = PointKind.CORNERPOINT;
-    point.anchor = coordinates;
+    point.anchor = [coordinates[0], coordinates[1]];
     point.leftDirection = point.anchor;
-    point.rightDirection = point.anchor;
+    point.rightDirection = coordinates.length > 2 ? [coordinates[2], coordinates[3]] : point.anchor;
 
     return point;
   }
@@ -993,27 +1001,76 @@ Gridz.photoshop = (function () {
     return documentPaths().add(name, subPaths);
   }
 
+  function signOf(value) {
+    return value > 0 ? 1 : -1;
+  }
+
+  // Without a direction given: the signs of its infinite coordinates.
+  function infiniteDirection(handle) {
+    var direction = {
+      x: isFinite(handle.x) ? 0 : signOf(handle.x),
+      y: isFinite(handle.y) ? 0 : signOf(handle.y)
+    };
+    var length = Math.sqrt(direction.x * direction.x + direction.y * direction.y);
+
+    return length === 0 ? direction : { x: direction.x / length, y: direction.y / length };
+  }
+
   // The grid and grab paths start with the four handles, one point each.
+  // A handle at infinity (±Infinity in the core) is a direction, not a point:
+  // a point at the center of vision whose bezier handle points along it. No
+  // coordinate in the path is infinite: Photoshop stroking one (Enter with a
+  // painting tool) loops forever, and moving one (crop, rotate) makes it NaN.
+  // handle.direction: the true direction; else the infinite coordinates' signs.
   function handleLists(handles) {
     var lists = [];
+    var center = handles.centerOfVision;
     var handleIndex;
     var point;
+    var direction;
     for (handleIndex = 0; handleIndex < HANDLE_ORDER.length; handleIndex++) {
       point = handles[HANDLE_ORDER[handleIndex]];
-      lists.push([[point.x, point.y]]);
+      if (isFinite(point.x) && isFinite(point.y)) {
+        lists.push([[point.x, point.y]]);
+      } else {
+        direction = point.direction || infiniteDirection(point);
+        lists.push([[center.x, center.y,
+          center.x + direction.x * DIRECTION_LENGTH, center.y + direction.y * DIRECTION_LENGTH]]);
+      }
     }
 
     return lists;
+  }
+
+  // A handle written as a direction comes back as the ±Infinity point the
+  // core uses (a component along none of it stays at the anchor), with its
+  // direction. A path from older versions holds ±Infinity (or NaN) anchors:
+  // read as they are.
+  function readHandle(pathPoint) {
+    var anchor = pathPoint.anchor;
+    var handle = pathPoint.rightDirection;
+    var offset = { x: handle[0] - anchor[0], y: handle[1] - anchor[1] };
+    var length = Math.sqrt(offset.x * offset.x + offset.y * offset.y);
+    var direction;
+    if (!(length > DIRECTION_EPSILON)) {
+      return { x: anchor[0], y: anchor[1] };
+    }
+
+    direction = { x: offset.x / length, y: offset.y / length };
+
+    return {
+      x: Math.abs(direction.x) > DIRECTION_EPSILON ? signOf(direction.x) * Infinity : anchor[0],
+      y: Math.abs(direction.y) > DIRECTION_EPSILON ? signOf(direction.y) * Infinity : anchor[1],
+      direction: direction
+    };
   }
 
   function readHandles(name) {
     var subPaths = documentPaths().getByName(name).subPathItems;
     var handles = {};
     var handleIndex;
-    var anchor;
     for (handleIndex = 0; handleIndex < HANDLE_ORDER.length; handleIndex++) {
-      anchor = subPaths[handleIndex].pathPoints[0].anchor;
-      handles[HANDLE_ORDER[handleIndex]] = { x: anchor[0], y: anchor[1] };
+      handles[HANDLE_ORDER[handleIndex]] = readHandle(subPaths[handleIndex].pathPoints[0]);
     }
 
     return handles;
@@ -1516,12 +1573,37 @@ Gridz.photoshop = (function () {
     ];
   }
 
+  // A vanishing point at infinity gets its direction: along the horizon (left,
+  // right) or the vertical (top), on the side its infinite coordinates are.
+  function setDirection(point, centerOfVision, axis) {
+    var side;
+    if (isFinite(point.x) && isFinite(point.y)) {
+      return;
+    }
+
+    side = Math.abs(axis.x) >= Math.abs(axis.y) ?
+      (point.x > centerOfVision.x ? 1 : -1) * (axis.x > 0 ? 1 : -1) :
+      (point.y > centerOfVision.y ? 1 : -1) * (axis.y > 0 ? 1 : -1);
+    point.direction = { x: side * axis.x, y: side * axis.y };
+  }
+
+  function withDirections(points) {
+    var rotationZ = coreCamera().rotation.z;
+    var horizon = { x: Math.cos(rotationZ), y: Math.sin(rotationZ) };
+    var vertical = { x: -Math.sin(rotationZ), y: Math.cos(rotationZ) };
+    setDirection(points.left, points.centerOfVision, horizon);
+    setDirection(points.right, points.centerOfVision, horizon);
+    setDirection(points.top, points.centerOfVision, vertical);
+
+    return points;
+  }
+
   // The grid path: the four handles (center of vision, left, top, right; the panel and
   // Grab read them back), then the top, left and right rays.
   function gridPointLists() {
     var points = vanishingPoints();
     var strategies = rayStrategies(points);
-    var lists = photoshop.handleLists(points);
+    var lists = photoshop.handleLists(withDirections(points));
     var strategyIndex;
     for (strategyIndex = 0; strategyIndex < strategies.length; strategyIndex++) {
       lists = lists.concat(
@@ -1648,8 +1730,8 @@ Gridz.photoshop = (function () {
     return isFinite(point.x) && isFinite(point.y);
   }
 
-  // A handle at infinity is ±Infinity in a path Gridz drew, NaN once
-  // Photoshop moved it.
+  // A handle at infinity is a direction in a path Gridz drew; in one from an
+  // older version it is ±Infinity, NaN once Photoshop moved it.
   function hasReadableHandles(handles) {
     var handleNames = ['centerOfVision', 'left', 'top', 'right'];
     var nameIndex;
@@ -1681,8 +1763,8 @@ Gridz.photoshop = (function () {
 
   // The document's frame changed (kind: one of FRAME_EVENTS; angleDegrees:
   // the event's turn, clockwise, for a rotation or a straightened crop).
-  // Photoshop moved the grid path with it, but turns vanishing points at
-  // infinity into NaN: only the center of vision is read back, rotations stay,
+  // Photoshop moved the grid path with it (and turns the ±Infinity points of
+  // older paths into NaN): only the center of vision is read back, rotations stay,
   // the focal distance scales with the image. The grid is redrawn on the new
   // canvas and printed grids' group names follow, in one history step.
   // Returns the camera values for the panel, or '' when nothing changed.

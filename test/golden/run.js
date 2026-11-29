@@ -107,11 +107,19 @@ function gridHandles(app) {
   return grid.subPathItems.slice(0, HANDLE_COUNT).map((subPath) => subPath.pathPoints[0].anchor);
 }
 
+// Every anchor and bezier handle of the grid path.
+function gridCoordinates(app) {
+  const grid = app.activeDocument.pathItems.getByName(GRID_PATH);
+
+  return grid.subPathItems.flatMap((subPath) =>
+    subPath.pathPoints.flatMap((point) => [...point.anchor, ...point.rightDirection]));
+}
+
 // A crop of 300 px left and 200 px top, to 1200 x 700, then a 90° clockwise
-// rotation. Scenario 10 (rx 0, ry 0) has its left and top vanishing points at infinity: Photoshop's
-// transform makes it NaN, so reframe keeps the rotations (it used to read
-// NaN and 0), moves the center of vision, redraws the grid on the new canvas
-// (handles readable again) and renames the printed group.
+// rotation. Scenario 10 (rx 0, ry 0) has its left and top vanishing points at infinity,
+// written as directions: no infinite coordinate for Photoshop to stroke or
+// turn into NaN. Reframe keeps the rotations, moves the center of vision,
+// redraws the grid on the new canvas and renames the printed group.
 function checkReframe(source) {
   const scenario = scenarios.buildScenarios()[10];
   const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
@@ -121,12 +129,13 @@ function checkReframe(source) {
   const rotations = [scenario.vars.rxDeg, scenario.vars.ryDeg, scenario.vars.rzDeg];
   virtualMachine.runInContext(source, context);
   drawGrid(scenario, context);
+  assert.ok(gridCoordinates(app).every(Number.isFinite), 'no infinite or NaN coordinate in the grid path');
   app.activeDocument.layers.push(group);
   assert.strictEqual(virtualMachine.runInContext("Gridz.reframe('history')", context), '');
   assert.strictEqual(virtualMachine.runInContext("Gridz.reframe('imageSize')", context), '',
     'a resolution-only Image Size (same pixels) is not followed');
   userPaths.cropDocument(app, { left: 300, top: 200, width: 1200, height: 700 });
-  assert.ok(gridHandles(app).flat().some(Number.isNaN), 'the stub crop turns the point at infinity into NaN');
+  assert.ok(gridCoordinates(app).every(Number.isFinite), 'the crop keeps every coordinate finite');
   const values = virtualMachine.runInContext("Gridz.reframe('crop', 0)", context).split(',');
   const radius = 540 / Math.tan(Math.PI / 6);
   const fovDegrees = Math.round((2 * Math.atan(350 / radius) * 180) / Math.PI);

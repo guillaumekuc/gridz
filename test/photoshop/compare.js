@@ -21,7 +21,7 @@ function anchorGap(subPaths, expectedSubPaths) {
       return `subpath ${subIndex}: ${anchors.length} points, expected ${expectedAnchors.length}`;
     }
     const offIndex = anchors.findIndex((anchor, pointIndex) =>
-      anchor.some((value, axis) => !isSameCoordinate(value, expectedAnchors[pointIndex][axis])),
+      anchor.length !== expectedAnchors[pointIndex].length || anchor.some((value, axis) => !isSameCoordinate(value, expectedAnchors[pointIndex][axis])),
     );
     if (offIndex !== -1) {
       return `subpath ${subIndex} point ${offIndex}: ${anchors[offIndex]}, expected ${expectedAnchors[offIndex]}`;

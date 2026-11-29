@@ -54,12 +54,14 @@
     return '{' + parts.join(',') + '}';
   }
 
-  function pointInfo(anchor) {
+  // coordinates: [x, y], or [x, y, handleX, handleY] for a point whose bezier
+  // handle (rightDirection) is off the anchor.
+  function pointInfo(coordinates) {
     var point = new PathPointInfo();
     point.kind = PointKind.CORNERPOINT;
-    point.anchor = anchor;
-    point.leftDirection = anchor;
-    point.rightDirection = anchor;
+    point.anchor = [coordinates[0], coordinates[1]];
+    point.leftDirection = point.anchor;
+    point.rightDirection = coordinates.length > 2 ? [coordinates[2], coordinates[3]] : point.anchor;
 
     return point;
   }
@@ -95,11 +97,22 @@
     app.activeDocument.pathItems.add(name, infos);
   }
 
+  // The same shape as pointInfo takes.
+  function readPoint(pathPoint) {
+    var anchor = pathPoint.anchor;
+    var handle = pathPoint.rightDirection;
+    if (handle[0] === anchor[0] && handle[1] === anchor[1]) {
+      return [anchor[0], anchor[1]];
+    }
+
+    return [anchor[0], anchor[1], handle[0], handle[1]];
+  }
+
   function readSubPath(subPathItem) {
     var anchors = [];
     var index;
     for (index = 0; index < subPathItem.pathPoints.length; index++) {
-      anchors.push(subPathItem.pathPoints[index].anchor);
+      anchors.push(readPoint(subPathItem.pathPoints[index]));
     }
 
     return anchors;

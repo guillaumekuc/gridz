@@ -12,7 +12,10 @@ function toPathItem(name, subPathInfos, items) {
   const pathItem = {
     name,
     subPathItems: subPathInfos.map((subPath) => ({
-      pathPoints: subPath.entireSubPath.map((point) => ({ anchor: point.anchor.slice() })),
+      pathPoints: subPath.entireSubPath.map((point) => ({
+        anchor: point.anchor.slice(),
+        rightDirection: (point.rightDirection || point.anchor).slice(),
+      })),
     })),
     remove() {
       items.splice(items.indexOf(pathItem), 1);
