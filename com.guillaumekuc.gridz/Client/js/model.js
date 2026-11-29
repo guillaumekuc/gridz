@@ -19,6 +19,15 @@ GridzPanel.model = (function () {
   const LOCK_NAMES = ['cvxLock', 'cvyLock', 'fovLock', 'rxLock', 'ryLock', 'rzLock'];
   const FOV_AXIS_BY_CLASS = { a: 'h', b: 'v', c: 'k' };
   const MATCH_IDS = ['LVP', 'RVP', 'TVP'];
+  // Grab button: what it reads and says, before, during and after a retry.
+  const GRAB_STATES = {
+    idle: { label: 'Grab', tip: 'Move one point of the grid with the pen.' },
+    grabbing: {
+      label: 'Done',
+      tip: 'Move one point with the pen: the center of vision or a vanishing point. Then Done.',
+    },
+    retry: { label: 'Done', tip: 'Two points moved: move only one, then Done.' },
+  };
   const LEADING_SPACES = /^ +/;
   // Host events carry comma-separated values in this order.
   const CAMERA_FIELDS = ['cvx', 'cvy', 'fov', 'rx', 'ry', 'rz', 'axis', 'height', 'width'];
@@ -410,6 +419,7 @@ GridzPanel.model = (function () {
       state.isPerspectiveMatchClicked = false;
       evalHost('Gridz.restoreTool()');
     });
+    showFilledMatchSlots();
   }
 
   function gridCheckHandler(event) {
@@ -495,6 +505,7 @@ GridzPanel.model = (function () {
 
   function delVPs() {
     evalHost('Gridz.deleteVPs()');
+    showFilledMatchSlots();
   }
 
   // One redraw in flight at a time: requests made meanwhile are coalesced
@@ -539,15 +550,32 @@ GridzPanel.model = (function () {
     evalHost('Gridz.printGrid()');
   }
 
+  // Each slot ticked once its path is usable; Match only with all three.
+  function showFilledMatchSlots() {
+    evalHost('Gridz.filledMatchSlots()', (result) => {
+      const filled = result === 'EvalScript error.' ? [] : String(result).split(',');
+      MATCH_IDS.forEach((id) => {
+        element('#' + id).classList.toggle('filled', filled.indexOf(matchSide(id)) !== -1);
+      });
+      element('#match').disabled = filled.length < MATCH_IDS.length;
+    });
+  }
+
+  // 'LVP' -> 'lVP', the host's name for the side.
+  function matchSide(id) {
+    return id.charAt(0).toLowerCase() + id.slice(1);
+  }
+
   function vpMatch() {
     const active = MATCH_IDS.find((id) => element('#' + id) &&
       element('#' + id).classList.contains('active'));
+    showFilledMatchSlots();
     if (!active) {
       evalHost('Gridz.deselectMatchPaths()');
       return;
     }
 
-    evalHost("Gridz.selectMatchPath('" + active.charAt(0).toLowerCase() + "VP')");
+    evalHost("Gridz.selectMatchPath('" + matchSide(active) + "')");
   }
 
   function deactivateMatchButtons() {
@@ -562,6 +590,7 @@ GridzPanel.model = (function () {
     evalHost('Gridz.restoreTool()');
     evalHost('Gridz.forgetTool()');
     whenGrid();
+    showFilledMatchSlots();
   }
 
   // item: one of the clear buttons, #LVPclear, #RVPclear or #TVPclear.
@@ -571,9 +600,10 @@ GridzPanel.model = (function () {
       return;
     }
 
-    evalHost("Gridz.clearMatchPath('" + id.charAt(0).toLowerCase() + "VP')");
+    evalHost("Gridz.clearMatchPath('" + matchSide(id) + "')");
     deactivateMatchButtons();
     element('#' + id).classList.add('active');
+    showFilledMatchSlots();
   }
 
   function getCookie(name) {
@@ -631,9 +661,15 @@ GridzPanel.model = (function () {
     document.dispatchEvent(new CustomEvent('cookiesLoaded'));
   }
 
+  function showGrabState(name) {
+    element('#grabLabel').textContent = GRAB_STATES[name].label;
+    element('#grabTip').textContent = GRAB_STATES[name].tip;
+  }
+
   // First click: every input locked, the four handles drawn as a pen path.
   function enterGrabMode() {
     saveCookies();
+    showGrabState('grabbing');
     document.querySelectorAll('input').forEach((item) => {
       item.disabled = true;
       item.classList.add('disabled');
@@ -676,14 +712,17 @@ GridzPanel.model = (function () {
     host().removeEventListener('grabExit', exitGrabMode);
     if (!isDone) {
       element('#grabBtn').classList.add('active');
+      showGrabState('retry');
       return;
     }
 
     element('#grabBtn').classList.remove('active');
+    showGrabState('idle');
     loadCookies();
     document.querySelectorAll('button').forEach((item) => {
       item.disabled = false;
     });
+    showFilledMatchSlots();
     evalHost('Gridz.revealGrid()');
   }
 
@@ -708,6 +747,7 @@ GridzPanel.model = (function () {
     draft,
     perspMatch,
     vpMatch,
+    showFilledMatchSlots,
     clearVPMatch,
     grab,
     distantGrab,

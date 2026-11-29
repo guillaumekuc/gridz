@@ -11,6 +11,7 @@ GridzPanel.ui = (function () {
     { id: '48Rays', label: 'Light', rayCount: 48 },
     { id: '32Rays', label: 'Lighter', rayCount: 32 },
   ];
+  const DEFAULT_FOV_DEG = 90;
   const MORE_PRODUCTS_URL = 'https://gumroad.com/guillaumekuc';
   const MATCH_TOOLTIP = 'Takes a one-point path (the vanishing point) or two two-point paths (its guide lines).';
   const MATCH_SLOTS = [
@@ -156,6 +157,43 @@ GridzPanel.ui = (function () {
     });
   }
 
+  // Double-click a label (.resets): the fields it names (data-resets) back to
+  // their default, center of vision centered, rotations 0, field of vision
+  // 90°. Locked fields (and every field during Grab) are disabled: kept.
+  function centeredPx(side) {
+    return Math.round(GridzPanel.centeredUnit.toPx(0, side, false));
+  }
+
+  function resetField(input) {
+    const canvas = GridzPanel.state.canvas;
+    if (input.id === 'cvx' || input.id === 'cvy') {
+      input.exactPx = centeredPx(input.id === 'cvx' ? canvas.w : canvas.h);
+      input.value = 0 + input.unit;
+      return;
+    }
+
+    input.value = (input.id === 'fov' ? DEFAULT_FOV_DEG : 0) + input.unit;
+    if (input.id === 'fov') {
+      input.dispatchEvent(new Event('change'));
+    }
+  }
+
+  function resetFields(label) {
+    const inputs = label.getAttribute('data-resets').split(' ')
+      .map((id) => document.getElementById(id))
+      .filter((input) => !input.disabled);
+    inputs.forEach(resetField);
+    if (inputs.length) {
+      inputs[0].dispatchEvent(new CustomEvent('fire'));
+    }
+  }
+
+  function listenToResets() {
+    document.querySelectorAll('.resets').forEach((label) => {
+      label.addEventListener('dblclick', () => resetFields(label));
+    });
+  }
+
   function isAnyMatchButtonActive() {
     return Array.from(document.querySelectorAll('.vpMatch'))
       .some((button) => button.classList.contains('active'));
@@ -254,6 +292,7 @@ GridzPanel.ui = (function () {
     styleButtons();
     listenToSwitches();
     listenToLocks();
+    listenToResets();
     listenToMatchButtons();
     document.querySelector('#settingsBtn').addEventListener('click', onSettingsTab);
     document.querySelector('#perspMatchBtn').addEventListener('click', onPerspectiveMatchTab);

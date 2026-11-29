@@ -215,6 +215,12 @@ html, body {
   padding-right : 8px;
 }
 
+/* Labels that reset their fields on double-click */
+.resets {
+  cursor : default;
+  user-select : none;
+}
+
 /* Inputs */
 
 input {
@@ -306,6 +312,15 @@ button.submitSwitch {
 
 button.submitSwitch.vpMatch {
   width : 145px;
+}
+
+/* A slot holding a usable path (a point or two lines) */
+button.vpMatch.filled::after {
+  content : " \2713";
+}
+
+button.submit:disabled {
+  opacity : 0.4;
 }
 
 .lock {
