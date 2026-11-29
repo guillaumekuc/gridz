@@ -1354,7 +1354,12 @@ Gridz.photoshop = (function () {
 
   // While the user scrubs a value: the same grid with few rays, so each
   // redraw is cheap. The chosen density comes back with the next update().
+  // No grid generated yet: nothing to preview, the values only change.
   function draft() {
+    if (!photoshop.hasPath(PATH_NAMES.grid)) {
+      return;
+    }
+
     var rayCount = state.rayCount;
     state.rayCount = DRAFT_RAY_COUNT;
     try {

@@ -70,6 +70,16 @@ function draftThenUpdate(scenario, source) {
   return JSON.parse(JSON.stringify(stub.recorded.paths));
 }
 
+// Scrubbing before the first Generate draws nothing.
+function checkNoDraftWithoutGrid(scenario, source) {
+  const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
+  const context = virtualMachine.createContext(stub.globals);
+  virtualMachine.runInContext(source, context);
+  virtualMachine.runInContext(hostCalls.receiveVars(scenario.vars), context);
+  virtualMachine.runInContext(hostCalls.draft, context);
+  assert.deepStrictEqual(stub.recorded.paths, []);
+}
+
 const HANDLE_COUNT = 4;
 
 function checkDrafts(expected) {
@@ -85,7 +95,8 @@ function checkDrafts(expected) {
     assert.ok(draft.subPaths.length <= full.subPaths.length);
     assert.deepStrictEqual(fullAgain, full);
   });
-  console.log(`golden: ${gridScenarios.length} draft grids checked`);
+  checkNoDraftWithoutGrid(gridScenarios[0], source);
+  console.log(`golden: ${gridScenarios.length} draft grids checked, none before Generate`);
 }
 
 function main() {
