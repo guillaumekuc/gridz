@@ -11,6 +11,7 @@ const path = require('path');
 const DEBUG_PORT = 8088;
 const PANEL_PAGE = 'index.html';
 const SETTLE_MS = 1500;
+const REQUEST_TIMEOUT_MS = 60000;
 const FIELDS = ['cvx', 'cvy', 'fov', 'fLength', 'rx', 'ry', 'rz'];
 const outFolder = path.join(__dirname, 'out');
 
@@ -52,11 +53,22 @@ function connect(webSocketUrl) {
     handlers.resolve(message.result);
   });
 
+  // Node's WebSocket does not keep the process alive: the timer does, and the
+  // panel can take seconds to answer while Photoshop is in the background.
   function send(method, params = {}) {
     const id = nextId++;
     socket.send(JSON.stringify({ id, method, params }));
 
-    return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`${method}: no answer in ${REQUEST_TIMEOUT_MS / 1000} s`));
+      }, REQUEST_TIMEOUT_MS);
+      pending.set(id, {
+        resolve: (value) => { clearTimeout(timer); resolve(value); },
+        reject: (error) => { clearTimeout(timer); reject(error); },
+      });
+    });
   }
 
   return new Promise((resolve, reject) => {
