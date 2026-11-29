@@ -323,8 +323,29 @@ Gridz.geometry = (function () {
     };
   }
 
+  // The camera after Photoshop moved the document's frame. Photoshop turns a
+  // vanishing point at infinity into NaN when it moves the path, so only the
+  // center of vision is read back (move.centerOfVision); the focal distance
+  // scales with the image (move.scale), rz turns with the canvas (move.angle,
+  // clockwise on screen), rx and ry stay.
+  function movedCamera(camera, oldCanvasUnit, newCanvasUnit, move) {
+    var radius = move.scale * radiusFor(camera.fovRadians, oldCanvasUnit);
+
+    return {
+      canvasUnit: newCanvasUnit,
+      centerOfVision: { x: move.centerOfVision.x, y: move.centerOfVision.y },
+      fovRadians: 2 * Math.atan(newCanvasUnit / radius),
+      rotation: {
+        x: camera.rotation.x,
+        y: camera.rotation.y,
+        z: wrapToHalfTurn(camera.rotation.z + move.angle)
+      }
+    };
+  }
+
   return {
     ANGLE_EPSILON: ANGLE_EPSILON,
+    movedCamera: movedCamera,
     NEAR_ZERO_EPSILON: NEAR_ZERO_EPSILON,
     toRadians: toRadians,
     toDegrees: toDegrees,

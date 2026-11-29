@@ -322,6 +322,15 @@ GridzPanel.model = (function () {
     return text.indexOf('historyState') !== -1 || text.indexOf('HstS') !== -1;
   }
 
+  // Image Rotation and a straightened crop carry their turn in degrees
+  // (clockwise), as a number or { _unit, _value } by Photoshop version.
+  function eventAngle(payload) {
+    const angle = (payload.eventData || {}).angle;
+    const degrees = Number(angle && typeof angle === 'object' ? angle._value : angle);
+
+    return isFinite(degrees) ? degrees : 0;
+  }
+
   function initFrameEvents() {
     const extensionId = EXTENSION_ID;
     evalHost('Gridz.frameEventIds()', (result) => {
@@ -344,7 +353,7 @@ GridzPanel.model = (function () {
           return;
         }
 
-        evalHost("Gridz.reframe('" + kind + "')", (camera) => {
+        evalHost("Gridz.reframe('" + kind + "', " + eventAngle(payload) + ')', (camera) => {
           if (camera && camera !== 'EvalScript error.') {
             debug('frame changed (' + kind + '): ' + camera);
             displayCamera(camera);

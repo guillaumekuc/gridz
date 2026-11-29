@@ -328,8 +328,29 @@ Gridz.geometry = (function () {
     };
   }
 
+  // The camera after Photoshop moved the document's frame. Photoshop turns a
+  // vanishing point at infinity into NaN when it moves the path, so only the
+  // center of vision is read back (move.centerOfVision); the focal distance
+  // scales with the image (move.scale), rz turns with the canvas (move.angle,
+  // clockwise on screen), rx and ry stay.
+  function movedCamera(camera, oldCanvasUnit, newCanvasUnit, move) {
+    var radius = move.scale * radiusFor(camera.fovRadians, oldCanvasUnit);
+
+    return {
+      canvasUnit: newCanvasUnit,
+      centerOfVision: { x: move.centerOfVision.x, y: move.centerOfVision.y },
+      fovRadians: 2 * Math.atan(newCanvasUnit / radius),
+      rotation: {
+        x: camera.rotation.x,
+        y: camera.rotation.y,
+        z: wrapToHalfTurn(camera.rotation.z + move.angle)
+      }
+    };
+  }
+
   return {
     ANGLE_EPSILON: ANGLE_EPSILON,
+    movedCamera: movedCamera,
     NEAR_ZERO_EPSILON: NEAR_ZERO_EPSILON,
     toRadians: toRadians,
     toDegrees: toDegrees,
@@ -1576,17 +1597,54 @@ Gridz.photoshop = (function () {
     });
   }
 
-  // The document's frame changed (kind: one of FRAME_EVENTS). Photoshop moved
-  // the grid path with it: the camera is read back from the path on the new
-  // canvas, and printed grids' group names follow. Returns the camera values
-  // for the panel, or '' when nothing changed. One vanishing point at
-  // infinity: the focal distance is kept (scaled with the image on a resize).
-  function reframe(kind) {
+  function isFinitePoint(point) {
+    return isFinite(point.x) && isFinite(point.y);
+  }
+
+  // A handle at infinity is ±Infinity in a path Gridz drew, NaN once
+  // Photoshop moved it.
+  function hasReadableHandles(handles) {
+    var handleNames = ['centerOfVision', 'left', 'top', 'right'];
+    var nameIndex;
+    for (nameIndex = 0; nameIndex < handleNames.length; nameIndex++) {
+      if (isNaN(handles[handleNames[nameIndex]].x) || isNaN(handles[handleNames[nameIndex]].y)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  // A history step (undo, redo) that changed the canvas: a path Gridz drew
+  // comes back whole and is read as is (a point at infinity keeps the focal
+  // distance); one Photoshop moved keeps the stored camera, at its new center of vision.
+  function followHistory(handles, oldCanvasUnit) {
+    var previous = coreCamera();
+    if (hasReadableHandles(handles)) {
+      previous.fovRadians = 2 * Math.atan(state.canvasUnit /
+        geometry.radiusFor(previous.fovRadians, oldCanvasUnit));
+      applySolvedCamera(geometry.cameraFromGrid(handles, state.canvasUnit, previous));
+      return;
+    }
+
+    applySolvedCamera(geometry.movedCamera(previous, oldCanvasUnit, state.canvasUnit, {
+      centerOfVision: handles.centerOfVision, scale: 1, angle: 0
+    }));
+  }
+
+  // The document's frame changed (kind: one of FRAME_EVENTS; angleDegrees:
+  // the event's turn, clockwise, for a rotation or a straightened crop).
+  // Photoshop moved the grid path with it, but turns vanishing points at
+  // infinity into NaN: only the center of vision is read back, rotations stay,
+  // the focal distance scales with the image. The grid is redrawn on the new
+  // canvas and printed grids' group names follow, in one history step.
+  // Returns the camera values for the panel, or '' when nothing changed.
+  function reframe(kind, angleDegrees) {
     var oldCanvas = state.canvas;
+    var oldCanvasUnit;
     var newCanvas;
     var before;
-    var previous;
-    var scaleHint;
+    var handles;
     if (app.documents.length == 0 || !photoshop.hasPath(PATH_NAMES.grid) ||
       oldCanvas.width === undefined || state.camera.fov.radians === undefined) {
       return '';
@@ -1598,21 +1656,30 @@ Gridz.photoshop = (function () {
       return '';
     }
 
+    handles = photoshop.readHandles(PATH_NAMES.grid);
+    if (!isFinitePoint(handles.centerOfVision)) {
+      return '';
+    }
+
     before = frameOf(oldCanvas);
-    scaleHint = kind === 'imageSize' ? newCanvas.width / oldCanvas.width : 1;
+    oldCanvasUnit = geometry.canvasUnitFor(oldCanvas, state.camera.fov.axis);
     state.canvas = newCanvas;
     refreshCanvasUnit();
-    previous = coreCamera();
-    previous.fovRadians = 2 * Math.atan(state.canvasUnit / (before.radius * scaleHint));
-    applySolvedCamera(geometry.cameraFromGrid(
-      photoshop.readHandles(PATH_NAMES.grid), state.canvasUnit, previous
-    ));
-    if (kind !== 'history') {
-      photoshop.inHistoryStep('Gridz: follow new frame', function () {
-        renamePerspectiveGroups(geometry.frameChange(before, frameOf(newCanvas)),
-          oldCanvas, newCanvas);
-      });
+    if (kind === 'history') {
+      followHistory(handles, oldCanvasUnit);
+      return cameraValues().join(',');
     }
+
+    applySolvedCamera(geometry.movedCamera(coreCamera(), oldCanvasUnit, state.canvasUnit, {
+      centerOfVision: handles.centerOfVision,
+      scale: kind === 'imageSize' ? newCanvas.width / oldCanvas.width : 1,
+      angle: geometry.toRadians(Number(angleDegrees) || 0)
+    }));
+    photoshop.inHistoryStep('Gridz: follow new frame', function () {
+      construct();
+      renamePerspectiveGroups(geometry.frameChange(before, frameOf(newCanvas)),
+        oldCanvas, newCanvas);
+    });
 
     return cameraValues().join(',');
   }

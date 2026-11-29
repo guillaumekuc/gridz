@@ -99,27 +99,48 @@ function checkDrafts(expected) {
   console.log(`golden: ${gridScenarios.length} draft grids checked, none before Generate`);
 }
 
-// A crop of 300 px left and 200 px top, to 1200 x 700: Photoshop shifts the
-// grid path and shrinks the canvas; reframe reads the camera back, the
-// printed grids' group follows, and the rotations stay.
+const GRID_PATH = 'Gridz';
+
+function gridHandles(app) {
+  const grid = app.activeDocument.pathItems.getByName(GRID_PATH);
+
+  return grid.subPathItems.slice(0, HANDLE_COUNT).map((subPath) => subPath.pathPoints[0].anchor);
+}
+
+// A crop of 300 px left and 200 px top, to 1200 x 700, then a 90° clockwise
+// rotation. Scenario 10 (rx 0, ry 0) has its left and top vanishing points at infinity: Photoshop's
+// transform makes it NaN, so reframe keeps the rotations (it used to read
+// NaN and 0), moves the center of vision, redraws the grid on the new canvas
+// (handles readable again) and renames the printed group.
 function checkReframe(source) {
-  const scenario = scenarios.buildScenarios()[1];
+  const scenario = scenarios.buildScenarios()[10];
   const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
   const context = virtualMachine.createContext(stub.globals);
   const app = stub.globals.app;
   const group = { typename: 'LayerSet', name: 'Perspective [960, 540, 60, v]', layers: [] };
+  const rotations = [scenario.vars.rxDeg, scenario.vars.ryDeg, scenario.vars.rzDeg];
   virtualMachine.runInContext(source, context);
   drawGrid(scenario, context);
   app.activeDocument.layers.push(group);
   assert.strictEqual(virtualMachine.runInContext("Gridz.reframe('history')", context), '');
   userPaths.cropDocument(app, { left: 300, top: 200, width: 1200, height: 700 });
-  const values = virtualMachine.runInContext("Gridz.reframe('crop')", context).split(',');
-  const fovDegrees = Math.round((2 * Math.atan(350 / (540 / Math.tan(Math.PI / 6))) * 180) / Math.PI);
+  assert.ok(gridHandles(app).flat().some(Number.isNaN), 'the stub crop turns the point at infinity into NaN');
+  const values = virtualMachine.runInContext("Gridz.reframe('crop', 0)", context).split(',');
+  const radius = 540 / Math.tan(Math.PI / 6);
+  const fovDegrees = Math.round((2 * Math.atan(350 / radius) * 180) / Math.PI);
   assert.deepStrictEqual(values.slice(0, 3).map(Number), [660, 340, fovDegrees]);
-  assert.deepStrictEqual(values.slice(3, 6).map(Number), [scenario.vars.rxDeg, scenario.vars.ryDeg, scenario.vars.rzDeg]);
+  assert.deepStrictEqual(values.slice(3, 6).map(Number), rotations);
   assert.strictEqual(group.name, `Perspective [660, 340, ${fovDegrees}, v]`);
+  assert.deepStrictEqual([...gridHandles(app)[0]], [660, 340]);
+  assert.ok(!gridHandles(app).flat().some(Number.isNaN), 'the grid is redrawn on the cropped canvas');
   assert.strictEqual(virtualMachine.runInContext("Gridz.reframe('history')", context), '');
-  console.log('golden: crop followed (center of vision, field of view, printed group)');
+
+  userPaths.rotateDocumentClockwise(app);
+  const turned = virtualMachine.runInContext("Gridz.reframe('rotate', 90)", context).split(',');
+  const turnedFov = Math.round((2 * Math.atan(600 / radius) * 180) / Math.PI);
+  assert.deepStrictEqual(turned.slice(0, 6).map(Number), [360, 660, turnedFov, 0, 0, 90]);
+  assert.strictEqual(group.name, `Perspective [360, 660, ${turnedFov}, v]`);
+  console.log('golden: crop and rotation followed (rotations kept, grid redrawn, printed group)');
 }
 
 function main() {
