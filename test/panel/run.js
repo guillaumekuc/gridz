@@ -215,11 +215,16 @@ async function scenario(session, step) {
     ['still one Gridz path', gridPathCount(seen.paths) === 1, seen.paths.names],
   ]);
 
-  await click(session, 'fovAxis');
-  await step('fov-axis', (seen) => [
-    ['the grid stays as it is', seen.paths.gridHandles === generated.paths.gridHandles, seen.paths.gridHandles],
-    ['FoV shows the value for the new axis', seen.fields.fov !== generated.fields.fov, seen.fields],
-  ]);
+  // Across, up, diagonal, back across: one grid, one focal length (35 mm equivalent).
+  for (const axis of ['v', 'k', 'h']) {
+    await click(session, 'fovAxis');
+    await step('fov-axis-' + axis, (seen) => [
+      ['the grid stays as it is', seen.paths.gridHandles === generated.paths.gridHandles, seen.paths.gridHandles],
+      ['FoV shows the value for the new axis', axis === 'h' ?
+        seen.fields.fov === generated.fields.fov : seen.fields.fov !== generated.fields.fov, seen.fields],
+      ['focal length unchanged', seen.fields.fLength === generated.fields.fLength, seen.fields],
+    ]);
+  }
 
   await grabAndDelete(session, step);
 }
