@@ -212,9 +212,31 @@ GridzPanel.model = (function () {
     syncVars();
   }
 
+  // The field shows a rounded centered % (centeredUnit.js): the px value is
+  // only re-read when the field changed, so an unchanged field never moves
+  // the center of vision.
+  function storeCenterOfVision(axis, selector, side, isUp) {
+    const field = element(selector);
+    const coordinate = centerOfVision[axis];
+    if (field.exactPx !== undefined) {
+      coordinate.px = field.exactPx;
+    } else if (field.value !== coordinate.shown) {
+      coordinate.px = Math.round(GridzPanel.centeredUnit.toPx(parseFloat(field.value), side, isUp));
+    }
+    delete field.exactPx;
+    coordinate.shown = field.value;
+  }
+
+  function showCenterOfVision(axis, selector, side, isUp) {
+    const coordinate = centerOfVision[axis];
+    const percent = Math.round(GridzPanel.centeredUnit.fromPx(coordinate.px, side, isUp));
+    coordinate.shown = percent + coordinate.unit;
+    element(selector).value = coordinate.shown;
+  }
+
   function storeVars() {
-    centerOfVision.x.px = parseInt(element('#cvx').value);
-    centerOfVision.y.px = parseInt(element('#cvy').value);
+    storeCenterOfVision('x', '#cvx', state.canvas.w, false);
+    storeCenterOfVision('y', '#cvy', state.canvas.h, true);
     fov.deg = parseInt(element('#fov').value);
     fov.rad = toRadians(fov.deg);
     fov.axis = fovAxisFromButton();
@@ -251,8 +273,8 @@ GridzPanel.model = (function () {
   }
 
   function showValues() {
-    element('#cvx').value = centerOfVision.x.px + centerOfVision.x.unit;
-    element('#cvy').value = centerOfVision.y.px + centerOfVision.y.unit;
+    showCenterOfVision('x', '#cvx', state.canvas.w, false);
+    showCenterOfVision('y', '#cvy', state.canvas.h, true);
     element('#fov').value = fov.deg + fov.unit;
     fovToF();
     element('#rx').value = rotation.x.deg + rotation.x.unit;

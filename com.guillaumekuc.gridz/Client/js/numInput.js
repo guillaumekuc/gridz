@@ -1,4 +1,4 @@
-// Number inputs (.numInput): type a value in px, %, °, rad or mm, or drag
+// Number inputs (.numInput): type a value in %, px, °, rad or mm, or drag
 // sideways to scrub it. Each fires 'scrub' while the value is dragged and
 // 'fire' when the user is done.
 /* exported GridzPanel */
@@ -6,12 +6,12 @@ var GridzPanel = GridzPanel || {};
 
 GridzPanel.numInput = (function () {
   const ENTER_KEY = 13;
-  const PIXEL_INPUT_CHARS = /[0-9/+/\-/%/p/x/ ]+/;
+  const CENTER_INPUT_CHARS = /[0-9/+/\-/%/p/x/ /\.]+/;
   const ANGLE_INPUT_CHARS = /[0-9/+/\-/°/r/a/d/ /\.]+/;
   const MILLIMETRE_INPUT_CHARS = /[0-9/+/\-/m/ ]+/;
   const DIGITS_ONLY = /^[0-9]+$/;
-  const PERCENT_VALUE = /^[-\+]*[0-9]+[ ]?%$/;
-  const PIXEL_VALUE = /^[-\+]*[0-9]+[ ]?px?$/;
+  const PERCENT_VALUE = /^[-\+]?[0-9]*\.?[0-9]+[ ]?%?$/;
+  const PIXEL_VALUE = /^[-\+]?[0-9]+[ ]?px?$/;
   const RADIAN_VALUE = /^[-\+]*[0-9]+\.?[0-9]*[ ]?rad$/;
   const WHOLE_DEGREE_VALUE = /^[-\+]*[0-9]*[ ]?°?$/;
   const MILLIMETRE_VALUE = /^[-\+]*[0-9]*,?[0-9]*[ ]?mm?$/;
@@ -19,8 +19,8 @@ GridzPanel.numInput = (function () {
   const DEFAULT_FOV_DEG = 90;
 
   function allowedChars(item) {
-    if (item.unit === ' px') {
-      return PIXEL_INPUT_CHARS;
+    if (item.unit === ' %') {
+      return CENTER_INPUT_CHARS;
     }
     if (item.unit === '°') {
       return ANGLE_INPUT_CHARS;
@@ -36,13 +36,18 @@ GridzPanel.numInput = (function () {
     return radians * 180 / Math.PI;
   }
 
-  // cvx and cvy also take a percentage of the canvas side.
-  function interpretCenterOfVision(item, side) {
-    if (PERCENT_VALUE.test(item.value)) {
-      item.value = Math.round(parseInt(item.value) / 100 * side) + item.unit;
+  // cvx and cvy read as a centered percentage (centeredUnit.js); a value in
+  // px is shown as one, and kept exact in item.exactPx for the model.
+  function interpretCenterOfVision(item, side, isUp) {
+    const value = item.value.trim();
+    delete item.exactPx;
+    if (PIXEL_VALUE.test(value)) {
+      item.exactPx = parseInt(value);
+      item.value = Math.round(GridzPanel.centeredUnit.fromPx(item.exactPx, side, isUp)) + item.unit;
+      return;
     }
-    if (PIXEL_VALUE.test(item.value)) {
-      item.value = parseInt(item.value) + item.unit;
+    if (PERCENT_VALUE.test(value)) {
+      item.value = Math.round(parseFloat(value)) + item.unit;
       return;
     }
 
@@ -101,8 +106,8 @@ GridzPanel.numInput = (function () {
 
   // Strategy per input: how a typed value reads.
   const interpreters = {
-    cvx: (item) => interpretCenterOfVision(item, GridzPanel.state.canvas.w),
-    cvy: (item) => interpretCenterOfVision(item, GridzPanel.state.canvas.h),
+    cvx: (item) => interpretCenterOfVision(item, GridzPanel.state.canvas.w, false),
+    cvy: (item) => interpretCenterOfVision(item, GridzPanel.state.canvas.h, true),
     fov: interpretFov,
     fLength: interpretFocalLength,
     rx: interpretRotation,
