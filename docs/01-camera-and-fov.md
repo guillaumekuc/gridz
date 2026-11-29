@@ -36,12 +36,12 @@ So the grid does not move; only the number shown changes. With the lock off, FoV
 
 ## Focal length
 
-`fovToF()` / `fToFov()` (`model.js:179`, `:195`) use the 35 mm film frame, 36 × 24 mm, and its extent $k$ along the FoV axis (`filmFrameFor()`): 36 mm for `h`, 24 mm for `v`, the diagonal $\sqrt{36^2+24^2} \approx 43.27$ mm for `k`:
+`fovToF()` / `fToFov()` (`model.js`) give the **35 mm equivalent**: the canvas is mapped to a sensor with its own aspect whose diagonal is the full-frame one, $\sqrt{36^2+24^2} \approx 43.27$ mm. The extent $k$ along the FoV axis (`filmFrameFor()`) is the canvas extent on that axis scaled by $43.27 / \text{canvas diagonal}$:
 
 $$f_{mm} = \frac{k}{2\tan(\text{FoV}/2)} \qquad \text{FoV} = 2\arctan\frac{k}{2 f_{mm}}$$
 
-So with the FoV lock on, switching the axis keeps R and the focal length; only the FoV number changes.
+Since $k / (2\tan(\text{FoV}/2)) = 43.27 \cdot R / \text{canvas diagonal}$, the focal length depends on R only: switching the axis keeps R and the focal length; only the FoV number changes (1920 × 1080 at 90° across: 19 mm on `h`, `v` and `k`).
 
-**Fixed (was a quirk):** $k$ used to be the diagonal whatever the FoV axis, so the focal length matched a real lens only with FoV axis `k`.
+**Fixed (was a quirk):** $k$ used to be 36 mm across and 24 mm up whatever the canvas aspect, so on a canvas that is not 3:2 each axis implied a different sensor and one grid showed a different focal length per axis (18 / 21 / 19 mm on 1920 × 1080). Before that, $k$ was the diagonal whatever the axis.
 
 FoV 0 is shown as focal length ∞.
