@@ -150,16 +150,24 @@
   }
 
   // Reads the canvas itself: the panel's getCanvas may not have run for this
-  // document, and without it only the four handles are drawn.
+  // document, and without it only the four handles are drawn. A grid already
+  // there is replaced: a second "Gridz" path would make Photoshop ask for a
+  // new name.
   function construct() {
     state.canvas = photoshop.canvasSize();
+    photoshop.removePathIfAny(PATH_NAMES.grid);
     photoshop.withPixelUnits(function () {
       photoshop.drawPath(PATH_NAMES.grid, gridPointLists());
     });
   }
 
+  // A value changed in the panel. No grid generated yet: the values only
+  // change, Generate draws the grid.
   function update() {
-    photoshop.removePathIfAny(PATH_NAMES.grid);
+    if (!photoshop.hasPath(PATH_NAMES.grid)) {
+      return;
+    }
+
     construct();
   }
 
@@ -223,7 +231,7 @@
     refreshCanvasUnit();
     applySolvedCamera(solve.matchCamera(points, centerOfVision, state.canvasUnit));
     sendCamera();
-    update();
+    construct();
   }
 
   function grabInit() {
