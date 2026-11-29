@@ -1694,9 +1694,12 @@ Gridz.photoshop = (function () {
       return '';
     }
 
+    // Same size: nothing moved (an Image Size that only changed the
+    // resolution, like Gridz's own 72 dpi on each document switch), so no
+    // redraw and no layer walk.
     newCanvas = photoshop.canvasSize();
     if (isSameCanvas(oldCanvas, newCanvas) && (kind === 'history' || kind === 'trim' ||
-      kind === 'revealAll')) {
+      kind === 'revealAll' || kind === 'imageSize')) {
       return '';
     }
 
