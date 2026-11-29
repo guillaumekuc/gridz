@@ -197,20 +197,18 @@ GridzPanel.model = (function () {
     return Math.round((1 / 2) * Math.sqrt(Math.pow(canvas.h, 2) + Math.pow(canvas.w, 2)));
   }
 
-  // FoV locked: the focal distance stays, so the field of view is
-  // recomputed for the new axis. Unlocked: the grid follows the new axis.
+  // The grid stays: the focal distance is kept, and the field of view and
+  // focal length shown are the ones for the new axis (across, up, diagonal).
+  // To change the grid, type a value.
   function fovAxisHandler() {
-    if (!element('#fovLock').classList.contains('active')) {
-      update();
-      return;
-    }
-
-    const radius = (1 / Math.tan((1 / 2) * fov.rad)) * canvasUnitFor(fov.axis);
+    const degrees = parseInt(element('#fov').value);
+    const radius = (1 / Math.tan((1 / 2) * toRadians(degrees))) * canvasUnitFor(fov.axis);
     fov.axis = fovAxisFromButton();
     fov.rad = 2 * Math.atan(canvasUnitFor(fov.axis) / radius) || Math.PI / 2;
     fov.deg = Math.round(toDegrees(fov.rad));
     element('#fov').value = fov.deg + fov.unit;
     fovToF();
+    syncVars();
   }
 
   function storeVars() {
