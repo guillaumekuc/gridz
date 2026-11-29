@@ -34,6 +34,7 @@ var GridzPanel = GridzPanel || {};
 
   listen('#generate', 'click', model.generate);
   document.querySelectorAll('.numInput').forEach((item) => {
+    item.addEventListener('scrub', model.draft);
     item.addEventListener('fire', model.update);
   });
   listen('#match', 'click', model.perspMatch);
