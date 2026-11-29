@@ -197,6 +197,7 @@ GridzPanel.numInput = (function () {
   function setUpState(item) {
     item.isMouseDown = false;
     item.isMouseMoving = false;
+    item.isEnterDown = false;
     item.mouseDownX = 0;
     item.mouseDownValue = 0;
     item.step = 1;
@@ -225,10 +226,28 @@ GridzPanel.numInput = (function () {
       interpretValue(item);
       fireEvent(item);
     });
+    // Enter leaves the field on keyup, not keydown: blurring on keydown handed
+    // the rest of the key to Photoshop, which ran Enter on the document too
+    // (stroked the selected Gridz path with a painting tool active). The whole
+    // key stays in the panel: keydown is swallowed, keyup blurs.
     item.addEventListener('keydown', (event) => {
-      if (event.keyCode === ENTER_KEY) {
-        item.blur();
+      if (event.keyCode !== ENTER_KEY) {
+        return;
       }
+
+      event.preventDefault();
+      event.stopPropagation();
+      item.isEnterDown = true;
+    });
+    item.addEventListener('keyup', (event) => {
+      if (event.keyCode !== ENTER_KEY || item.isEnterDown !== true) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      item.isEnterDown = false;
+      item.blur();
     });
     item.addEventListener('change', () => {
       const value = parseInt(item.value);
