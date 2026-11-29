@@ -288,16 +288,45 @@ Gridz.photoshop = (function () {
     strokeOnly(color, strokeWidth);
   }
 
-  function hasLayerNamed(pattern) {
-    var layers = app.activeDocument.layers;
+  // The first layer, at any depth inside groups, that passes the test.
+  function findLayer(layers, test) {
     var layerIndex;
-    for (layerIndex = layers.length - 1; layerIndex >= 0; layerIndex--) {
-      if (pattern.test(layers[layerIndex].name)) {
-        return true;
+    var found;
+    for (layerIndex = 0; layerIndex < layers.length; layerIndex++) {
+      found = findInLayer(layers[layerIndex], test);
+      if (found !== undefined) {
+        return found;
       }
     }
 
-    return false;
+    return undefined;
+  }
+
+  function findInLayer(layer, test) {
+    if (test(layer)) {
+      return layer;
+    }
+
+    return layer.typename === 'LayerSet' ? findLayer(layer.layers, test) : undefined;
+  }
+
+  function hasLayerNamed(pattern) {
+    return findLayer(app.activeDocument.layers, function (layer) {
+      return pattern.test(layer.name);
+    }) !== undefined;
+  }
+
+  // The group named groupName, created when the document has none.
+  function groupNamed(groupName) {
+    var group = findLayer(app.activeDocument.layers, function (layer) {
+      return layer.typename === 'LayerSet' && layer.name === groupName;
+    });
+    if (group === undefined) {
+      group = app.activeDocument.layerSets.add();
+      group.name = groupName;
+    }
+
+    return group;
   }
 
   function printedLayerPattern(number) {
@@ -318,16 +347,21 @@ Gridz.photoshop = (function () {
     return undefined;
   }
 
-  // The grid as a faint shape layer, named after its rotations.
-  function printGrid(rotationLabel) {
+  // The grid as a faint shape layer, named after its rotations, inside the
+  // group of its camera (groupName).
+  function printGrid(rotationLabel, groupName) {
     var number;
+    var layer;
     selectPath(PATH_NAMES.grid);
     selectedPathToShape(PRINT_STROKE_WIDTH);
-    app.activeDocument.activeLayer.opacity = PRINT_LAYER_OPACITY;
+    layer = app.activeDocument.activeLayer;
+    layer.opacity = PRINT_LAYER_OPACITY;
     number = freeLayerNumber();
     if (number !== undefined) {
-      app.activeDocument.activeLayer.name = GRID_NAME + ' ' + number + ' ' + rotationLabel;
+      layer.name = GRID_NAME + ' ' + number + ' ' + rotationLabel;
     }
+    layer.move(groupNamed(groupName), ElementPlacement.INSIDE);
+    app.activeDocument.activeLayer = layer;
     deselectPath(PATH_NAMES.grid);
   }
 

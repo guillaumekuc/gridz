@@ -310,10 +310,20 @@
     photoshop.removePathIfAny(PATH_NAMES.bVP);
   }
 
+  // Grids of one camera share a group: "Perspective [cvx, cvy, fov, axis]".
+  function perspectiveGroupName() {
+    var camera = state.camera;
+
+    return 'Perspective [' + Math.round(camera.centerOfVision.x) + ', ' +
+      Math.round(camera.centerOfVision.y) + ', ' + Math.round(camera.fov.degrees) + ', ' +
+      camera.fov.axis + ']';
+  }
+
   function printGrid() {
     var rotation = state.camera.rotation;
     photoshop.printGrid('[' + Math.round(rotation.x.degrees) + ',' +
-      Math.round(rotation.y.degrees) + ',' + Math.round(rotation.z.degrees) + ']');
+      Math.round(rotation.y.degrees) + ',' + Math.round(rotation.z.degrees) + ']',
+    perspectiveGroupName());
   }
 
   function hideGrid() {
