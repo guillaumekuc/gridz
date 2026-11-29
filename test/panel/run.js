@@ -271,11 +271,81 @@ async function grabAndDelete(session, step) {
     ['Grab released, inputs unlocked', !seen.buttons.grabBtn.includes('active') && seen.inputsDisabled.length === 0, seen],
   ]);
 
+  await resetsAndMatchSlots(session, step);
+
   await click(session, 'delete');
   await step('delete', (seen) => [
     ['grid deleted', gridPathCount(seen.paths) === 0, seen.paths.names],
     ['Generate back', seen.buttons.generate.startsWith('shown') && seen.buttons.grabBtn.startsWith('hidden'), seen.buttons],
     ['center of vision centered again', seen.fields.cvx === '0 %' && seen.fields.cvy === '0 %', seen.fields],
+  ]);
+}
+
+function doubleClick(session, selector) {
+  return evaluate(session, `document.querySelector(${JSON.stringify(selector)})
+    .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+}
+
+function readExtras(session) {
+  return evaluate(session, `(() => ({
+    grabLabel: document.getElementById('grabLabel').textContent,
+    filled: ['LVP', 'TVP', 'RVP'].filter((id) => document.getElementById(id).classList.contains('filled')),
+    matchDisabled: document.getElementById('match').disabled,
+  }))()`);
+}
+
+// Double-click resets (a locked field kept), Grab's label, and the
+// Perspective Match slots ticked as their paths are drawn.
+async function resetsAndMatchSlots(session, step) {
+  await type(session, 'rx', '20');
+  await type(session, 'ry', '30');
+  await type(session, 'fov', '60');
+  await evaluate(session, `document.getElementById('ryLock').dispatchEvent(new MouseEvent('mousedown'));
+    document.dispatchEvent(new MouseEvent('mouseup'))`);
+  await doubleClick(session, '[data-resets="rx ry rz"]');
+  await doubleClick(session, '[data-resets="fov"]');
+  await step('double-click-resets', (seen) => [
+    ['Rotation label resets rx', seen.fields.rx === '0°', seen.fields],
+    ['locked ry kept', seen.fields.ry === '30°', seen.fields],
+    ['Field of Vision label resets to 90°', seen.fields.fov === '90°', seen.fields],
+  ]);
+  await evaluate(session, `document.getElementById('ryLock').dispatchEvent(new MouseEvent('mousedown'));
+    document.dispatchEvent(new MouseEvent('mouseup'))`);
+  await doubleClick(session, '[data-resets="ry"]');
+  await step('double-click-unlocked', (seen) => [
+    ['unlocked, Y label resets ry', seen.fields.ry === '0°', seen.fields],
+  ]);
+
+  await click(session, 'grabBtn');
+  const grabbing = await readExtras(session);
+  await click(session, 'grabBtn');
+  const released = await readExtras(session);
+  await step('grab-label', () => [
+    ['Grab reads Done while grabbing', grabbing.grabLabel === 'Done', grabbing],
+    ['and Grab again once released', released.grabLabel === 'Grab', released],
+  ]);
+
+  await click(session, 'perspMatchBtn');
+  await wait(SETTLE_MS);
+  const empty = await readExtras(session);
+  await host(session, `(function () {
+    var photoshop = Gridz.photoshop;
+    photoshop.withPixelUnits(function () {
+      photoshop.removePathIfAny('lVP [Gridz]');
+      photoshop.drawPath('lVP [Gridz]', [[[-400, 500]]]);
+    });
+  }())`);
+  await evaluate(session, 'GridzPanel.model.showFilledMatchSlots()');
+  await wait(SETTLE_MS);
+  const one = await readExtras(session);
+  await click(session, 'deleteVPs');
+  await wait(SETTLE_MS);
+  const cleared = await readExtras(session);
+  await click(session, 'settingsBtn');
+  await step('match-slots', () => [
+    ['no slot ticked, Match disabled', empty.filled.length === 0 && empty.matchDisabled, empty],
+    ['a drawn point ticks its slot only, Match still disabled', one.filled.join() === 'LVP' && one.matchDisabled, one],
+    ['deleting the guide lines unticks it', cleared.filled.length === 0, cleared],
   ]);
 }
 
