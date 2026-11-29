@@ -14,14 +14,17 @@ function handlePoint(pathItem, handle) {
   return pathItem.subPathItems[HANDLE_ORDER.indexOf(handle)].pathPoints[0];
 }
 
+function shifted(coordinates, offset) {
+  return [coordinates[0] + offset[0], coordinates[1] + offset[1]];
+}
+
+// The pen tool moves a point with its bezier handle.
 function moveGrabHandles(app, move) {
   const grabPath = app.activeDocument.pathItems.getByName(GRAB_PATH);
   for (const handle of move.handles) {
     const point = handlePoint(grabPath, handle);
-    point.anchor = [
-      point.anchor[0] + move.offset[0],
-      point.anchor[1] + move.offset[1],
-    ];
+    point.anchor = shifted(point.anchor, move.offset);
+    point.rightDirection = shifted(point.rightDirection, move.offset);
   }
 }
 
@@ -91,18 +94,22 @@ function addMatchPaths(app, input) {
   }
 }
 
-// Photoshop moves every path point by an affine transform:
+// Photoshop moves every path point (and bezier handle) by an affine transform:
 // x' = xFromX·x + xFromY·y + xShift, and the same for y'. A coordinate at
-// infinity times a zero coefficient gives NaN, as it does in Photoshop.
+// infinity (older paths) times a zero coefficient gives NaN, as it does in Photoshop.
+function transformed(matrix, [oldX, oldY]) {
+  return [
+    matrix.xFromX * oldX + matrix.xFromY * oldY + matrix.xShift,
+    matrix.yFromX * oldX + matrix.yFromY * oldY + matrix.yShift,
+  ];
+}
+
 function transformDocument(app, matrix, size) {
   const grid = app.activeDocument.pathItems.getByName(GRID_PATH);
   for (const subPath of grid.subPathItems) {
     for (const point of subPath.pathPoints) {
-      const [oldX, oldY] = point.anchor;
-      point.anchor = [
-        matrix.xFromX * oldX + matrix.xFromY * oldY + matrix.xShift,
-        matrix.yFromX * oldX + matrix.yFromY * oldY + matrix.yShift,
-      ];
+      point.anchor = transformed(matrix, point.anchor);
+      point.rightDirection = transformed(matrix, point.rightDirection);
     }
   }
   app.activeDocument.width = size.width;

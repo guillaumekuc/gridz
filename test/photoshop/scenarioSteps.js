@@ -23,8 +23,20 @@ function drawSteps(scenario) {
 
 function anchorsOf(pathItem) {
   return pathItem.subPathItems.map((subPath) =>
-    subPath.pathPoints.map((point) => point.anchor.slice()),
+    subPath.pathPoints.map(photoshopStub.pointCoordinates),
   );
+}
+
+// Gridz 1.x wrote a handle at infinity as ±Infinity, not as a direction.
+function legacyPoint(point) {
+  if (point.length === 2) {
+    return point;
+  }
+
+  const [anchorX, anchorY, handleX, handleY] = point;
+  const atInfinity = (offset, anchor) => (offset === 0 ? anchor : Math.sign(offset) * Infinity);
+
+  return [atInfinity(handleX - anchorX, anchorX), atInfinity(handleY - anchorY, anchorY)];
 }
 
 // Each step runs in the stub as it is collected, so later steps see the
@@ -58,7 +70,7 @@ function matchUserSteps(scenario, stub) {
 // it is tVP mirrored through the center of vision.
 function legacyGridSteps(stub) {
   const grid = stub.globals.app.activeDocument.pathItems.getByName(GRID_PATH);
-  const subPaths = anchorsOf(grid);
+  const subPaths = anchorsOf(grid).map((points) => points.map(legacyPoint));
   const [centerOfVision] = subPaths[0];
   const [top] = subPaths[2];
   const bottom = [2 * centerOfVision[0] - top[0], 2 * centerOfVision[1] - top[1]];

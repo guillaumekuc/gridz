@@ -49,6 +49,7 @@ function toPathItem(name, subPaths, byName) {
     subPathItems: subPaths.map((subPath) => ({
       pathPoints: subPath.entireSubPath.map((point) => ({
         anchor: point.anchor,
+        rightDirection: point.rightDirection || point.anchor,
       })),
     })),
     remove() {
@@ -59,8 +60,17 @@ function toPathItem(name, subPaths, byName) {
   };
 }
 
+// A point: [x, y], or [x, y, handleX, handleY] when its bezier handle
+// (rightDirection) is off the anchor (a handle at infinity, as a direction).
 function toAnchors(subPath) {
-  return subPath.entireSubPath.map((point) => point.anchor.map(roundNumber));
+  return subPath.entireSubPath.map(pointCoordinates);
+}
+
+function pointCoordinates(point) {
+  const anchor = point.anchor.map(roundNumber);
+  const handle = (point.rightDirection || point.anchor).map(roundNumber);
+
+  return handle[0] === anchor[0] && handle[1] === anchor[1] ? anchor : [...anchor, ...handle];
 }
 
 function roundNumber(value) {
@@ -120,4 +130,4 @@ function createActionManagerStub(app) {
   };
 }
 
-module.exports = { createPhotoshopStub };
+module.exports = { createPhotoshopStub, pointCoordinates };
