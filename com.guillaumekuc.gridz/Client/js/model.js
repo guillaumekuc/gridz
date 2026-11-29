@@ -59,6 +59,12 @@ GridzPanel.model = (function () {
     return document.querySelector(selector);
   }
 
+  // A boolean the host sent: CSInterface parses the event data, and
+  // Photoshop 2023 turns true and false into 1 and 0 on the way.
+  function isTrue(data) {
+    return data === true || data === 1 || data === 'true' || data === '1';
+  }
+
   function debug(message) {
     if (GridzPanel.settings.isDebugging) {
       console.log(message);
@@ -191,20 +197,18 @@ GridzPanel.model = (function () {
     return Math.round((1 / 2) * Math.sqrt(Math.pow(canvas.h, 2) + Math.pow(canvas.w, 2)));
   }
 
-  // FoV locked: the focal distance stays, so the field of view is
-  // recomputed for the new axis. Unlocked: the grid follows the new axis.
+  // The grid stays: the focal distance is kept, and the field of view and
+  // focal length shown are the ones for the new axis (across, up, diagonal).
+  // To change the grid, type a value.
   function fovAxisHandler() {
-    if (!element('#fovLock').classList.contains('active')) {
-      update();
-      return;
-    }
-
-    const radius = (1 / Math.tan((1 / 2) * fov.rad)) * canvasUnitFor(fov.axis);
+    const degrees = parseInt(element('#fov').value);
+    const radius = (1 / Math.tan((1 / 2) * toRadians(degrees))) * canvasUnitFor(fov.axis);
     fov.axis = fovAxisFromButton();
     fov.rad = 2 * Math.atan(canvasUnitFor(fov.axis) / radius) || Math.PI / 2;
     fov.deg = Math.round(toDegrees(fov.rad));
     element('#fov').value = fov.deg + fov.unit;
     fovToF();
+    syncVars();
   }
 
   function storeVars() {
@@ -318,10 +322,10 @@ GridzPanel.model = (function () {
     host().removeEventListener('gridExists', gridCheckHandler);
     function fetchOrDefault() {
       document.removeEventListener('cookiesLoaded', fetchOrDefault);
-      if (isGridThere === true || isGridThere === 'true') {
+      if (isTrue(isGridThere)) {
         whenGrid();
         fetchFromPath();
-      } else if (isGridThere === false || isGridThere === 'false') {
+      } else {
         whenNoGrid();
         host().addEventListener('canvasArray', setDefaultValues);
         evalHost('Gridz.getCanvas()');
@@ -369,7 +373,7 @@ GridzPanel.model = (function () {
 
   function generateGridCheckHandler(event) {
     host().removeEventListener('gridExists', generateGridCheckHandler);
-    if (event.data === true || event.data === 'true') {
+    if (isTrue(event.data)) {
       whenGrid();
     }
   }
@@ -571,7 +575,7 @@ GridzPanel.model = (function () {
 
   // isDone false: two handles moved, the user tries again.
   function exitGrabMode(event) {
-    const isDone = event.data === true || event.data === 'true';
+    const isDone = isTrue(event.data);
     state.isInGrabMode = false;
     host().removeEventListener('grabExit', exitGrabMode);
     if (!isDone) {

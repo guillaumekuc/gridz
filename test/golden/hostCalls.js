@@ -11,7 +11,7 @@ function receiveVars(vars) {
 module.exports = {
   setRayCount,
   receiveVars,
-  drawGrid: 'Gridz.getCanvas(); Gridz.update();',
+  drawGrid: 'Gridz.getCanvas(); Gridz.construct();',
   draft: 'Gridz.draft();',
   update: 'Gridz.update();',
   fetchFromPath: 'Gridz.fetchFromPath();',
