@@ -109,6 +109,7 @@ The grid is created by emitting rays from vanishing points:
 - Grid parameters are stored in the document's path item
 - Panel UI state (locks, visibility) is saved in browser cookies per document
 - Settings persist when switching between documents
+- Crop, canvas size, image size, image rotation (and their undo/redo): Photoshop moves the grid path with the document, and the panel's center of vision and FoV follow the new frame; printed grids' "Perspective [cvx, cvy, fov, axis]" groups are renamed to match (one history step, "Gridz: follow new frame"). Editing the Gridz path by hand is not followed.
 
 ## Key Features
 
