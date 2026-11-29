@@ -62,7 +62,7 @@ FoV only sets the circle's size: R = canvasUnit / tan(FoV/2), so at 90° the cir
 
 These tests use `isAngle(a, target)`: equal within `ANGLE_EPSILON` (0.01°). **Fixed (was a quirk):** they used to compare radians with `==`, so after a Grab (raw radians from `atan`) 89.9999° slipped past and gave a VP ~10¹⁵ px away. Grab now also rounds the degrees it sends to the panel for every VP (it used to skip lVP and tVP).
 
-When $d$ is ±∞ and a coordinate multiplies it by 0 (e.g. $\sin 0$), JavaScript gives NaN; the code then falls back to f's coordinate (`if (isNaN(...)) lVP.x.px = f.x.px`). The VP path point is stored at ±Infinity otherwise.
+When $d$ is ±∞ and a coordinate multiplies it by 0 (e.g. $\sin 0$), JavaScript gives NaN; the code then falls back to f's coordinate (`if (isNaN(...)) lVP.x.px = f.x.px`). In the core the VP is ±Infinity otherwise. In the Gridz path it is stored as a direction, not a point (projective geometry: a point at infinity *is* a direction): a one-point subpath at f whose bezier handle (`rightDirection`) points along the vanishing direction. A ±Infinity path point froze Photoshop when stroked (Enter with a painting tool loops forever in the brush tip) and turned NaN when Photoshop moved the path. Paths from older versions (±Infinity anchors) still read.
 
 ## One-point and two-point as special cases
 

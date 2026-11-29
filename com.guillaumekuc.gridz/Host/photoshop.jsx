@@ -20,6 +20,12 @@ Gridz.photoshop = (function () {
   var PRINT_STROKE_WIDTH = 0.5;
   // Safety limit for the printed-layer numbering loop.
   var MAX_PRINTED_LAYERS = 10000;
+  // A handle at infinity is a direction: its bezier handle (rightDirection)
+  // is this many pixels from the anchor.
+  var DIRECTION_LENGTH = 100;
+  // A direction component under this (unit length) is read as none: Photoshop
+  // stores path points in fixed point.
+  var DIRECTION_EPSILON = 1e-3;
 
   if (ExternalObject.PlugPlugExternalObject == undefined) {
     ExternalObject.PlugPlugExternalObject = new ExternalObject('lib:PlugPlugExternalObject');
@@ -29,12 +35,14 @@ Gridz.photoshop = (function () {
     return app.activeDocument.pathItems;
   }
 
+  // coordinates: [x, y], or [x, y, handleX, handleY] for a point whose
+  // bezier handle (rightDirection) carries a direction.
   function cornerPoint(coordinates) {
     var point = new PathPointInfo();
     point.kind = PointKind.CORNERPOINT;
-    point.anchor = coordinates;
+    point.anchor = [coordinates[0], coordinates[1]];
     point.leftDirection = point.anchor;
-    point.rightDirection = point.anchor;
+    point.rightDirection = coordinates.length > 2 ? [coordinates[2], coordinates[3]] : point.anchor;
 
     return point;
   }
@@ -64,27 +72,76 @@ Gridz.photoshop = (function () {
     return documentPaths().add(name, subPaths);
   }
 
+  function signOf(value) {
+    return value > 0 ? 1 : -1;
+  }
+
+  // Without a direction given: the signs of its infinite coordinates.
+  function infiniteDirection(handle) {
+    var direction = {
+      x: isFinite(handle.x) ? 0 : signOf(handle.x),
+      y: isFinite(handle.y) ? 0 : signOf(handle.y)
+    };
+    var length = Math.sqrt(direction.x * direction.x + direction.y * direction.y);
+
+    return length === 0 ? direction : { x: direction.x / length, y: direction.y / length };
+  }
+
   // The grid and grab paths start with the four handles, one point each.
+  // A handle at infinity (±Infinity in the core) is a direction, not a point:
+  // a point at the center of vision whose bezier handle points along it. No
+  // coordinate in the path is infinite: Photoshop stroking one (Enter with a
+  // painting tool) loops forever, and moving one (crop, rotate) makes it NaN.
+  // handle.direction: the true direction; else the infinite coordinates' signs.
   function handleLists(handles) {
     var lists = [];
+    var center = handles.centerOfVision;
     var handleIndex;
     var point;
+    var direction;
     for (handleIndex = 0; handleIndex < HANDLE_ORDER.length; handleIndex++) {
       point = handles[HANDLE_ORDER[handleIndex]];
-      lists.push([[point.x, point.y]]);
+      if (isFinite(point.x) && isFinite(point.y)) {
+        lists.push([[point.x, point.y]]);
+      } else {
+        direction = point.direction || infiniteDirection(point);
+        lists.push([[center.x, center.y,
+          center.x + direction.x * DIRECTION_LENGTH, center.y + direction.y * DIRECTION_LENGTH]]);
+      }
     }
 
     return lists;
+  }
+
+  // A handle written as a direction comes back as the ±Infinity point the
+  // core uses (a component along none of it stays at the anchor), with its
+  // direction. A path from older versions holds ±Infinity (or NaN) anchors:
+  // read as they are.
+  function readHandle(pathPoint) {
+    var anchor = pathPoint.anchor;
+    var handle = pathPoint.rightDirection;
+    var offset = { x: handle[0] - anchor[0], y: handle[1] - anchor[1] };
+    var length = Math.sqrt(offset.x * offset.x + offset.y * offset.y);
+    var direction;
+    if (!(length > DIRECTION_EPSILON)) {
+      return { x: anchor[0], y: anchor[1] };
+    }
+
+    direction = { x: offset.x / length, y: offset.y / length };
+
+    return {
+      x: Math.abs(direction.x) > DIRECTION_EPSILON ? signOf(direction.x) * Infinity : anchor[0],
+      y: Math.abs(direction.y) > DIRECTION_EPSILON ? signOf(direction.y) * Infinity : anchor[1],
+      direction: direction
+    };
   }
 
   function readHandles(name) {
     var subPaths = documentPaths().getByName(name).subPathItems;
     var handles = {};
     var handleIndex;
-    var anchor;
     for (handleIndex = 0; handleIndex < HANDLE_ORDER.length; handleIndex++) {
-      anchor = subPaths[handleIndex].pathPoints[0].anchor;
-      handles[HANDLE_ORDER[handleIndex]] = { x: anchor[0], y: anchor[1] };
+      handles[HANDLE_ORDER[handleIndex]] = readHandle(subPaths[handleIndex].pathPoints[0]);
     }
 
     return handles;

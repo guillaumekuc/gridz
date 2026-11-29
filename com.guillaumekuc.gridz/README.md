@@ -109,7 +109,7 @@ The grid is created by emitting rays from vanishing points:
 - Grid parameters are stored in the document's path item
 - Panel UI state (locks, visibility) is saved in browser cookies per document
 - Settings persist when switching between documents
-- Crop, canvas size, image size, image rotation (and their undo/redo): the panel's center of vision and FoV follow the new frame, rotations stay (rz turns with an image rotation), the grid is redrawn to the new canvas and printed grids' "Perspective [cvx, cvy, fov, axis]" groups (center of vision in centered %, as the panel shows it) are renamed to match (one history step, "Gridz: follow new frame"). Only the center of vision is read from the moved path: Photoshop turns vanishing points at infinity into NaN when it moves a path. Editing the Gridz path by hand is not followed.
+- Crop, canvas size, image size, image rotation (and their undo/redo): the panel's center of vision and FoV follow the new frame, rotations stay (rz turns with an image rotation), the grid is redrawn to the new canvas and printed grids' "Perspective [cvx, cvy, fov, axis]" groups (center of vision in centered %, as the panel shows it) are renamed to match (one history step, "Gridz: follow new frame"). Only the center of vision is read from the moved path (Photoshop turns the ±Infinity points of paths from older versions into NaN when it moves a path; Gridz now stores a vanishing point at infinity as a direction, a bezier handle at the center of vision). Editing the Gridz path by hand is not followed.
 
 ## Key Features
 
