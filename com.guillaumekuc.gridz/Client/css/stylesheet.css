@@ -314,6 +314,15 @@ button.submitSwitch.vpMatch {
   width : 145px;
 }
 
+/* A slot holding a usable path (a point or two lines) */
+button.vpMatch.filled::after {
+  content : " \2713";
+}
+
+button.submit:disabled {
+  opacity : 0.4;
+}
+
 .lock {
   font-family: 'gridzIcons' !important;
   padding : 0;

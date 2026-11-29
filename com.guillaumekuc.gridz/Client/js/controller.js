@@ -38,6 +38,14 @@ var GridzPanel = GridzPanel || {};
     item.addEventListener('fire', model.update);
   });
   listen('#match', 'click', model.perspMatch);
+  // Slots are drawn with the pen in Photoshop: their state is read again
+  // when the Persp. Match tab opens and when the mouse comes back to the panel.
+  listen('#perspMatchBtn', 'click', model.showFilledMatchSlots);
+  document.documentElement.addEventListener('mouseenter', () => {
+    if (!document.querySelector('#perspMatch').classList.contains('hidden')) {
+      model.showFilledMatchSlots();
+    }
+  });
   listen('#grabBtn', 'click', model.grab);
 
   listen('#visibility', 'click', model.hideRevealGrid);

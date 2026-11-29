@@ -498,6 +498,20 @@
     photoshop.deselectPath(PATH_NAMES.tVP);
   }
 
+  // The Perspective Match slots holding a usable path (a point or two
+  // lines), as "lVP,rVP": the panel ticks them and enables Match on all three.
+  function filledMatchSlots() {
+    var filled = [];
+    var sideIndex;
+    for (sideIndex = 0; sideIndex < MATCH_SIDES.length; sideIndex++) {
+      if (photoshop.readMatchPath(PATH_NAMES[MATCH_SIDES[sideIndex]]) !== null) {
+        filled.push(MATCH_SIDES[sideIndex]);
+      }
+    }
+
+    return filled.join(',');
+  }
+
   function clearMatchPath(side) {
     if (!photoshop.hasPath(PATH_NAMES[side])) {
       return;
@@ -544,6 +558,7 @@
   api.selectMatchPath = selectMatchPath;
   api.deselectMatchPaths = deselectMatchPaths;
   api.clearMatchPath = clearMatchPath;
+  api.filledMatchSlots = filledMatchSlots;
   api.storeTool = storeTool;
   api.selectTool = photoshop.selectTool;
   api.restoreTool = restoreTool;
