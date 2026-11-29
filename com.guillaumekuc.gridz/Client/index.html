@@ -27,17 +27,18 @@ TAB #1 : SETTINGS
 	
 		<!-- CENTER OF VISION COORDINATES -->
 			<!-- CENTER OF VISION X -->
-				<div class="groupLabel col1 doublerow">
+				<div class="groupLabel col1 doublerow resets" data-resets="cvx cvy">
 					<span class="brtooltip">Center of<br>Vision
 						<span class="tooltiptext"> 
 							Origin of the grid.<br>
-							Y sets the horizon height.
+							Y sets the horizon height.<br>
+							Double-click to center it.
 						</span>
 					</span>
 					<div class="groupBracket"></div>
 				</div>
 
-				<div class="label col2">X</div>
+				<div class="label col2 resets" data-resets="cvx">X</div>
 				
 				<div class="col3 tooltip">
 					<input type="text" class="numInput top" id="cvx" value="0" unit=" %">
@@ -50,7 +51,7 @@ TAB #1 : SETTINGS
 					</button>
 				</div>
 			<!-- CENTER OF VISION Y -->
-				<div class="label col2">
+				<div class="label col2 resets" data-resets="cvy">
 					<span>Y
 					</span>	
 				</div>
@@ -70,10 +71,11 @@ TAB #1 : SETTINGS
 
 		<!-- FOV SETTINGS -->
 			<!-- FOV -->
-				<div class="label col12">
+				<div class="label col12 resets" data-resets="fov">
 					<span class="tooltip">Field of Vision
 						<span class="tooltiptext">
-							The wider the field of vision, the more of the scene fits in the canvas.
+							The wider the field of vision, the more of the scene fits in the canvas.<br>
+							Double-click for 90°.
 						</span>
 					</span>
 				</div>
@@ -102,9 +104,9 @@ TAB #1 : SETTINGS
 					</button>
 				</div>
 			<!-- FOCAL LENGTH -->
-				<div class="label col12">
+				<div class="label col12 resets" data-resets="fov">
 					<span class="trtooltip">Focal length
-						<span class="tooltiptext">35 mm equivalent: the canvas diagonal maps to the full-frame diagonal (43.3 mm), so the value is the same on every axis. Rectilinear lens.</span>
+						<span class="tooltiptext">35 mm equivalent: the canvas diagonal maps to the full-frame diagonal (43.3 mm), so the value is the same on every axis. Rectilinear lens. Double-click for a 90° field of vision.</span>
 					</span></div>
 
 				<div class="col3 tooltip">
@@ -120,13 +122,13 @@ TAB #1 : SETTINGS
 
 		<!-- ROTATIONS -->
 			<!-- ROTATE X -->
-				<div class="groupLabel col1 triplerow">
+				<div class="groupLabel col1 triplerow resets" data-resets="rx ry rz">
 					<span class="trtooltip">Rotation
-						<span class="tooltiptext">Once the grid is set, turn the 3D space any way you want.</span></span>
+						<span class="tooltiptext">Once the grid is set, turn the 3D space any way you want. Double-click to set it back to 0.</span></span>
 					<div class="groupBracket"></div>
 				</div>
 
-				<div class="label col2">X</div>
+				<div class="label col2 resets" data-resets="rx">X</div>
 
 				<div class="col3 tooltip">
 					<input type="text" id="rx" class="numInput infinite top" min="-180" max="180" value="0" unit="°">
@@ -139,7 +141,7 @@ TAB #1 : SETTINGS
 					</button>
 				</div>
 			<!-- ROTATE Y -->
-				<div class="label col2">Y</div>
+				<div class="label col2 resets" data-resets="ry">Y</div>
 
 				<div class="col3 tooltip">
 					<input type="text" class="numInput infinite mid" id="ry" min="-180" max="180" value="0" unit="°">
@@ -153,7 +155,7 @@ TAB #1 : SETTINGS
 				</div>
 
 			<!-- ROTATE Z -->
-				<div class="label col2">Z</div>
+				<div class="label col2 resets" data-resets="rz">Z</div>
 
 				<div class="col3 tooltip">
 					<input type="text" class="numInput infinite bot" id="rz" min="-180" max="180" value="0" unit="°">

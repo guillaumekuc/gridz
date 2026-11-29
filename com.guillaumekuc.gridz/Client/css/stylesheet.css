@@ -215,6 +215,12 @@ html, body {
   padding-right : 8px;
 }
 
+/* Labels that reset their fields on double-click */
+.resets {
+  cursor : default;
+  user-select : none;
+}
+
 /* Inputs */
 
 input {
