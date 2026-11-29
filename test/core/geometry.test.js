@@ -140,3 +140,33 @@ test('given an image resized to half, when a printed perspective is moved, then 
   assert.deepStrictEqual([moved.centerOfVision.x, moved.centerOfVision.y], [50, 100]);
   assertDegrees(moved.fovRadians, 60, 'fov');
 });
+
+test('given a crop, when the camera is moved, then rotations stay and the field of view follows the smaller canvas', () => {
+  const moved = geometry.movedCamera(
+    camera({ fov: 90, rx: 20, ry: 30, rz: 5 }),
+    960,
+    600,
+    { centerOfVision: { x: 660, y: 340 }, scale: 1, angle: 0 },
+  );
+
+  assert.deepStrictEqual([moved.centerOfVision.x, moved.centerOfVision.y], [660, 340]);
+  assertDegrees(moved.fovRadians, geometry.toDegrees(2 * Math.atan(600 / 960)), 'fov');
+  assertDegrees(moved.rotation.x, 20, 'rx');
+  assertDegrees(moved.rotation.y, 30, 'ry');
+  assertDegrees(moved.rotation.z, 5, 'rz');
+});
+
+test('given an image rotated 90° clockwise at half size, when the camera is moved, then rz turns and the field of view is read on the turned canvas', () => {
+  // Axis v: half the height, 540 before, 480 after (1080 × 1920 at half size).
+  const moved = geometry.movedCamera(
+    camera({ fov: 60, rx: 0, ry: 45, rz: 0 }),
+    540,
+    480,
+    { centerOfVision: { x: 270, y: 480 }, scale: 0.5, angle: Math.PI / 2 },
+  );
+
+  const radius = 0.5 * (540 / Math.tan(Math.PI / 6));
+  assertDegrees(moved.fovRadians, geometry.toDegrees(2 * Math.atan(480 / radius)), 'fov');
+  assertDegrees(moved.rotation.z, 90, 'rz');
+  assertDegrees(moved.rotation.y, 45, 'ry');
+});
