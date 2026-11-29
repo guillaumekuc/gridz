@@ -1,6 +1,7 @@
 // Does a path drawn in pixel units land on the right pixels when the
-// document is not 72 dpi? If every line reads "selection 100,200,500,600",
-// Gridz's 72 dpi resize on each document switch can go.
+// document is not 72 dpi? If every line reads "selection 10,20,50,60",
+// Gridz's 72 dpi resize on each document switch can go. Other numbers show
+// the scale Photoshop applied; "empty" means the path fell off the canvas.
 //   powershell -File test/photoshop/photoshop.ps1 -Script test/photoshop/resolutionProbe.jsx
 // Opens and closes three throwaway documents; needs Photoshop free.
 /* global SelectionType */
@@ -29,12 +30,16 @@
     document = app.documents.add(1000, 800, dotsPerInch, 'Gridz probe ' + dotsPerInch, NewDocumentMode.RGB);
     subPath.closed = true;
     subPath.operation = ShapeOperation.SHAPEADD;
-    subPath.entireSubPath = [corner(100, 200), corner(500, 200), corner(500, 600), corner(100, 600)];
+    subPath.entireSubPath = [corner(10, 20), corner(50, 20), corner(50, 60), corner(10, 60)];
     path = document.pathItems.add('probe', [subPath]);
     path.makeSelection(0, true, SelectionType.REPLACE);
-    bounds = document.selection.bounds;
-    lines.push(dotsPerInch + ' dpi: selection ' + parseFloat(bounds[0]) + ',' + parseFloat(bounds[1]) +
-      ',' + parseFloat(bounds[2]) + ',' + parseFloat(bounds[3]));
+    try {
+      bounds = document.selection.bounds;
+      lines.push(dotsPerInch + ' dpi: selection ' + parseFloat(bounds[0]) + ',' + parseFloat(bounds[1]) +
+        ',' + parseFloat(bounds[2]) + ',' + parseFloat(bounds[3]));
+    } catch (emptySelection) {
+      lines.push(dotsPerInch + ' dpi: selection empty');
+    }
     document.close(SaveOptions.DONOTSAVECHANGES);
   }
 
