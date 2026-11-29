@@ -19,6 +19,15 @@ GridzPanel.model = (function () {
   const LOCK_NAMES = ['cvxLock', 'cvyLock', 'fovLock', 'rxLock', 'ryLock', 'rzLock'];
   const FOV_AXIS_BY_CLASS = { a: 'h', b: 'v', c: 'k' };
   const MATCH_IDS = ['LVP', 'RVP', 'TVP'];
+  // Grab button: what it reads and says, before, during and after a retry.
+  const GRAB_STATES = {
+    idle: { label: 'Grab', tip: 'Move one point of the grid with the pen.' },
+    grabbing: {
+      label: 'Done',
+      tip: 'Move one point with the pen: the center of vision or a vanishing point. Then Done.',
+    },
+    retry: { label: 'Done', tip: 'Two points moved: move only one, then Done.' },
+  };
   const LEADING_SPACES = /^ +/;
   // Host events carry comma-separated values in this order.
   const CAMERA_FIELDS = ['cvx', 'cvy', 'fov', 'rx', 'ry', 'rz', 'axis', 'height', 'width'];
@@ -631,9 +640,15 @@ GridzPanel.model = (function () {
     document.dispatchEvent(new CustomEvent('cookiesLoaded'));
   }
 
+  function showGrabState(name) {
+    element('#grabLabel').textContent = GRAB_STATES[name].label;
+    element('#grabTip').textContent = GRAB_STATES[name].tip;
+  }
+
   // First click: every input locked, the four handles drawn as a pen path.
   function enterGrabMode() {
     saveCookies();
+    showGrabState('grabbing');
     document.querySelectorAll('input').forEach((item) => {
       item.disabled = true;
       item.classList.add('disabled');
@@ -676,10 +691,12 @@ GridzPanel.model = (function () {
     host().removeEventListener('grabExit', exitGrabMode);
     if (!isDone) {
       element('#grabBtn').classList.add('active');
+      showGrabState('retry');
       return;
     }
 
     element('#grabBtn').classList.remove('active');
+    showGrabState('idle');
     loadCookies();
     document.querySelectorAll('button').forEach((item) => {
       item.disabled = false;
