@@ -232,24 +232,34 @@
     };
   }
 
+  // "Perspective [cvx, cvy, fov, axis]", the center of vision (px) written as
+  // centered %, like the panel shows it.
+  function perspectiveName(centerOfVision, fovDegrees, axis, canvas) {
+    var centered = geometry.centeredFromPixels(centerOfVision, canvas);
+
+    return 'Perspective [' + Math.round(centered.x) + ', ' + Math.round(centered.y) + ', ' +
+      Math.round(fovDegrees) + ', ' + axis + ']';
+  }
+
   // Printed grids' "Perspective [cvx, cvy, fov, axis]" groups, moved like the grid.
   function renamePerspectiveGroups(change, oldCanvas, newCanvas) {
     photoshop.renameGroups(function (name) {
       var match = PERSPECTIVE_GROUP.exec(name);
+      var centered;
       var moved;
       if (!match) {
         return undefined;
       }
 
+      centered = { x: parseInt(match[1], 10), y: parseInt(match[2], 10) };
       moved = geometry.reframedPerspective({
-        centerOfVision: { x: parseInt(match[1], 10), y: parseInt(match[2], 10) },
+        centerOfVision: geometry.pixelsFromCentered(centered, oldCanvas),
         fovRadians: geometry.toRadians(parseInt(match[3], 10)),
         axis: match[4]
       }, change, oldCanvas, newCanvas);
 
-      return 'Perspective [' + Math.round(moved.centerOfVision.x) + ', ' +
-        Math.round(moved.centerOfVision.y) + ', ' +
-        Math.round(geometry.toDegrees(moved.fovRadians)) + ', ' + moved.axis + ']';
+      return perspectiveName(moved.centerOfVision, geometry.toDegrees(moved.fovRadians),
+        moved.axis, newCanvas);
     });
   }
 
@@ -458,9 +468,8 @@
   function perspectiveGroupName() {
     var camera = state.camera;
 
-    return 'Perspective [' + Math.round(camera.centerOfVision.x) + ', ' +
-      Math.round(camera.centerOfVision.y) + ', ' + Math.round(camera.fov.degrees) + ', ' +
-      camera.fov.axis + ']';
+    return perspectiveName(camera.centerOfVision, camera.fov.degrees, camera.fov.axis,
+      state.canvas);
   }
 
   function printGrid() {

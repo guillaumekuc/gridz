@@ -77,6 +77,29 @@ Gridz.geometry = (function () {
     return result;
   }
 
+  // A canvas point as centered % (as the panel shows the center of vision):
+  // 0 is the canvas center, -100/+100 the left/right border on X, the
+  // bottom/top border on Y (up is +, unlike pixels).
+  function centeredFromPixels(point, canvas) {
+    var halfWidth = canvas.width / 2;
+    var halfHeight = canvas.height / 2;
+
+    return {
+      x: halfWidth ? (point.x - halfWidth) / halfWidth * 100 : 0,
+      y: halfHeight ? (halfHeight - point.y) / halfHeight * 100 : 0
+    };
+  }
+
+  function pixelsFromCentered(point, canvas) {
+    var halfWidth = canvas.width / 2;
+    var halfHeight = canvas.height / 2;
+
+    return {
+      x: halfWidth + point.x / 100 * halfWidth,
+      y: halfHeight - point.y / 100 * halfHeight
+    };
+  }
+
   // Half the canvas along the axis the field of view is measured on.
   function canvasUnitFor(canvas, axis) {
     if (axis === 'h') {
@@ -360,6 +383,8 @@ Gridz.geometry = (function () {
     isNearZero: isNearZero,
     nearestHalfTurn: nearestHalfTurn,
     wrapToHalfTurn: wrapToHalfTurn,
+    centeredFromPixels: centeredFromPixels,
+    pixelsFromCentered: pixelsFromCentered,
     canvasUnitFor: canvasUnitFor,
     radiusFor: radiusFor,
     toCameraFrame: toCameraFrame,
@@ -1576,24 +1601,34 @@ Gridz.photoshop = (function () {
     };
   }
 
+  // "Perspective [cvx, cvy, fov, axis]", the center of vision (px) written as
+  // centered %, like the panel shows it.
+  function perspectiveName(centerOfVision, fovDegrees, axis, canvas) {
+    var centered = geometry.centeredFromPixels(centerOfVision, canvas);
+
+    return 'Perspective [' + Math.round(centered.x) + ', ' + Math.round(centered.y) + ', ' +
+      Math.round(fovDegrees) + ', ' + axis + ']';
+  }
+
   // Printed grids' "Perspective [cvx, cvy, fov, axis]" groups, moved like the grid.
   function renamePerspectiveGroups(change, oldCanvas, newCanvas) {
     photoshop.renameGroups(function (name) {
       var match = PERSPECTIVE_GROUP.exec(name);
+      var centered;
       var moved;
       if (!match) {
         return undefined;
       }
 
+      centered = { x: parseInt(match[1], 10), y: parseInt(match[2], 10) };
       moved = geometry.reframedPerspective({
-        centerOfVision: { x: parseInt(match[1], 10), y: parseInt(match[2], 10) },
+        centerOfVision: geometry.pixelsFromCentered(centered, oldCanvas),
         fovRadians: geometry.toRadians(parseInt(match[3], 10)),
         axis: match[4]
       }, change, oldCanvas, newCanvas);
 
-      return 'Perspective [' + Math.round(moved.centerOfVision.x) + ', ' +
-        Math.round(moved.centerOfVision.y) + ', ' +
-        Math.round(geometry.toDegrees(moved.fovRadians)) + ', ' + moved.axis + ']';
+      return perspectiveName(moved.centerOfVision, geometry.toDegrees(moved.fovRadians),
+        moved.axis, newCanvas);
     });
   }
 
@@ -1802,9 +1837,8 @@ Gridz.photoshop = (function () {
   function perspectiveGroupName() {
     var camera = state.camera;
 
-    return 'Perspective [' + Math.round(camera.centerOfVision.x) + ', ' +
-      Math.round(camera.centerOfVision.y) + ', ' + Math.round(camera.fov.degrees) + ', ' +
-      camera.fov.axis + ']';
+    return perspectiveName(camera.centerOfVision, camera.fov.degrees, camera.fov.axis,
+      state.canvas);
   }
 
   function printGrid() {
