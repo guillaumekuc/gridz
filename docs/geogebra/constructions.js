@@ -152,7 +152,7 @@ module.exports = [
     name: '06-fov-circle-by-hand',
     title: 'Drawing by hand: the 90° FoV delimiter and the inverse pair',
     doc: '02-vanishing-points.md',
-    blurb: 'The mental method from the Gridz retrospective, for someone drawing: a center of vision f and a circle of radius R (the 90° FoV delimiter, its points are the 45° landmarks) are all you need. Drag VP1 along the horizon (kept horizontal: the tilt is left out, only distances along it change): its partner VP2 lies on the other side of f, at the inverse distance (k circle radii from f → 1/k radii; both written on their segments and in the info box). Drag the handle to see the vanishing lines from VP1 and VP2 meeting at any point (the checkbox hides them). The FoV slider sets R (drawn vertically) against the square page of width C: at 90° the delimiter touches all four sides.',
+    blurb: 'The mental method from the Gridz retrospective, for someone drawing: a Center of Vision and a circle of radius R (the 90° FoV delimiter, its points are the 45° landmarks) are all you need. Drag VP1 along the horizon (kept horizontal: the tilt is left out, only distances along it change): its partner VP2 lies on the other side of the Center of Vision, at the inverse distance (k circle radii from the Center of Vision → 1/k radii; both written on their segments and in the info box). Drag the handle to see the vanishing lines from VP1 and VP2 meeting at any point (the checkbox hides them). The FoV slider sets R (drawn vertically) against the square page of width C: at 90° the delimiter touches all four sides.',
     view: [-12, 12, -7.5, 7.5],
     steps: [].concat(
       slider('FoV', 30, 150, 90), [
@@ -161,6 +161,7 @@ module.exports = [
       'R = c / tan(FoV° / 2)',
       'F = (0, 0)',
       'fov = Circle(F, R)',
+      'tF = Text("Center of Vision", F + (-3.1, -0.8))', // label below-left of f, clear of VP1's
       // VP1 slides on the fixed horizontal horizon: no tilt
       'V1 = Point(xAxis)',
       'd = Distance(F, V1)',
@@ -181,8 +182,8 @@ module.exports = [
       'radR = Segment(F, F + (0, R))', 'tR = Text("R", (0.3, R / 2))',
       'H = (-1.5, -3.5)',
       'van1 = Segment(V1, H)', 'van2 = Segment(V2, H)',
-      'info = Text("FoV = " + FoV + "°" + UnicodeToLetter(10) + "R = C / (2 tan(FoV/2)) = " + (R / (2 c)) + " C" + UnicodeToLetter(10) + "VP1 is k = " + k + " circle radii from f" + UnicodeToLetter(10) + "VP2 is 1/k = " + (1 / k) + " circle radii from f, other side" + UnicodeToLetter(10) + "Object rotation: " + (atan(k) / °) + "°")',
-      ['setCaption', 'F', 'f'], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'H', 'handle'], ['setCoords', 'V1', 2.2, 0],
+      'info = Text("FoV = " + FoV + "°" + UnicodeToLetter(10) + "R = C / (2 tan(FoV/2)) = " + (R / (2 c)) + " C" + UnicodeToLetter(10) + "VP1 is k = " + k + " radii from the Center of Vision" + UnicodeToLetter(10) + "VP2 is 1/k = " + (1 / k) + " radii, other side" + UnicodeToLetter(10) + "Object rotation: " + (atan(k) / °) + "°")',
+      ['setLabelVisible', 'F', false], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'H', 'handle'], ['setCoords', 'V1', 2.2, 0],
       ['setCaption', 'M1', '45°'], ['setCaption', 'M2', '45°'],
       ['setVisible', 'u', false], ['setVisible', 'n', false]],
       label('fov', '90° FoV delimiter'), [
@@ -192,7 +193,7 @@ module.exports = [
       ['setColor', 'radR', GREEN], ['setLineThickness', 'radR', 4], ['setColor', 'tR', GREEN],
       ['setColor', 'horizon', BLUE], ['setLineThickness', 'horizon', 5],
       ['setColor', 'seg1', RED], ['setLineThickness', 'seg1', 7], ['setColor', 'seg2', PURPLE], ['setLineThickness', 'seg2', 7],
-      ['setColor', 'tk', RED], ['setColor', 'tik', PURPLE],
+      ['setColor', 'tk', RED], ['setColor', 'tik', PURPLE], ['setColor', 'tF', [77, 77, 255]],
       ['setColor', 'M1', GREEN], ['setColor', 'M2', GREEN], ['setPointSize', 'M1', 4], ['setPointSize', 'M2', 4],
       ['setColor', 'van1', ORANGE], ['setColor', 'van2', ORANGE], ['setLineThickness', 'van1', 4], ['setLineThickness', 'van2', 4],
       ['setColor', 'H', ORANGE], ['setPointSize', 'H', 6],
@@ -205,7 +206,7 @@ module.exports = [
     name: '07-fov-circle-by-hand-3vp',
     title: 'Drawing by hand, full version: tilt and the third vanishing point',
     doc: '02-vanishing-points.md',
-    blurb: 'Model 06 with the full complexity. It starts untilted (VP1–VP2 horizontal) with VP3 far off the page at rx = 80°. Drag VP1 anywhere: the horizon through f follows it, so the view can tilt, and VP2 stays on it at the inverse distance (k → 1/k circle radii). The vertical axis is the perpendicular to the horizon at f: drag VP4 along it (VP3 is usually far away, so VP4 is the handier one); VP3 lies on the other side at the inverse distance (1/m → m radii). Dragging VP1 only tilts that axis: the distances from f to VP3 and VP4 stay. VP4 draws no vanishing line. The handle shows the vanishing lines from VP1, VP2 and VP3 (the checkbox hides them). The info box gives the three rotations: rx = atan(m), ry = atan(k), rz = the horizon\'s tilt. The FoV slider sets R (drawn as a radius); the canvas width C is drawn above the page.',
+    blurb: 'Model 06 with the full complexity. It starts untilted (VP1–VP2 horizontal) with VP3 far off the page at rx = 80°. Drag VP1 anywhere: the horizon through the Center of Vision follows it, so the view can tilt, and VP2 stays on it at the inverse distance (k → 1/k circle radii). The vertical axis is the perpendicular to the horizon at the Center of Vision: drag VP4 along it (VP3 is usually far away, so VP4 is the handier one); VP3 lies on the other side at the inverse distance (1/m → m radii). Dragging VP1 only tilts that axis: the distances from the Center of Vision to VP3 and VP4 stay. VP4 draws no vanishing line. The handle shows the vanishing lines from VP1, VP2 and VP3 (the checkbox hides them). The info box gives the three rotations: rx = atan(m), ry = atan(k), rz = the horizon\'s tilt. The FoV slider sets R (drawn as a radius); the canvas width C is drawn above the page.',
     view: [-12.5, 12.5, -8, 8],
     steps: [].concat(
       slider('FoV', 30, 150, 90), [
@@ -214,6 +215,7 @@ module.exports = [
       'R = c / tan(FoV° / 2)',
       'F = (0, 0)',
       'fov = Circle(F, R)',
+      'tF = Text("Center of Vision", F + (-3.1, -0.8))', // label below-left of f, clear of VP1's
       'tfov = Text("90° FoV delimiter", (-8.3, -4.4))',
       // VP1 is free: its direction from f sets the horizon (tilt rz), its distance sets ry
       'V1 = (2.2, 0)',
@@ -247,7 +249,7 @@ module.exports = [
       'H = (-2.5, -2.5)',
       'van1 = Segment(V1, H)', 'van2 = Segment(V2, H)', 'van3 = Segment(V3, H)',
       'info = Text("FoV = " + FoV + "°" + UnicodeToLetter(10) + "R = C / (2 tan(FoV/2)) = " + (R / (2 c)) + " C" + UnicodeToLetter(10) + "Rotation x: rx = atan(m) = " + rx + "°" + UnicodeToLetter(10) + "Rotation y: ry = atan(k) = " + ry + "°" + UnicodeToLetter(10) + "Rotation z: rz = tilt = " + rz + "°")',
-      ['setCaption', 'F', 'f'], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'V3', 'VP3'], ['setCaption', 'V4', 'VP4 (drag me)'], ['setCaption', 'H', 'handle'],
+      ['setLabelVisible', 'F', false], ['setCaption', 'V1', 'VP1 (drag me)'], ['setCaption', 'V2', 'VP2'], ['setCaption', 'V3', 'VP3'], ['setCaption', 'V4', 'VP4 (drag me)'], ['setCaption', 'H', 'handle'],
       ['setCoords', 'V4', 0, 0.88163], // R / tan 80° at FoV 90: VP3 starts far away, rx = 80°
       ['setCaption', 'M1', '45°'], ['setCaption', 'M2', '45°'], ['setCaption', 'M3', '45°'], ['setCaption', 'M4', '45°'],
       ['setVisible', 'u', false], ['setVisible', 'w', false]],
@@ -260,7 +262,7 @@ module.exports = [
       ['setColor', 'vert', GREY], ['setLineThickness', 'vert', 4],
       ['setColor', 'seg1', RED], ['setLineThickness', 'seg1', 7], ['setColor', 'seg2', PURPLE], ['setLineThickness', 'seg2', 7],
       ['setColor', 'seg3', BROWN], ['setLineThickness', 'seg3', 7], ['setColor', 'seg4', MAGENTA], ['setLineThickness', 'seg4', 7],
-      ['setColor', 'tk', RED], ['setColor', 'tik', PURPLE], ['setColor', 'tm', BROWN], ['setColor', 'tim', MAGENTA],
+      ['setColor', 'tk', RED], ['setColor', 'tik', PURPLE], ['setColor', 'tm', BROWN], ['setColor', 'tim', MAGENTA], ['setColor', 'tF', [77, 77, 255]],
       ['setColor', 'M1', GREEN], ['setColor', 'M2', GREEN], ['setColor', 'M3', GREEN], ['setColor', 'M4', GREEN],
       ['setPointSize', 'M1', 4], ['setPointSize', 'M2', 4], ['setPointSize', 'M3', 4], ['setPointSize', 'M4', 4],
       ['setColor', 'van1', ORANGE], ['setColor', 'van2', ORANGE], ['setColor', 'van3', ORANGE],

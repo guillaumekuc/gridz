@@ -2,11 +2,18 @@
   "permissions": {
     "allow": [
       "Bash(git add *)",
-      "Bash(git commit -m ' *)"
+      "Bash(git commit -m ' *)",
+      "WebSearch",
+      "WebFetch(domain:forums.creativeclouddeveloper.com)",
+      "WebFetch(domain:developer.adobe.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:kihlh.github.io)",
+      "WebFetch(domain:indiscripts.com)",
+      "WebFetch(domain:trello.com)",
+      "WebFetch(domain:medium.com)",
+      "WebFetch(domain:adobedocs.github.io)",
+      "WebFetch(domain:www.videohelp.com)",
+      "Bash(npm run test:photoshop)"
     ]
-  },
-  "attribution": {
-    "commit": "",
-    "pr": ""
   }
 }
