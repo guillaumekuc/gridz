@@ -91,17 +91,38 @@ function addMatchPaths(app, input) {
   }
 }
 
-// Image > Crop: Photoshop shifts every path by the crop's top-left corner
-// and the canvas takes the crop's size.
-function cropDocument(app, crop) {
+// Photoshop moves every path point by an affine transform:
+// x' = xFromX·x + xFromY·y + xShift, and the same for y'. A coordinate at
+// infinity times a zero coefficient gives NaN, as it does in Photoshop.
+function transformDocument(app, matrix, size) {
   const grid = app.activeDocument.pathItems.getByName(GRID_PATH);
   for (const subPath of grid.subPathItems) {
     for (const point of subPath.pathPoints) {
-      point.anchor = [point.anchor[0] - crop.left, point.anchor[1] - crop.top];
+      const [oldX, oldY] = point.anchor;
+      point.anchor = [
+        matrix.xFromX * oldX + matrix.xFromY * oldY + matrix.xShift,
+        matrix.yFromX * oldX + matrix.yFromY * oldY + matrix.yShift,
+      ];
     }
   }
-  app.activeDocument.width = crop.width;
-  app.activeDocument.height = crop.height;
+  app.activeDocument.width = size.width;
+  app.activeDocument.height = size.height;
 }
 
-module.exports = { moveGrabHandles, addMatchPaths, cropDocument };
+// Image > Crop: every path shifts by the crop's top-left corner and the
+// canvas takes the crop's size.
+function cropDocument(app, crop) {
+  transformDocument(app, {
+    xFromX: 1, xFromY: 0, xShift: -crop.left, yFromX: 0, yFromY: 1, yShift: -crop.top,
+  }, crop);
+}
+
+// Image > Image Rotation > 90° Clockwise: (x, y) goes to (height - y, x).
+function rotateDocumentClockwise(app) {
+  const { width, height } = app.activeDocument;
+  transformDocument(app, {
+    xFromX: 0, xFromY: -1, xShift: height, yFromX: 1, yFromY: 0, yShift: 0,
+  }, { width: height, height: width });
+}
+
+module.exports = { moveGrabHandles, addMatchPaths, cropDocument, rotateDocumentClockwise };
