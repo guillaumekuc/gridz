@@ -188,20 +188,21 @@ function click(session, id) {
 async function scenario(session, step) {
   await host(session, `app.documents.add(new UnitValue(${CANVAS.width}, 'px'), new UnitValue(${CANVAS.height}, 'px'), 72, 'Gridz panel test')`);
   await step('new-document', (seen) => [
-    ['center of vision starts centered (x)', seen.fields.cvx === `${CANVAS.width / 2} px`, seen.fields.cvx],
-    ['center of vision starts centered (y)', seen.fields.cvy === `${CANVAS.height / 2} px`, seen.fields.cvy],
+    ['center of vision starts centered (x)', seen.fields.cvx === '0 %', seen.fields.cvx],
+    ['center of vision starts centered (y)', seen.fields.cvy === '0 %', seen.fields.cvy],
     ['Generate shown, grid buttons hidden', seen.buttons.generate.startsWith('shown') && seen.buttons.grabBtn.startsWith('hidden'), seen.buttons],
   ]);
 
-  await type(session, 'cvx', '25%');
-  await type(session, 'cvy', '50 %');
+  await type(session, 'cvx', '-50%');
+  await type(session, 'cvy', `${CANVAS.height / 4} px`);
   await step('typed-percent', (seen) => [
-    ['25% of the width reads as px', seen.fields.cvx === `${CANVAS.width / 4} px`, seen.fields.cvx],
-    ['50 % of the height reads as px', seen.fields.cvy === `${CANVAS.height / 2} px`, seen.fields.cvy],
+    ['-50% reads as halfway to the left border', seen.fields.cvx === '-50 %', seen.fields.cvx],
+    ['px a quarter down reads as +50 % (up is +)', seen.fields.cvy === '50 %', seen.fields.cvy],
     ['typing before Generate draws no grid', gridPathCount(seen.paths) === 0, seen.paths.names],
   ]);
 
-  await type(session, 'cvx', '50%');
+  await type(session, 'cvx', '0');
+  await type(session, 'cvy', '0');
   await click(session, 'generate');
   const generated = await step('generate', (seen) => [
     ['one Gridz path with rays', seen.paths.gridSubPaths > 4 && gridPathCount(seen.paths) === 1, seen.paths],
@@ -265,7 +266,8 @@ async function grabAndDelete(session, step) {
   await step('grab-move-off', (seen) => [
     ['the grid follows the moved center of vision', seen.paths.gridHandles.split(';')[0] ===
       beforeMove.paths.gridHandles.split(';')[0].split(',').map((value, axis) => Number(value) + [100, 50][axis]).join(','), seen.paths.gridHandles],
-    ['the fields show the new center of vision', seen.fields.cvx === `${CANVAS.width / 2 + 100} px` && seen.fields.cvy === `${CANVAS.height / 2 + 50} px`, seen.fields],
+    ['the fields show the new center of vision', seen.fields.cvx === `${Math.round(100 / (CANVAS.width / 2) * 100)} %` &&
+      seen.fields.cvy === `${Math.round(-50 / (CANVAS.height / 2) * 100)} %`, seen.fields],
     ['Grab released, inputs unlocked', !seen.buttons.grabBtn.includes('active') && seen.inputsDisabled.length === 0, seen],
   ]);
 
@@ -273,7 +275,7 @@ async function grabAndDelete(session, step) {
   await step('delete', (seen) => [
     ['grid deleted', gridPathCount(seen.paths) === 0, seen.paths.names],
     ['Generate back', seen.buttons.generate.startsWith('shown') && seen.buttons.grabBtn.startsWith('hidden'), seen.buttons],
-    ['center of vision centered again', seen.fields.cvx === `${CANVAS.width / 2} px` && seen.fields.cvy === `${CANVAS.height / 2} px`, seen.fields],
+    ['center of vision centered again', seen.fields.cvx === '0 %' && seen.fields.cvy === '0 %', seen.fields],
   ]);
 }
 
