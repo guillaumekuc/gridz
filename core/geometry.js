@@ -72,6 +72,29 @@ Gridz.geometry = (function () {
     return result;
   }
 
+  // A canvas point as centered % (as the panel shows the center of vision):
+  // 0 is the canvas center, -100/+100 the left/right border on X, the
+  // bottom/top border on Y (up is +, unlike pixels).
+  function centeredFromPixels(point, canvas) {
+    var halfWidth = canvas.width / 2;
+    var halfHeight = canvas.height / 2;
+
+    return {
+      x: halfWidth ? (point.x - halfWidth) / halfWidth * 100 : 0,
+      y: halfHeight ? (halfHeight - point.y) / halfHeight * 100 : 0
+    };
+  }
+
+  function pixelsFromCentered(point, canvas) {
+    var halfWidth = canvas.width / 2;
+    var halfHeight = canvas.height / 2;
+
+    return {
+      x: halfWidth + point.x / 100 * halfWidth,
+      y: halfHeight - point.y / 100 * halfHeight
+    };
+  }
+
   // Half the canvas along the axis the field of view is measured on.
   function canvasUnitFor(canvas, axis) {
     if (axis === 'h') {
@@ -355,6 +378,8 @@ Gridz.geometry = (function () {
     isNearZero: isNearZero,
     nearestHalfTurn: nearestHalfTurn,
     wrapToHalfTurn: wrapToHalfTurn,
+    centeredFromPixels: centeredFromPixels,
+    pixelsFromCentered: pixelsFromCentered,
     canvasUnitFor: canvasUnitFor,
     radiusFor: radiusFor,
     toCameraFrame: toCameraFrame,

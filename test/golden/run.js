@@ -117,7 +117,7 @@ function checkReframe(source) {
   const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
   const context = virtualMachine.createContext(stub.globals);
   const app = stub.globals.app;
-  const group = { typename: 'LayerSet', name: 'Perspective [960, 540, 60, v]', layers: [] };
+  const group = { typename: 'LayerSet', name: 'Perspective [0, 0, 60, v]', layers: [] };
   const rotations = [scenario.vars.rxDeg, scenario.vars.ryDeg, scenario.vars.rzDeg];
   virtualMachine.runInContext(source, context);
   drawGrid(scenario, context);
@@ -130,7 +130,7 @@ function checkReframe(source) {
   const fovDegrees = Math.round((2 * Math.atan(350 / radius) * 180) / Math.PI);
   assert.deepStrictEqual(values.slice(0, 3).map(Number), [660, 340, fovDegrees]);
   assert.deepStrictEqual(values.slice(3, 6).map(Number), rotations);
-  assert.strictEqual(group.name, `Perspective [660, 340, ${fovDegrees}, v]`);
+  assert.strictEqual(group.name, `Perspective [10, 3, ${fovDegrees}, v]`);
   assert.deepStrictEqual([...gridHandles(app)[0]], [660, 340]);
   assert.ok(!gridHandles(app).flat().some(Number.isNaN), 'the grid is redrawn on the cropped canvas');
   assert.strictEqual(virtualMachine.runInContext("Gridz.reframe('history')", context), '');
@@ -139,7 +139,7 @@ function checkReframe(source) {
   const turned = virtualMachine.runInContext("Gridz.reframe('rotate', 90)", context).split(',');
   const turnedFov = Math.round((2 * Math.atan(600 / radius) * 180) / Math.PI);
   assert.deepStrictEqual(turned.slice(0, 6).map(Number), [360, 660, turnedFov, 0, 0, 90]);
-  assert.strictEqual(group.name, `Perspective [360, 660, ${turnedFov}, v]`);
+  assert.strictEqual(group.name, `Perspective [3, -10, ${turnedFov}, v]`);
   console.log('golden: crop and rotation followed (rotations kept, grid redrawn, printed group)');
 }
 
