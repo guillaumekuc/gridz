@@ -365,8 +365,70 @@ Gridz.photoshop = (function () {
     deselectPath(PATH_NAMES.grid);
   }
 
+  function collectGroups(layers, found) {
+    var layerIndex;
+    for (layerIndex = 0; layerIndex < layers.length; layerIndex++) {
+      if (layers[layerIndex].typename === 'LayerSet') {
+        found.push(layers[layerIndex]);
+        collectGroups(layers[layerIndex].layers, found);
+      }
+    }
+
+    return found;
+  }
+
+  // rename(name): the group's new name, or undefined to leave it.
+  function renameGroups(rename) {
+    var groups = collectGroups(app.activeDocument.layers, []);
+    var groupIndex;
+    var newName;
+    for (groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+      newName = rename(groups[groupIndex].name);
+      if (newName !== undefined && newName !== groups[groupIndex].name) {
+        groups[groupIndex].name = newName;
+      }
+    }
+  }
+
+  var pendingWork = null;
+
+  function runPendingWork() {
+    var work = pendingWork;
+    pendingWork = null;
+    work();
+  }
+
+  // work as one history state named stepName (one Undo reverts it all).
+  function inHistoryStep(stepName, work) {
+    var document = app.activeDocument;
+    if (typeof document.suspendHistory !== 'function') {
+      work();
+      return;
+    }
+
+    pendingWork = work;
+    document.suspendHistory(stepName, 'Gridz.photoshop.runPendingWork()');
+  }
+
+  // Event ids the panel registers to hear frame changes, as "kind:id,...".
+  function eventIds(stringIds) {
+    var pairs = [];
+    var kind;
+    for (kind in stringIds) {
+      if (stringIds.hasOwnProperty(kind)) {
+        pairs.push(kind + ':' + stringIDToTypeID(stringIds[kind]));
+      }
+    }
+
+    return pairs.join(',');
+  }
+
   return {
     PATH_NAMES: PATH_NAMES,
+    renameGroups: renameGroups,
+    runPendingWork: runPendingWork,
+    inHistoryStep: inHistoryStep,
+    eventIds: eventIds,
     drawPath: drawPath,
     handleLists: handleLists,
     readHandles: readHandles,
