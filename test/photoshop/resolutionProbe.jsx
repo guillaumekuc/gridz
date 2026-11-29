@@ -48,5 +48,6 @@
     app.preferences.rulerUnits = rulerUnits;
     app.preferences.typeUnits = typeUnits;
   }
-  lines.join('\n');
+
+  return lines.join('\n');
 }());
