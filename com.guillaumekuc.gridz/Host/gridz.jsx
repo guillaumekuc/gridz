@@ -168,12 +168,15 @@
 
   // A value changed in the panel. No grid generated yet: the values only
   // change, Generate draws the grid.
+  // One history state per redraw, not two (delete then add the path): a
+  // scrub redraws many times and would push the painting's undo history out
+  // twice as fast.
   function update() {
     if (!photoshop.hasPath(PATH_NAMES.grid)) {
       return;
     }
 
-    construct();
+    photoshop.inHistoryStep('Gridz: redraw', construct);
   }
 
   // While the user scrubs a value: the same grid with few rays, so each
@@ -316,9 +319,12 @@
       return '';
     }
 
+    // Same size: nothing moved (an Image Size that only changed the
+    // resolution, like Gridz's own 72 dpi on each document switch), so no
+    // redraw and no layer walk.
     newCanvas = photoshop.canvasSize();
     if (isSameCanvas(oldCanvas, newCanvas) && (kind === 'history' || kind === 'trim' ||
-      kind === 'revealAll')) {
+      kind === 'revealAll' || kind === 'imageSize')) {
       return '';
     }
 

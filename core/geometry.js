@@ -39,14 +39,15 @@ Gridz.geometry = (function () {
   }
 
   // rx and rx ± 180° give the same grid: keep the one closest to the previous
-  // value, within ±180°.
+  // value, within ±180°. No loop: an infinite or huge angle used to hang
+  // Photoshop here (host code runs on its main thread).
   function nearestHalfTurn(angle, previous) {
     var result = angle;
-    while (result - previous > Math.PI / 2) {
-      result -= Math.PI;
+    if (!isFinite(angle)) {
+      return angle;
     }
-    while (result - previous < -Math.PI / 2) {
-      result += Math.PI;
+    if (isFinite(previous)) {
+      result -= Math.PI * Math.round((result - previous) / Math.PI);
     }
     if (result > Math.PI + ANGLE_EPSILON) {
       result -= 2 * Math.PI;
@@ -58,18 +59,20 @@ Gridz.geometry = (function () {
     return result;
   }
 
+  // Into [-180°, 180°], by remainder, not a loop (see nearestHalfTurn).
   function wrapToHalfTurn(angle) {
-    var result = angle;
-    while (result > Math.PI || result < -Math.PI) {
-      if (result > Math.PI) {
-        result -= 2 * Math.PI;
-      }
-      if (result < -Math.PI) {
-        result += 2 * Math.PI;
-      }
+    var turn = 2 * Math.PI;
+    var result;
+    if (!isFinite(angle) || (angle >= -Math.PI && angle <= Math.PI)) {
+      return angle;
     }
 
-    return result;
+    result = (angle + Math.PI) % turn;
+    if (result < 0) {
+      result += turn;
+    }
+
+    return result - Math.PI;
   }
 
   // A canvas point as centered % (as the panel shows the center of vision):

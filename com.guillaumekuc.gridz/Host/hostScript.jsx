@@ -44,14 +44,15 @@ Gridz.geometry = (function () {
   }
 
   // rx and rx ± 180° give the same grid: keep the one closest to the previous
-  // value, within ±180°.
+  // value, within ±180°. No loop: an infinite or huge angle used to hang
+  // Photoshop here (host code runs on its main thread).
   function nearestHalfTurn(angle, previous) {
     var result = angle;
-    while (result - previous > Math.PI / 2) {
-      result -= Math.PI;
+    if (!isFinite(angle)) {
+      return angle;
     }
-    while (result - previous < -Math.PI / 2) {
-      result += Math.PI;
+    if (isFinite(previous)) {
+      result -= Math.PI * Math.round((result - previous) / Math.PI);
     }
     if (result > Math.PI + ANGLE_EPSILON) {
       result -= 2 * Math.PI;
@@ -63,18 +64,20 @@ Gridz.geometry = (function () {
     return result;
   }
 
+  // Into [-180°, 180°], by remainder, not a loop (see nearestHalfTurn).
   function wrapToHalfTurn(angle) {
-    var result = angle;
-    while (result > Math.PI || result < -Math.PI) {
-      if (result > Math.PI) {
-        result -= 2 * Math.PI;
-      }
-      if (result < -Math.PI) {
-        result += 2 * Math.PI;
-      }
+    var turn = 2 * Math.PI;
+    var result;
+    if (!isFinite(angle) || (angle >= -Math.PI && angle <= Math.PI)) {
+      return angle;
     }
 
-    return result;
+    result = (angle + Math.PI) % turn;
+    if (result < 0) {
+      result += turn;
+    }
+
+    return result - Math.PI;
   }
 
   // A canvas point as centered % (as the panel shows the center of vision):
@@ -1236,36 +1239,34 @@ Gridz.photoshop = (function () {
     return layer.typename === 'LayerSet' ? findLayer(layer.layers, test) : undefined;
   }
 
-  function hasLayerNamed(pattern) {
-    return findLayer(app.activeDocument.layers, function (layer) {
-      return pattern.test(layer.name);
-    }) !== undefined;
-  }
+  // One walk over every layer (DOM reads are slow: walking once per try
+  // froze Photoshop on files with many layers and printed grids): the numbers
+  // "Gridz N ..." layers use, and the first group named groupName.
+  function scanLayers(groupName) {
+    var scan = { usedNumbers: {}, group: undefined };
+    var numberPattern = /Gridz (\d+) /g;
+    findLayer(app.activeDocument.layers, function (layer) {
+      var name = layer.name;
+      var match;
+      numberPattern.lastIndex = 0;
+      while ((match = numberPattern.exec(name)) !== null) {
+        scan.usedNumbers[match[1]] = true;
+      }
+      if (scan.group === undefined && layer.typename === 'LayerSet' && name === groupName) {
+        scan.group = layer;
+      }
 
-  // The group named groupName, created when the document has none.
-  function groupNamed(groupName) {
-    var group = findLayer(app.activeDocument.layers, function (layer) {
-      return layer.typename === 'LayerSet' && layer.name === groupName;
+      return false;
     });
-    if (group === undefined) {
-      group = app.activeDocument.layerSets.add();
-      group.name = groupName;
-    }
 
-    return group;
-  }
-
-  function printedLayerPattern(number) {
-    var PRINTED_LAYER_NAME = new RegExp('(' + GRID_NAME + ')( )' + number + '( ).*');
-
-    return PRINTED_LAYER_NAME;
+    return scan;
   }
 
   // "Gridz N": the first number no printed layer uses yet.
-  function freeLayerNumber() {
+  function freeLayerNumber(usedNumbers) {
     var number;
     for (number = 0; number < MAX_PRINTED_LAYERS; number++) {
-      if (!hasLayerNamed(printedLayerPattern(number))) {
+      if (!usedNumbers.hasOwnProperty(String(number))) {
         return number;
       }
     }
@@ -1278,15 +1279,23 @@ Gridz.photoshop = (function () {
   function printGrid(rotationLabel, groupName) {
     var number;
     var layer;
+    var scan;
+    var group;
     selectPath(PATH_NAMES.grid);
     selectedPathToShape(PRINT_STROKE_WIDTH);
     layer = app.activeDocument.activeLayer;
     layer.opacity = PRINT_LAYER_OPACITY;
-    number = freeLayerNumber();
+    scan = scanLayers(groupName);
+    number = freeLayerNumber(scan.usedNumbers);
     if (number !== undefined) {
       layer.name = GRID_NAME + ' ' + number + ' ' + rotationLabel;
     }
-    layer.move(groupNamed(groupName), ElementPlacement.INSIDE);
+    group = scan.group;
+    if (group === undefined) {
+      group = app.activeDocument.layerSets.add();
+      group.name = groupName;
+    }
+    layer.move(group, ElementPlacement.INSIDE);
     app.activeDocument.activeLayer = layer;
     deselectPath(PATH_NAMES.grid);
   }
@@ -1537,12 +1546,15 @@ Gridz.photoshop = (function () {
 
   // A value changed in the panel. No grid generated yet: the values only
   // change, Generate draws the grid.
+  // One history state per redraw, not two (delete then add the path): a
+  // scrub redraws many times and would push the painting's undo history out
+  // twice as fast.
   function update() {
     if (!photoshop.hasPath(PATH_NAMES.grid)) {
       return;
     }
 
-    construct();
+    photoshop.inHistoryStep('Gridz: redraw', construct);
   }
 
   // While the user scrubs a value: the same grid with few rays, so each
@@ -1685,9 +1697,12 @@ Gridz.photoshop = (function () {
       return '';
     }
 
+    // Same size: nothing moved (an Image Size that only changed the
+    // resolution, like Gridz's own 72 dpi on each document switch), so no
+    // redraw and no layer walk.
     newCanvas = photoshop.canvasSize();
     if (isSameCanvas(oldCanvas, newCanvas) && (kind === 'history' || kind === 'trim' ||
-      kind === 'revealAll')) {
+      kind === 'revealAll' || kind === 'imageSize')) {
       return '';
     }
 

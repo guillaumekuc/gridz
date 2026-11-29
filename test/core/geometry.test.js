@@ -98,6 +98,15 @@ test('given an angle past a half turn, when kept near the previous one, then it 
   assertDegrees(geometry.wrapToHalfTurn(geometry.toRadians(370)), 10, 'wrapped');
 });
 
+test('given an infinite or huge angle, when wrapped, then it returns at once', () => {
+  assert.strictEqual(geometry.wrapToHalfTurn(Infinity), Infinity);
+  assert.ok(Number.isNaN(geometry.nearestHalfTurn(NaN, 0)));
+  assert.strictEqual(geometry.nearestHalfTurn(0.5, -Infinity), 0.5);
+  assertDegrees(geometry.wrapToHalfTurn(geometry.toRadians(-370)), -10, 'wrapped');
+  assertDegrees(geometry.wrapToHalfTurn(1e12 * 2 * Math.PI + 0.25), 0.25 * 180 / Math.PI, 'huge');
+  assertDegrees(geometry.nearestHalfTurn(geometry.toRadians(1e6 * 180 + 20), 0), 20, 'huge');
+});
+
 test('given a point at infinity, when moved into the camera frame, then its direction survives', () => {
   const inFrame = geometry.toCameraFrame(
     { x: -Infinity, y: Infinity },

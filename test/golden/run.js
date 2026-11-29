@@ -123,6 +123,8 @@ function checkReframe(source) {
   drawGrid(scenario, context);
   app.activeDocument.layers.push(group);
   assert.strictEqual(virtualMachine.runInContext("Gridz.reframe('history')", context), '');
+  assert.strictEqual(virtualMachine.runInContext("Gridz.reframe('imageSize')", context), '',
+    'a resolution-only Image Size (same pixels) is not followed');
   userPaths.cropDocument(app, { left: 300, top: 200, width: 1200, height: 700 });
   assert.ok(gridHandles(app).flat().some(Number.isNaN), 'the stub crop turns the point at infinity into NaN');
   const values = virtualMachine.runInContext("Gridz.reframe('crop', 0)", context).split(',');

@@ -310,36 +310,34 @@ Gridz.photoshop = (function () {
     return layer.typename === 'LayerSet' ? findLayer(layer.layers, test) : undefined;
   }
 
-  function hasLayerNamed(pattern) {
-    return findLayer(app.activeDocument.layers, function (layer) {
-      return pattern.test(layer.name);
-    }) !== undefined;
-  }
+  // One walk over every layer (DOM reads are slow: walking once per try
+  // froze Photoshop on files with many layers and printed grids): the numbers
+  // "Gridz N ..." layers use, and the first group named groupName.
+  function scanLayers(groupName) {
+    var scan = { usedNumbers: {}, group: undefined };
+    var numberPattern = /Gridz (\d+) /g;
+    findLayer(app.activeDocument.layers, function (layer) {
+      var name = layer.name;
+      var match;
+      numberPattern.lastIndex = 0;
+      while ((match = numberPattern.exec(name)) !== null) {
+        scan.usedNumbers[match[1]] = true;
+      }
+      if (scan.group === undefined && layer.typename === 'LayerSet' && name === groupName) {
+        scan.group = layer;
+      }
 
-  // The group named groupName, created when the document has none.
-  function groupNamed(groupName) {
-    var group = findLayer(app.activeDocument.layers, function (layer) {
-      return layer.typename === 'LayerSet' && layer.name === groupName;
+      return false;
     });
-    if (group === undefined) {
-      group = app.activeDocument.layerSets.add();
-      group.name = groupName;
-    }
 
-    return group;
-  }
-
-  function printedLayerPattern(number) {
-    var PRINTED_LAYER_NAME = new RegExp('(' + GRID_NAME + ')( )' + number + '( ).*');
-
-    return PRINTED_LAYER_NAME;
+    return scan;
   }
 
   // "Gridz N": the first number no printed layer uses yet.
-  function freeLayerNumber() {
+  function freeLayerNumber(usedNumbers) {
     var number;
     for (number = 0; number < MAX_PRINTED_LAYERS; number++) {
-      if (!hasLayerNamed(printedLayerPattern(number))) {
+      if (!usedNumbers.hasOwnProperty(String(number))) {
         return number;
       }
     }
@@ -352,15 +350,23 @@ Gridz.photoshop = (function () {
   function printGrid(rotationLabel, groupName) {
     var number;
     var layer;
+    var scan;
+    var group;
     selectPath(PATH_NAMES.grid);
     selectedPathToShape(PRINT_STROKE_WIDTH);
     layer = app.activeDocument.activeLayer;
     layer.opacity = PRINT_LAYER_OPACITY;
-    number = freeLayerNumber();
+    scan = scanLayers(groupName);
+    number = freeLayerNumber(scan.usedNumbers);
     if (number !== undefined) {
       layer.name = GRID_NAME + ' ' + number + ' ' + rotationLabel;
     }
-    layer.move(groupNamed(groupName), ElementPlacement.INSIDE);
+    group = scan.group;
+    if (group === undefined) {
+      group = app.activeDocument.layerSets.add();
+      group.name = groupName;
+    }
+    layer.move(group, ElementPlacement.INSIDE);
     app.activeDocument.activeLayer = layer;
     deselectPath(PATH_NAMES.grid);
   }
