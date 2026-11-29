@@ -1,6 +1,7 @@
 // The Gridz panel in a live Photoshop, driven over CEP remote debugging: a new
-// document, the panel's Generate clicked, its fields read, the grid path
-// checked, the panel screenshotted to test/panel/out.
+// document, then the panel used as a person would (typed values, Generate,
+// FoV axis, Grab, Delete), each step's fields, buttons and paths checked and
+// the panel screenshotted to test/panel/out.
 // Needs: PlayerDebugMode 1 (HKCU\Software\Adobe\CSXS.11), the dev-only
 // com.guillaumekuc.gridz/.debug file (port 8088, git-ignored, never released),
 // Photoshop running with the Gridz panel open (Window > Extensions > Gridz).
@@ -11,8 +12,15 @@ const path = require('path');
 const DEBUG_PORT = 8088;
 const PANEL_PAGE = 'index.html';
 const SETTLE_MS = 1500;
+const RELOAD_MS = 4000;
+const BACKSLASHES = /\\/g;
+const HOST_SCRIPT = path.join(__dirname, '..', '..', 'com.guillaumekuc.gridz', 'Host', 'hostScript.jsx')
+  .replace(BACKSLASHES, '/');
 const REQUEST_TIMEOUT_MS = 60000;
+const CANVAS = { width: 1920, height: 1080 };
 const FIELDS = ['cvx', 'cvy', 'fov', 'fLength', 'rx', 'ry', 'rz'];
+const BUTTONS = ['generate', 'grabBtn', 'print', 'visibility', 'delete', 'fovAxis', 'perspMatchBtn'];
+const GRID_BUTTONS = ['grabBtn', 'print', 'visibility', 'delete'];
 const outFolder = path.join(__dirname, 'out');
 
 function wait(milliseconds) {
@@ -100,42 +108,218 @@ async function screenshot(session, name) {
   const file = path.join(outFolder, `${name}.png`);
   fileSystem.writeFileSync(file, Buffer.from(data, 'base64'));
 
-  return file;
+  return path.relative(process.cwd(), file);
 }
 
-function readFields(session) {
-  return evaluate(session, `(${JSON.stringify(FIELDS)}).reduce((values, id) => ` +
-    `Object.assign(values, { [id]: document.getElementById(id).value }), {})`);
+// What a person sees in the panel: field values, which buttons show, which
+// are pressed or disabled, which inputs are disabled.
+function readPanel(session) {
+  return evaluate(session, `(() => {
+    const fields = {};
+    const inputsDisabled = [];
+    ${JSON.stringify(FIELDS)}.forEach((id) => {
+      const input = document.getElementById(id);
+      fields[id] = input.value;
+      if (input.disabled) { inputsDisabled.push(id); }
+    });
+    const buttons = {};
+    ${JSON.stringify(BUTTONS)}.forEach((id) => {
+      const button = document.getElementById(id);
+      const isHidden = button.closest('.hidden') !== null;
+      buttons[id] = (isHidden ? 'hidden' : 'shown') +
+        (button.classList.contains('active') ? ' active' : '') +
+        (button.disabled ? ' disabled' : '');
+    });
+    const locksActive = Array.from(document.querySelectorAll('.lock'))
+      .filter((lock) => lock.classList.contains('active')).map((lock) => lock.id);
+
+    return { fields, buttons, inputsDisabled, locksActive,
+      grabMode: GridzPanel.state.isInGrabMode, canvas: GridzPanel.state.canvas,
+      dialogs: window.gridzTestDialogs.splice(0) };
+  })()`);
+}
+
+// The document's paths: names, and the grid's sub path count and handles.
+async function readPaths(session) {
+  const answer = await host(session, `(function () {
+    var paths = app.activeDocument.pathItems;
+    var names = [];
+    var grid = '';
+    var handles = [];
+    var index;
+    var subPaths;
+    var anchor;
+    for (index = 0; index < paths.length; index++) { names.push(paths[index].name); }
+    try {
+      subPaths = paths.getByName('Gridz').subPathItems;
+      for (index = 0; index < 4 && index < subPaths.length; index++) {
+        anchor = subPaths[index].pathPoints[0].anchor;
+        handles.push(Math.round(anchor[0]) + ',' + Math.round(anchor[1]));
+      }
+      grid = subPaths.length + ':' + handles.join(';');
+    } catch (missing) {}
+    return names.join('|') + '#' + grid;
+  }())`);
+  const [names, grid] = String(answer).split('#');
+  const [subPaths, handles] = grid ? grid.split(':') : ['0', ''];
+
+  return { names: names ? names.split('|') : [], gridSubPaths: Number(subPaths), gridHandles: handles };
+}
+
+function gridPathCount(paths) {
+  return paths.names.filter((name) => name.startsWith('Gridz')).length;
+}
+
+// Typing in a field: focus, the text, then Enter (the panel blurs on Enter).
+function type(session, id, text) {
+  return evaluate(session, `(() => {
+    const input = document.getElementById(${JSON.stringify(id)});
+    input.focus();
+    input.value = ${JSON.stringify(text)};
+    input.blur();
+  })()`);
+}
+
+function click(session, id) {
+  return evaluate(session, `document.getElementById(${JSON.stringify(id)}).click()`);
+}
+
+// A new document, typed values, Generate, the FoV axis, then Grab and Delete.
+async function scenario(session, step) {
+  await host(session, `app.documents.add(new UnitValue(${CANVAS.width}, 'px'), new UnitValue(${CANVAS.height}, 'px'), 72, 'Gridz panel test')`);
+  await step('new-document', (seen) => [
+    ['center of vision starts centered (x)', seen.fields.cvx === `${CANVAS.width / 2} px`, seen.fields.cvx],
+    ['center of vision starts centered (y)', seen.fields.cvy === `${CANVAS.height / 2} px`, seen.fields.cvy],
+    ['Generate shown, grid buttons hidden', seen.buttons.generate.startsWith('shown') && seen.buttons.grabBtn.startsWith('hidden'), seen.buttons],
+  ]);
+
+  await type(session, 'cvx', '25%');
+  await type(session, 'cvy', '50 %');
+  await step('typed-percent', (seen) => [
+    ['25% of the width reads as px', seen.fields.cvx === `${CANVAS.width / 4} px`, seen.fields.cvx],
+    ['50 % of the height reads as px', seen.fields.cvy === `${CANVAS.height / 2} px`, seen.fields.cvy],
+    ['typing before Generate draws no grid', gridPathCount(seen.paths) === 0, seen.paths.names],
+  ]);
+
+  await type(session, 'cvx', '50%');
+  await click(session, 'generate');
+  const generated = await step('generate', (seen) => [
+    ['one Gridz path with rays', seen.paths.gridSubPaths > 4 && gridPathCount(seen.paths) === 1, seen.paths],
+    ['Generate gives way to Grab, Print, Visibility, Delete', seen.buttons.generate.startsWith('hidden') &&
+      GRID_BUTTONS.every((id) => seen.buttons[id].startsWith('shown')), seen.buttons],
+  ]);
+
+  // The button is hidden; a stale call (or a shortcut) must not add a second path.
+  await evaluate(session, 'GridzPanel.model.generate()');
+  await step('generate-again', (seen) => [
+    ['still one Gridz path', gridPathCount(seen.paths) === 1, seen.paths.names],
+  ]);
+
+  await click(session, 'fovAxis');
+  await step('fov-axis', (seen) => [
+    ['the grid stays as it is', seen.paths.gridHandles === generated.paths.gridHandles, seen.paths.gridHandles],
+    ['FoV shows the value for the new axis', seen.fields.fov !== generated.fields.fov, seen.fields],
+  ]);
+
+  await grabAndDelete(session, step);
+}
+
+// Grab pressed and released (no move, then the center of vision moved),
+// then Delete.
+async function grabAndDelete(session, step) {
+  await click(session, 'grabBtn');
+  await step('grab-on', (seen) => [
+    ['Grab pressed, inputs locked', seen.buttons.grabBtn.includes('active') && seen.inputsDisabled.length === FIELDS.length, seen],
+    ['grab path drawn', seen.paths.names.includes('grab [Gridz]'), seen.paths.names],
+  ]);
+
+  await click(session, 'grabBtn');
+  await step('grab-off', (seen) => [
+    ['Grab released', !seen.buttons.grabBtn.includes('active') && seen.grabMode === false, seen.buttons.grabBtn],
+    ['inputs unlocked again', seen.inputsDisabled.length === 0 && seen.locksActive.length === 0, seen],
+    ['buttons enabled again', Object.values(seen.buttons).every((shown) => !shown.includes('disabled')), seen.buttons],
+    ['grab path gone', !seen.paths.names.includes('grab [Gridz]'), seen.paths.names],
+  ]);
+
+  // A handle moved as the pen would: the center of vision, 100 px right and
+  // 50 px down, then Grab released.
+  await click(session, 'grabBtn');
+  const beforeMove = await step('grab-move-on', (seen) => [
+    ['Grab pressed again', seen.buttons.grabBtn.includes('active'), seen.buttons.grabBtn],
+  ]);
+  await host(session, `(function () {
+    var photoshop = Gridz.photoshop;
+    photoshop.withPixelUnits(function () {
+      var handles = photoshop.readHandles(photoshop.PATH_NAMES.grab);
+      handles.centerOfVision = { x: handles.centerOfVision.x + 100, y: handles.centerOfVision.y + 50 };
+      photoshop.removePath(photoshop.PATH_NAMES.grab);
+      photoshop.drawPath(photoshop.PATH_NAMES.grab, photoshop.handleLists(handles));
+    });
+  }())`);
+  await click(session, 'grabBtn');
+  await step('grab-move-off', (seen) => [
+    ['the grid follows the moved center of vision', seen.paths.gridHandles.split(';')[0] ===
+      beforeMove.paths.gridHandles.split(';')[0].split(',').map((value, axis) => Number(value) + [100, 50][axis]).join(','), seen.paths.gridHandles],
+    ['the fields show the new center of vision', seen.fields.cvx === `${CANVAS.width / 2 + 100} px` && seen.fields.cvy === `${CANVAS.height / 2 + 50} px`, seen.fields],
+    ['Grab released, inputs unlocked', !seen.buttons.grabBtn.includes('active') && seen.inputsDisabled.length === 0, seen],
+  ]);
+
+  await click(session, 'delete');
+  await step('delete', (seen) => [
+    ['grid deleted', gridPathCount(seen.paths) === 0, seen.paths.names],
+    ['Generate back', seen.buttons.generate.startsWith('shown') && seen.buttons.grabBtn.startsWith('hidden'), seen.buttons],
+    ['center of vision centered again', seen.fields.cvx === `${CANVAS.width / 2} px` && seen.fields.cvy === `${CANVAS.height / 2} px`, seen.fields],
+  ]);
 }
 
 async function main() {
   const target = await panelTarget();
   const session = await connect(target.webSocketDebuggerUrl);
-  const report = { steps: [] };
+  const steps = [];
   fileSystem.mkdirSync(outFolder, { recursive: true });
+
+  async function step(name, expectations) {
+    await wait(SETTLE_MS);
+    const panel = await readPanel(session);
+    const paths = await readPaths(session);
+    const image = await screenshot(session, `${steps.length + 1}-${name}`);
+    const checks = expectations({ ...panel, paths }).map(([label, isOk, seen]) => ({ label, isOk, seen }));
+    steps.push({ step: name, ...panel, paths, image, checks });
+
+    return { ...panel, paths };
+  }
+
+  // The checkout as it is now, from a clean panel: the page and the host
+  // script reloaded (a panel left mid-Grab would skew every step).
+  await session.send('Page.reload', { ignoreCache: true });
+  await wait(RELOAD_MS);
+  const reloaded = await host(session, `$.evalFile(${JSON.stringify(HOST_SCRIPT)}); typeof Gridz.construct`);
+  if (reloaded !== 'function') {
+    throw new Error(`host script not reloaded from ${HOST_SCRIPT}: ${reloaded}`);
+  }
+  // The panel window is not focused while a script drives it: without this,
+  // focus and blur fire no events and typed values are never read.
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  // Dialogs would block the panel or Photoshop: recorded instead of shown.
+  await evaluate(session, `window.gridzTestDialogs = [];
+    window.alert = (message) => { window.gridzTestDialogs.push('alert: ' + message); };
+    window.confirm = (message) => { window.gridzTestDialogs.push('confirm: ' + message); return true; };`);
+  const dialogMode = String(await host(session, 'var mode = String(app.displayDialogs); app.displayDialogs = DialogModes.NO; mode'));
   try {
-    await host(session, "app.documents.add(new UnitValue(1920, 'px'), new UnitValue(1080, 'px'), 72, 'Gridz panel test')");
-    // The panel reacts to the new document (gridCheck, default values).
-    await wait(SETTLE_MS);
-    report.steps.push({ step: 'new document', fields: await readFields(session), image: await screenshot(session, '1-new-document') });
-    await evaluate(session, "document.getElementById('generate').click()");
-    await wait(SETTLE_MS);
-    report.steps.push({
-      step: 'generate',
-      fields: await readFields(session),
-      gridSubPaths: Number(await host(session, "(function () { try { return app.activeDocument.pathItems.getByName('Gridz').subPathItems.length; } catch (missing) { return 0; } }())")),
-      image: await screenshot(session, '2-generate'),
-    });
+    await scenario(session, step);
   } finally {
     await host(session, 'app.activeDocument.close(SaveOptions.DONOTSAVECHANGES)');
+    await host(session, `app.displayDialogs = ${dialogMode.startsWith('DialogModes.') ? dialogMode : 'DialogModes.ALL'}`);
     session.close();
   }
-  fileSystem.writeFileSync(path.join(outFolder, 'report.json'), JSON.stringify(report, null, 2));
-  const generated = report.steps[1];
-  console.log(`panel: Generate drew ${generated.gridSubPaths} sub paths; fields ${JSON.stringify(generated.fields)}`);
-  console.log(`  screenshots in ${outFolder}`);
-  // A grid is the four handles plus rays: four alone draws nothing visible.
-  process.exitCode = generated.gridSubPaths > 4 ? 0 : 1;
+  fileSystem.writeFileSync(path.join(outFolder, 'report.json'), JSON.stringify(steps, null, 2));
+  const checks = steps.flatMap((ran) => ran.checks.map((check) => ({ step: ran.step, ...check })));
+  checks.forEach((check) => console.log(`${check.isOk ? 'ok  ' : 'FAIL'} ${check.step}: ${check.label}` +
+    (check.isOk ? '' : ` (saw ${JSON.stringify(check.seen)})`)));
+  steps.filter((ran) => ran.dialogs.length).forEach((ran) => console.log(`     ${ran.step} dialogs: ${ran.dialogs.join(' / ')}`));
+  const failed = checks.filter((check) => !check.isOk).length;
+  console.log(`panel: ${failed} of ${checks.length} checks failed; screenshots and report.json in ${outFolder}`);
+  process.exitCode = failed ? 1 : 0;
 }
 
 main().catch((error) => {
