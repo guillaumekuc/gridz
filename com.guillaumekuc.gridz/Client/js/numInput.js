@@ -1,5 +1,6 @@
 // Number inputs (.numInput): type a value in px, %, °, rad or mm, or drag
-// sideways to scrub it. Each fires 'fire' when the user is done.
+// sideways to scrub it. Each fires 'scrub' while the value is dragged and
+// 'fire' when the user is done.
 /* exported GridzPanel */
 var GridzPanel = GridzPanel || {};
 
@@ -166,8 +167,12 @@ GridzPanel.numInput = (function () {
     item.focus();
     item.classList.add('isMoving');
     item.isMouseMoving = true;
+    const previous = item.value;
     item.value = scrubbedValue(item, event.clientX) + item.unit;
     item.dispatchEvent(new Event('change'));
+    if (item.value !== previous) {
+      item.dispatchEvent(new CustomEvent('scrub'));
+    }
   }
 
   function onScrubEnd(item) {

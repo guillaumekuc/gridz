@@ -12,6 +12,8 @@ module.exports = {
   setRayCount,
   receiveVars,
   drawGrid: 'Gridz.getCanvas(); Gridz.update();',
+  draft: 'Gridz.draft();',
+  update: 'Gridz.update();',
   fetchFromPath: 'Gridz.fetchFromPath();',
   grabInit: 'Gridz.grabInit();',
   grab: 'Gridz.grab();',

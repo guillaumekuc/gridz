@@ -23,6 +23,8 @@ GridzPanel.model = (function () {
   // Host events carry comma-separated values in this order.
   const CAMERA_FIELDS = ['cvx', 'cvy', 'fov', 'rx', 'ry', 'rz', 'axis', 'height', 'width'];
   const CANVAS_FIELDS = ['width', 'height'];
+  const FULL_REDRAW = 'Gridz.update()';
+  const DRAFT_REDRAW = 'Gridz.draft()';
   const state = GridzPanel.state;
   const centerOfVision = { x: unitOf('#cvx'), y: unitOf('#cvy') };
   const fov = { axis: 'h', unit: inputUnit('#fov') };
@@ -34,7 +36,8 @@ GridzPanel.model = (function () {
     k: Math.sqrt(Math.pow(FILM_FRAME_H_MM, 2) + Math.pow(FILM_FRAME_W_MM, 2)),
   };
   let documentId;
-  let isUpdating = false;
+  let isRedrawing = false;
+  let pendingRedraw = null;
 
   function inputUnit(selector) {
     return document.querySelector(selector).getAttribute('unit');
@@ -394,18 +397,37 @@ GridzPanel.model = (function () {
     evalHost('Gridz.deleteVPs()');
   }
 
-  function update() {
-    if (isUpdating) {
-      debug('Update already in progress, skipping...');
+  // One redraw in flight at a time: requests made meanwhile are coalesced
+  // into one, sent with the latest panel values when the host answers. A
+  // full redraw is never replaced by a draft.
+  function redraw(hostCall) {
+    if (isRedrawing) {
+      if (pendingRedraw !== FULL_REDRAW) {
+        pendingRedraw = hostCall;
+      }
       return;
     }
 
-    isUpdating = true;
+    isRedrawing = true;
     syncVars();
-    evalHost('Gridz.update()', () => {
-      isUpdating = false;
+    evalHost(hostCall, () => {
+      const next = pendingRedraw;
+      isRedrawing = false;
+      pendingRedraw = null;
+      if (next) {
+        redraw(next);
+      }
     });
     element('#visibility').classList.remove('active');
+  }
+
+  function update() {
+    redraw(FULL_REDRAW);
+  }
+
+  // While a value is scrubbed: a coarse grid that follows the drag.
+  function draft() {
+    redraw(DRAFT_REDRAW);
   }
 
   function print() {
@@ -582,6 +604,7 @@ GridzPanel.model = (function () {
     syncVars,
     generate,
     update,
+    draft,
     perspMatch,
     vpMatch,
     clearVPMatch,
