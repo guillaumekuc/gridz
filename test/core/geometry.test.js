@@ -108,3 +108,35 @@ test('given a point at infinity, when moved into the camera frame, then its dire
   assert.strictEqual(inFrame.x, -Infinity);
   assert.strictEqual(inFrame.y, Infinity);
 });
+
+test('given a crop, when a printed perspective is moved, then its center of vision shifts and its focal distance stays', () => {
+  const change = geometry.frameChange(
+    { centerOfVision: { x: 960, y: 540 }, radius: 960, rotationZ: 0 },
+    { centerOfVision: { x: 760, y: 440 }, radius: 960, rotationZ: 0 },
+  );
+  const moved = geometry.reframedPerspective(
+    { centerOfVision: { x: 1000, y: 500 }, fovRadians: geometry.toRadians(90), axis: 'h' },
+    change,
+    CANVAS,
+    { width: 1200, height: 800 },
+  );
+
+  assert.deepStrictEqual([moved.centerOfVision.x, moved.centerOfVision.y], [800, 400]);
+  assertDegrees(moved.fovRadians, geometry.toDegrees(2 * Math.atan(600 / 960)), 'fov');
+});
+
+test('given an image resized to half, when a printed perspective is moved, then its field of view stays', () => {
+  const change = geometry.frameChange(
+    { centerOfVision: { x: 960, y: 540 }, radius: 960, rotationZ: 0 },
+    { centerOfVision: { x: 480, y: 270 }, radius: 480, rotationZ: 0 },
+  );
+  const moved = geometry.reframedPerspective(
+    { centerOfVision: { x: 100, y: 200 }, fovRadians: geometry.toRadians(60), axis: 'v' },
+    change,
+    CANVAS,
+    { width: 960, height: 540 },
+  );
+
+  assert.deepStrictEqual([moved.centerOfVision.x, moved.centerOfVision.y], [50, 100]);
+  assertDegrees(moved.fovRadians, 60, 'fov');
+});

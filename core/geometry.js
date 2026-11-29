@@ -287,6 +287,42 @@ Gridz.geometry = (function () {
     };
   }
 
+  // How the frame moved the grid (crop, canvas size, image size, rotation):
+  // a similarity that takes the old center of vision to the new one, scales
+  // by the focal distance ratio and turns by the rz difference. before and
+  // after: { centerOfVision, radius, rotationZ }.
+  function frameChange(before, after) {
+    return {
+      from: before.centerOfVision,
+      to: after.centerOfVision,
+      scale: after.radius / before.radius,
+      angle: after.rotationZ - before.rotationZ
+    };
+  }
+
+  // A camera kept only as { centerOfVision, fovRadians, axis } (a printed
+  // grid's group name) moved by the frame change: its focal distance scales,
+  // and its field of view is read on the new canvas, same axis.
+  function reframedPerspective(perspective, change, oldCanvas, newCanvas) {
+    var offset = {
+      x: perspective.centerOfVision.x - change.from.x,
+      y: perspective.centerOfVision.y - change.from.y
+    };
+    var cosine = Math.cos(change.angle);
+    var sine = Math.sin(change.angle);
+    var radius = change.scale *
+      radiusFor(perspective.fovRadians, canvasUnitFor(oldCanvas, perspective.axis));
+
+    return {
+      centerOfVision: {
+        x: change.to.x + change.scale * (cosine * offset.x - sine * offset.y),
+        y: change.to.y + change.scale * (sine * offset.x + cosine * offset.y)
+      },
+      fovRadians: 2 * Math.atan(canvasUnitFor(newCanvas, perspective.axis) / radius),
+      axis: perspective.axis
+    };
+  }
+
   return {
     ANGLE_EPSILON: ANGLE_EPSILON,
     NEAR_ZERO_EPSILON: NEAR_ZERO_EPSILON,
@@ -304,6 +340,8 @@ Gridz.geometry = (function () {
     vanishingPoints: vanishingPoints,
     horizonRotation: horizonRotation,
     frameDistances: frameDistances,
-    cameraFromGrid: cameraFromGrid
+    cameraFromGrid: cameraFromGrid,
+    frameChange: frameChange,
+    reframedPerspective: reframedPerspective
   };
 }());
