@@ -59,6 +59,12 @@ GridzPanel.model = (function () {
     return document.querySelector(selector);
   }
 
+  // A boolean the host sent: CSInterface parses the event data, and
+  // Photoshop 2023 turns true and false into 1 and 0 on the way.
+  function isTrue(data) {
+    return data === true || data === 1 || data === 'true' || data === '1';
+  }
+
   function debug(message) {
     if (GridzPanel.settings.isDebugging) {
       console.log(message);
@@ -318,10 +324,10 @@ GridzPanel.model = (function () {
     host().removeEventListener('gridExists', gridCheckHandler);
     function fetchOrDefault() {
       document.removeEventListener('cookiesLoaded', fetchOrDefault);
-      if (isGridThere === true || isGridThere === 'true') {
+      if (isTrue(isGridThere)) {
         whenGrid();
         fetchFromPath();
-      } else if (isGridThere === false || isGridThere === 'false') {
+      } else {
         whenNoGrid();
         host().addEventListener('canvasArray', setDefaultValues);
         evalHost('Gridz.getCanvas()');
@@ -369,7 +375,7 @@ GridzPanel.model = (function () {
 
   function generateGridCheckHandler(event) {
     host().removeEventListener('gridExists', generateGridCheckHandler);
-    if (event.data === true || event.data === 'true') {
+    if (isTrue(event.data)) {
       whenGrid();
     }
   }
@@ -571,7 +577,7 @@ GridzPanel.model = (function () {
 
   // isDone false: two handles moved, the user tries again.
   function exitGrabMode(event) {
-    const isDone = event.data === true || event.data === 'true';
+    const isDone = isTrue(event.data);
     state.isInGrabMode = false;
     host().removeEventListener('grabExit', exitGrabMode);
     if (!isDone) {
