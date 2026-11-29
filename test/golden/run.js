@@ -1,7 +1,9 @@
 // Golden test of the host: given the recorded output of the original
 // hostScript.jsx, the current one must draw the same grids, after a panel
 // update, a Grab and a Perspective Match. Run with --record to rewrite
-// expected.json (only when a change is intended).
+// expected.json (only when a change is intended). Also checks the draft grid
+// drawn while scrubbing: fewer rays, same handles, and the next update draws
+// the full grid again.
 const fileSystem = require('fs');
 const path = require('path');
 const virtualMachine = require('vm');
@@ -57,6 +59,35 @@ function runAll() {
     .map((scenario) => runScenario(scenario, source));
 }
 
+function draftThenUpdate(scenario, source) {
+  const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
+  const context = virtualMachine.createContext(stub.globals);
+  virtualMachine.runInContext(source, context);
+  drawGrid(scenario, context);
+  virtualMachine.runInContext(hostCalls.draft, context);
+  virtualMachine.runInContext(hostCalls.update, context);
+
+  return JSON.parse(JSON.stringify(stub.recorded.paths));
+}
+
+const HANDLE_COUNT = 4;
+
+function checkDrafts(expected) {
+  const source = hostSource.readHostSource();
+  const gridScenarios = scenarios
+    .buildScenarios()
+    .filter((scenario) => scenario.kind === 'grid');
+  gridScenarios.forEach((scenario, index) => {
+    const [full, draft, fullAgain] = draftThenUpdate(scenario, source);
+    const handles = (grid) => grid.subPaths.slice(0, HANDLE_COUNT);
+    assert.deepStrictEqual(full, expected[index].paths[0]);
+    assert.deepStrictEqual(handles(draft), handles(full));
+    assert.ok(draft.subPaths.length <= full.subPaths.length);
+    assert.deepStrictEqual(fullAgain, full);
+  });
+  console.log(`golden: ${gridScenarios.length} draft grids checked`);
+}
+
 function main() {
   const actual = runAll();
   if (process.argv.includes('--record')) {
@@ -68,6 +99,7 @@ function main() {
   const expected = JSON.parse(fileSystem.readFileSync(expectedFile, 'utf8'));
   assert.deepStrictEqual(actual, expected);
   console.log(`golden: ${actual.length} scenarios match`);
+  checkDrafts(expected);
 }
 
 main();
