@@ -1546,12 +1546,15 @@ Gridz.photoshop = (function () {
 
   // A value changed in the panel. No grid generated yet: the values only
   // change, Generate draws the grid.
+  // One history state per redraw, not two (delete then add the path): a
+  // scrub redraws many times and would push the painting's undo history out
+  // twice as fast.
   function update() {
     if (!photoshop.hasPath(PATH_NAMES.grid)) {
       return;
     }
 
-    construct();
+    photoshop.inHistoryStep('Gridz: redraw', construct);
   }
 
   // While the user scrubs a value: the same grid with few rays, so each
