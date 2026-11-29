@@ -319,8 +319,8 @@ Bind the shortcut scripts in `Host/` folder to keyboard shortcuts:
 - Y coordinate defines horizon line height
 
 **Field of View (FoV):**
-- Conversion formula: `fLength = filmFrame.k / (2 * tan(fov.rad/2))`
-- Film frame: 36mm × 24mm (full frame)
+- Conversion formula: `fLength = sensor / (2 * tan(fov.rad/2))`, sensor = canvas extent on the FoV axis × 43.27 mm / canvas diagonal
+- 35 mm equivalent: the canvas diagonal maps to the full-frame (36 × 24 mm) diagonal, so one grid has one focal length on every axis
 - Can be measured against horizontal (h), vertical (v), or diagonal (k) axis
 
 **Radius Calculation:**

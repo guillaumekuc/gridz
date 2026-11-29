@@ -31,7 +31,7 @@ TAB #1 : SETTINGS
 					<span class="brtooltip">Center of<br>Vision
 						<span class="tooltiptext"> 
 							Origin of the grid.<br>
-							Y defines the height of the horizon line.
+							Y sets the horizon height.
 						</span>
 					</span>
 					<div class="groupBracket"></div>
@@ -46,7 +46,7 @@ TAB #1 : SETTINGS
 
 				<div class="col5">
 					<button id="cvxLock" class="lock ml2 tltooltip" target="cvx">
-						<span class="tooltiptext">Disables input field.</span>
+						<span class="tooltiptext">Locks the field.</span>
 					</button>
 				</div>
 			<!-- CENTER OF VISION Y -->
@@ -62,7 +62,7 @@ TAB #1 : SETTINGS
 
 				<div class="col5">
 					<button id="cvyLock" class="lock ml2 tltooltip" target="cvy">
-						<span class="tooltiptext">Disables input field.</span>
+						<span class="tooltiptext">Locks the field.</span>
 					</button>
 				</div>
 
@@ -73,7 +73,7 @@ TAB #1 : SETTINGS
 				<div class="label col12">
 					<span class="tooltip">Field of Vision
 						<span class="tooltiptext">
-							The wider the field of vision, the more stuff in the canvas and vice-versa.
+							The wider the field of vision, the more of the scene fits in the canvas.
 						</span>
 					</span>
 				</div>
@@ -89,22 +89,22 @@ TAB #1 : SETTINGS
 
 				<div class="col5 doublerow">
 					<button	id="fovLock" class="lock ml2 tltooltip" target="fov fLength">
-						<span class="tooltiptext">Disables input fields.</span>
+						<span class="tooltiptext">Locks both fields.</span>
 					</button>
 				</div>
 
 				<div class="col6 doublerow">
 					<button id="fovAxis" class="ml2 switch3 fovAxis a ltooltip">
 						<span class="tooltiptext">
-							Shows the field of vision and focal length for the other axis (across, up, diagonal).<br>
-							The grid stays: type a value to change it.
+							Axis the field of vision is measured on: width, height, diagonal.<br>
+							The grid stays; type a value to change it.
 						</span>
 					</button>
 				</div>
 			<!-- FOCAL LENGTH -->
 				<div class="label col12">
 					<span class="trtooltip">Focal length
-						<span class="tooltiptext">The conversion formula assumes a regular rectilinear lens (no cropping).</span>
+						<span class="tooltiptext">35 mm equivalent: the canvas diagonal maps to the full-frame diagonal (43.3 mm), so the value is the same on every axis. Rectilinear lens.</span>
 					</span></div>
 
 				<div class="col3 tooltip">
@@ -122,7 +122,7 @@ TAB #1 : SETTINGS
 			<!-- ROTATE X -->
 				<div class="groupLabel col1 triplerow">
 					<span class="trtooltip">Rotation
-						<span class="tooltiptext">Once a grid is set, rotate the 3D space anyway you want.</span></span>
+						<span class="tooltiptext">Once the grid is set, turn the 3D space any way you want.</span></span>
 					<div class="groupBracket"></div>
 				</div>
 
@@ -135,7 +135,7 @@ TAB #1 : SETTINGS
 
 				<div class="col5">
 					<button id="rxLock" class="lock ml2 tltooltip" target="rx">
-						<span class="tooltiptext">Disables input field.</span>
+						<span class="tooltiptext">Locks the field.</span>
 					</button>
 				</div>
 			<!-- ROTATE Y -->
@@ -148,7 +148,7 @@ TAB #1 : SETTINGS
 
 				<div class="col5">
 					<button id="ryLock"	class="lock ml2 tltooltip" target="ry" >
-						<span class="tooltiptext">Disables input field.</span>
+						<span class="tooltiptext">Locks the field.</span>
 					</button>
 				</div>
 
@@ -162,7 +162,7 @@ TAB #1 : SETTINGS
 
 				<div class="col5">
 					<button id="rzLock" class="ml2 lock tltooltip" target="rz" >
-						<span class="tooltiptext">Disables input field.</span>
+						<span class="tooltiptext">Locks the field.</span>
 					</button>
 				</div>
 
@@ -174,7 +174,7 @@ TAB #1 : SETTINGS
 					<button id="generate" class="submit tooltip">
 						Generate
 						<span class="tooltiptext">
-							Tweak settings then hit Generate (or use the Persp. Match method in the second tab).
+							Set the values, then Generate. Or build the grid from vanishing points in Persp. Match.
 						</span>
 					</button>
 				</div>
@@ -184,7 +184,7 @@ TAB #1 : SETTINGS
 						<div class="ico-grab"></div> 
 						Grab
 						<span class="tooltiptext">
-							Move one point at a time, then hit Grab again.
+							Move one point at a time on the canvas, then Grab again.
 						</span>
 					</button>
 				</div>
@@ -196,10 +196,10 @@ TAB #1 : SETTINGS
 						<span class="tooltiptext">Copies the grid to a new layer.</span>
 					</button>
 					<button id="visibility" class="visibility switch tooltip">
-						<span class="tooltiptext">Toggles Gridz pathItem visibility on and off.</span>
+						<span class="tooltiptext">Shows or hides the grid.</span>
 					</button>
 					<button id="delete" class="delete triggerBtn tooltip">
-						<span class="tooltiptext">Deletes Gridz pathItem.</span>
+						<span class="tooltiptext">Deletes the grid.</span>
 					</button>
 				</div>
 			<!--INSPECT (for debugging only)-->
@@ -231,13 +231,13 @@ TAB #2 : PERSP. MATCH
 			<div class="col14 h-center">
 				<button id="match" class="submit tooltip">Match
 					<span class="tooltiptext">
-						Input 3 vanishing points or their guide lines, then hit Match to generate the grid.
+						Fill the three slots, then Match to build the grid.
 					</span>
 				</button>
 				
 				<div class="separator"></div>
 				<button id="deleteVPs" class="delete triggerBtn tooltip">
-					<span class="tooltiptext">Deletes all Persp. Match pathItems.</span>
+					<span class="tooltiptext">Deletes all guide lines.</span>
 				</button>
 			</div>
 

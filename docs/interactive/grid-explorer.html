@@ -76,7 +76,7 @@
 (function () {
   var G = window.GridzMath, $ = function (id) { return document.getElementById(id); };
   var NS = 'http://www.w3.org/2000/svg', svg = $('svg');
-  var FILM_K = Math.sqrt(36 * 36 + 24 * 24); // model.js filmFrame.k, mm
+  var FULL_FRAME_DIAGONAL = Math.sqrt(36 * 36 + 24 * 24); // mm, model.js FULL_FRAME_DIAGONAL_MM
   var s = { w: 1600, h: 1000, fx: 700, fy: 430, fov: 70, axis: 'h', rx: 60, ry: 35, rz: 0, rays: 72 };
   var colors = { l: 'var(--l)', r: 'var(--r)', t: 'var(--t)', b: 'var(--b)' };
   var view;
@@ -153,9 +153,9 @@
     var ft = el('text', { x: s.fx + 10 * u, y: s.fy - 8 * u, fill: 'var(--f)', 'font-size': 14 * u, 'font-weight': 600 }); ft.textContent = 'f';
 
     // readouts
-    var cu = G.canvasUnit(s), fl = FILM_K / (2 * Math.tan(s.fov * Math.PI / 360));
+    var cu = G.canvasUnit(s), fl = FULL_FRAME_DIAGONAL * R / Math.hypot(s.w, s.h); // 35 mm equivalent
     var dl = vp.l.d * R, dr = vp.r.d * R, dt = vp.t.d * R, db = vp.b.d * R;
-    var rows = [['canvasUnit', fmt(cu) + ' px'], ['R (eye → plane)', fmt(R) + ' px'], ['focal length (diag. 43.3 mm)', fmt(fl) + ' mm'],
+    var rows = [['canvasUnit', fmt(cu) + ' px'], ['R (eye → plane)', fmt(R) + ' px'], ['focal length (35 mm equiv.)', fmt(fl) + ' mm'],
       ['d lVP / rVP', fmt(dl) + ' / ' + fmt(dr)], ['d tVP / bVP', fmt(dt) + ' / ' + fmt(db)],
       ['|dl·dr| / R²', isFinite(dl * dr) ? fmt(Math.abs(dl * dr) / (R * R), 4) : '∞·0'],
       ['|dt·db| / R²', isFinite(dt * db) ? fmt(Math.abs(dt * db) / (R * R), 4) : '∞·0']];

@@ -12,7 +12,7 @@ GridzPanel.ui = (function () {
     { id: '32Rays', label: 'Lighter', rayCount: 32 },
   ];
   const MORE_PRODUCTS_URL = 'https://gumroad.com/guillaumekuc';
-  const MATCH_TOOLTIP = 'Input either a 1 point pathItem or a pair of 2 points pathItems';
+  const MATCH_TOOLTIP = 'Takes a one-point path (the vanishing point) or two two-point paths (its guide lines).';
   const MATCH_SLOTS = [
     { slot: 'first', id: 'LVP', label: 'Left Vanishing Point' },
     { slot: 'second', id: 'TVP', label: 'Top Vanishing Point' },
@@ -204,7 +204,7 @@ GridzPanel.ui = (function () {
         `<span class="tooltiptext">${MATCH_TOOLTIP}</span></button>`;
       document.querySelector('#' + slot.slot + 'SlotClear').innerHTML =
         `<button id="${slot.id}clear" class="ml2 clear triggerBtn tltooltip">` +
-        '<span class="tooltiptext">Clears pathItem</span></button>';
+        '<span class="tooltiptext">Clears the slot.</span></button>';
     });
   }
 
