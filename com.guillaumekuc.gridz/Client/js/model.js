@@ -12,9 +12,9 @@ GridzPanel.state = {
 };
 
 GridzPanel.model = (function () {
-  // Standard 35 mm film frame, for focal length <-> field of view.
-  const FILM_FRAME_H_MM = 36;
-  const FILM_FRAME_W_MM = 24;
+  // Full-frame (36 x 24 mm) diagonal: the canvas diagonal maps to it, so the
+  // focal length is the 35 mm equivalent.
+  const FULL_FRAME_DIAGONAL_MM = Math.sqrt(36 * 36 + 24 * 24);
   const DEFAULT_FOV_DEG = 90;
   const LOCK_NAMES = ['cvxLock', 'cvyLock', 'fovLock', 'rxLock', 'ryLock', 'rzLock'];
   const FOV_AXIS_BY_CLASS = { a: 'h', b: 'v', c: 'k' };
@@ -30,11 +30,6 @@ GridzPanel.model = (function () {
   const fov = { axis: 'h', unit: inputUnit('#fov') };
   const focalLength = { unit: inputUnit('#fLength') };
   const rotation = { x: unitOf('#rx'), y: unitOf('#ry'), z: unitOf('#rz') };
-  const filmFrame = {
-    h: FILM_FRAME_H_MM,
-    w: FILM_FRAME_W_MM,
-    k: Math.sqrt(Math.pow(FILM_FRAME_H_MM, 2) + Math.pow(FILM_FRAME_W_MM, 2)),
-  };
   let documentId;
   let isRedrawing = false;
   let pendingRedraw = null;
@@ -89,17 +84,17 @@ GridzPanel.model = (function () {
     host().dispatchEvent(persistentEvent);
   }
 
-  // Film-frame extent matching the FoV axis: 36 mm across (h), 24 mm up
-  // (v), diagonal (k).
+  // Sensor extent on the FoV axis, 35 mm equivalent: a sensor with the
+  // canvas's own aspect whose diagonal is the full-frame one. One sensor for
+  // the three axes, so one grid has one focal length whatever the axis.
   function filmFrameFor(axis) {
-    if (axis === 'h') {
-      return filmFrame.h;
-    }
-    if (axis === 'v') {
-      return filmFrame.w;
+    const canvas = state.canvas;
+    const diagonal = Math.sqrt(Math.pow(canvas.w, 2) + Math.pow(canvas.h, 2));
+    if (!diagonal) {
+      return FULL_FRAME_DIAGONAL_MM;
     }
 
-    return filmFrame.k;
+    return 2 * canvasUnitFor(axis, false) * FULL_FRAME_DIAGONAL_MM / diagonal;
   }
 
   function toRadians(degrees) {
@@ -185,7 +180,9 @@ GridzPanel.model = (function () {
     element('#fov').value = fov.deg + fov.unit;
   }
 
-  function canvasUnitFor(axis) {
+  // Half the canvas on the FoV axis, px. The diagonal is rounded like the
+  // host's, unless isRounded is false.
+  function canvasUnitFor(axis, isRounded) {
     const canvas = state.canvas;
     if (axis === 'h') {
       return (1 / 2) * canvas.w;
@@ -194,7 +191,9 @@ GridzPanel.model = (function () {
       return (1 / 2) * canvas.h;
     }
 
-    return Math.round((1 / 2) * Math.sqrt(Math.pow(canvas.h, 2) + Math.pow(canvas.w, 2)));
+    const half = (1 / 2) * Math.sqrt(Math.pow(canvas.h, 2) + Math.pow(canvas.w, 2));
+
+    return isRounded === false ? half : Math.round(half);
   }
 
   // The grid stays: the focal distance is kept, and the field of view and
@@ -287,8 +286,8 @@ GridzPanel.model = (function () {
     rotation.y.deg = parseInt(camera.ry);
     rotation.z.deg = parseInt(camera.rz);
     fov.axis = camera.axis;
-    state.canvas.h = camera.height;
-    state.canvas.w = camera.width;
+    state.canvas.h = parseInt(camera.height);
+    state.canvas.w = parseInt(camera.width);
     showValues();
     showSettingsTab();
   }
