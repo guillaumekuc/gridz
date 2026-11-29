@@ -13,6 +13,7 @@
   var photoshop = Gridz.photoshop;
   var PATH_NAMES = photoshop.PATH_NAMES;
   var TARGET_DPI = 72;
+  var DRAFT_RAY_COUNT = 16;
   var MATCH_SIDES = ['lVP', 'tVP', 'rVP'];
   var state = {
     rayCount: 72,
@@ -160,6 +161,18 @@
   function update() {
     photoshop.removePathIfAny(PATH_NAMES.grid);
     construct();
+  }
+
+  // While the user scrubs a value: the same grid with few rays, so each
+  // redraw is cheap. The chosen density comes back with the next update().
+  function draft() {
+    var rayCount = state.rayCount;
+    state.rayCount = DRAFT_RAY_COUNT;
+    try {
+      update();
+    } finally {
+      state.rayCount = rayCount;
+    }
   }
 
   function fetchFromPath() {
@@ -337,6 +350,7 @@
   api.getCanvas = getCanvas;
   api.construct = construct;
   api.update = update;
+  api.draft = draft;
   api.fetchFromPath = fetchFromPath;
   api.perspectiveMatch = perspectiveMatch;
   api.grabInit = grabInit;
