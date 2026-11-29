@@ -25,6 +25,8 @@ GridzPanel.model = (function () {
   const CANVAS_FIELDS = ['width', 'height'];
   const FULL_REDRAW = 'Gridz.update()';
   const DRAFT_REDRAW = 'Gridz.draft()';
+  // The manifest's Extension Id (this CSInterface.js has no getExtensionID).
+  const EXTENSION_ID = 'com.guillaumekuc.gridz.panel';
   const state = GridzPanel.state;
   const centerOfVision = { x: unitOf('#cvx'), y: unitOf('#cvy') };
   const fov = { axis: 'h', unit: inputUnit('#fov') };
@@ -80,7 +82,7 @@ GridzPanel.model = (function () {
     }
 
     const persistentEvent = new CSEvent('com.adobe.PhotoshopPersistent', 'APPLICATION');
-    persistentEvent.extensionId = 'com.guillaumekuc.gridz.panel';
+    persistentEvent.extensionId = EXTENSION_ID;
     host().dispatchEvent(persistentEvent);
   }
 
@@ -321,7 +323,7 @@ GridzPanel.model = (function () {
   }
 
   function initFrameEvents() {
-    const extensionId = host().getExtensionID();
+    const extensionId = EXTENSION_ID;
     evalHost('Gridz.frameEventIds()', (result) => {
       const kindById = {};
       String(result).split(',').forEach((pair) => {

@@ -27,8 +27,6 @@ var GridzPanel = GridzPanel || {};
   model.initGridz();
   GridzPanel.host.addEventListener('documentAfterActivate', model.initGridz);
   GridzPanel.host.addEventListener('documentAfterDeactivate', model.saveCookies);
-  // Crop, resize, rotate: the values follow the new frame.
-  model.initFrameEvents();
 
   listen('#fov', 'change', model.fovToF);
   listen('#fLength', 'change', model.fToFov);
@@ -51,4 +49,8 @@ var GridzPanel = GridzPanel || {};
   GridzPanel.host.addEventListener('gridzGrab', model.distantGrab);
   GridzPanel.host.addEventListener('gridzVisibilityToggle', model.distantHideRevealGrid);
   GridzPanel.host.addEventListener('gridzPrint', model.print);
+
+  // Crop, resize, rotate: the values follow the new frame. Last, so a
+  // failure here never leaves the buttons unwired.
+  model.initFrameEvents();
 }());
