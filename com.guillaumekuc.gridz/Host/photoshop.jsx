@@ -526,17 +526,46 @@ Gridz.photoshop = (function () {
       { name: stepName, documentId: document.id, count: document.historyStates.length } : null;
   }
 
+  // The newest history state now, to fold everything after it into one step
+  // later (inHistoryStep's mark). null without a history.
+  function historyMark() {
+    var document = app.activeDocument;
+    var states = document.historyStates;
+    if (!states || states.length === 0) {
+      return null;
+    }
+
+    return { documentId: document.id, count: states.length, name: states[states.length - 1].name };
+  }
+
+  // The mark is still in this document's history, nothing is undone, and
+  // something came after it.
+  function canFoldSince(document, mark) {
+    var states = document.historyStates;
+    if (!mark || !states || mark.documentId !== document.id || states.length <= mark.count) {
+      return false;
+    }
+
+    return states[mark.count - 1].name === mark.name &&
+      document.activeHistoryState === states[states.length - 1];
+  }
+
   // work as one history state named stepName (one Undo reverts it all).
   // replacedName: a Gridz step this one replaces when it is the newest (see
-  // revertOwnStep).
-  function inHistoryStep(stepName, work, replacedName) {
+  // revertOwnStep). mark (historyMark): every state after it is replaced
+  // instead, when the caller knows they are all its own or path edits.
+  function inHistoryStep(stepName, work, replacedName, mark) {
     var document = app.activeDocument;
     if (typeof document.suspendHistory !== 'function') {
       work();
       return;
     }
 
-    revertOwnStep(document, replacedName);
+    if (canFoldSince(document, mark)) {
+      document.activeHistoryState = document.historyStates[mark.count - 1];
+    } else {
+      revertOwnStep(document, replacedName);
+    }
     pendingWork = work;
     document.suspendHistory(stepName, 'Gridz.photoshop.runPendingWork()');
     rememberStep(document, stepName);
@@ -560,6 +589,7 @@ Gridz.photoshop = (function () {
     renameGroups: renameGroups,
     runPendingWork: runPendingWork,
     inHistoryStep: inHistoryStep,
+    historyMark: historyMark,
     eventIds: eventIds,
     drawPath: drawPath,
     handleLists: handleLists,

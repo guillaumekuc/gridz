@@ -240,6 +240,46 @@ function checkGuides(source) {
   console.log('golden: guides seeded, previewed and matched with 3, 2 and 1 vanishing points');
 }
 
+// Live then Match: the previews and the user's guide drags since Live
+// started fold into the one "Gridz: match" step. Another tool picked during
+// Live stops it, and then nothing is folded (a brush stroke may be there).
+function checkLiveFold(source) {
+  const scenario = scenarios.buildScenarios().find((candidate) => candidate.kind === 'match');
+  const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
+  const context = virtualMachine.createContext(stub.globals);
+  const app = stub.globals.app;
+  const run = (code) => virtualMachine.runInContext(code, context);
+  virtualMachine.runInContext(source, context);
+  drawGrid(scenario, context);
+  const history = addHistory(app, context);
+  const dragGuide = (offset) => {
+    const end = app.activeDocument.pathItems.getByName('guides 3VP [Gridz]').subPathItems[0].pathPoints[1];
+    end.anchor = [end.anchor[0] + offset, end.anchor[1] - offset];
+    app.activeDocument.addUserStep('Drag Anchor');
+  };
+  run('Gridz.showGuides(3)');
+  run('Gridz.liveStart()');
+  run('Gridz.matchPreview()');
+  dragGuide(6);
+  assert.notStrictEqual(run('Gridz.matchPreview()'), '');
+  dragGuide(4);
+  assert.notStrictEqual(run('Gridz.matchPreview()'), '');
+  run(hostCalls.perspectiveMatch);
+  assert.deepStrictEqual(history(), ['Open', 'Gridz: guides', 'Gridz: match'], 'Live folded into Match');
+
+  run('Gridz.showGuides(3)');
+  run('Gridz.liveStart()');
+  dragGuide(3);
+  run('Gridz.matchPreview()');
+  run("Gridz.selectTool('paintbrushTool')");
+  assert.strictEqual(run('Gridz.matchPreview()').indexOf('stopped:'), 0, 'another tool stops Live');
+  app.activeDocument.addUserStep('Brush Tool');
+  run(hostCalls.perspectiveMatch);
+  assert.deepStrictEqual(history(), ['Open', 'Gridz: guides', 'Gridz: match', 'Drag Anchor',
+    'Gridz: match preview', 'Brush Tool', 'Gridz: match'], 'nothing folded over a brush stroke');
+  console.log('golden: Live folds into Match, stops on another tool');
+}
+
 function main() {
   const actual = runAll();
   if (process.argv.includes('--record')) {
@@ -255,6 +295,7 @@ function main() {
   checkReframe(hostSource.readHostSource());
   checkScrubHistory(hostSource.readHostSource());
   checkGuides(hostSource.readHostSource());
+  checkLiveFold(hostSource.readHostSource());
 }
 
 main();

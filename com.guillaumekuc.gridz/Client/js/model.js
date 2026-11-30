@@ -620,21 +620,32 @@ GridzPanel.model = (function () {
         showMatchStatus(text.slice('error:'.length));
         return;
       }
+      if (text.indexOf('stopped:') === 0) {
+        stopLive();
+        showMatchStatus(text.slice('stopped:'.length));
+        return;
+      }
 
       showMatchStatus('');
       displayCamera(text);
     });
   }
 
-  function stopLive() {
+  // isForMatch: Match follows, and folds the history since Live started
+  // (the host forgets that start itself).
+  function stopLive(isForMatch) {
     element('#live').classList.remove('active');
     if (livePoll !== null) {
       clearInterval(livePoll);
       livePoll = null;
+      if (isForMatch !== true) {
+        evalHost('Gridz.liveStop()');
+      }
     }
   }
 
-  // Live on: the guides shown and polled; each move re-solves the grid.
+  // Live on: the guides shown and polled; each move re-solves the grid, and
+  // Match folds the previews and guide drags into one history step.
   function toggleLive() {
     if (!element('#live').classList.contains('active')) {
       stopLive();
@@ -642,6 +653,7 @@ GridzPanel.model = (function () {
     }
 
     showGuides();
+    evalHost('Gridz.liveStart()');
     if (livePoll === null) {
       livePoll = setInterval(pollGuides, LIVE_POLL_MS);
     }
@@ -669,7 +681,7 @@ GridzPanel.model = (function () {
   }
 
   function perspMatch() {
-    stopLive();
+    stopLive(true);
     showMatchStatus('');
     syncVars();
     deactivateMatchButtons();

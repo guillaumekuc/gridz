@@ -108,10 +108,15 @@ function createGlobals(app, recorded) {
   };
 }
 
-// Action Manager calls (tool switching) do nothing here: no Photoshop tool.
+// Action Manager calls: only tool switching does something here, the
+// current tool follows the last "select" of a tool (the brush at first).
 function createActionManagerStub(app) {
+  let tool = 'paintbrushTool';
+  let lastClass = null;
   function ActionStub() {}
-  ActionStub.prototype.putClass = function putClass() {};
+  ActionStub.prototype.putClass = function putClass(name) {
+    lastClass = name;
+  };
   ActionStub.prototype.putReference = function putReference() {};
   ActionStub.prototype.putEnumerated = function putEnumerated() {};
   function toTypeId(name) {
@@ -127,10 +132,13 @@ function createActionManagerStub(app) {
     charIDToTypeID: toTypeId,
     stringIDToTypeID: toTypeId,
     typeIDToStringID: toTypeId,
-    executeAction() {},
-    // The current tool: always the brush here.
+    executeAction(id) {
+      if (id === 'slct' && lastClass) {
+        tool = lastClass;
+      }
+    },
     executeActionGet() {
-      return { getEnumerationType: () => 'paintbrushTool' };
+      return { getEnumerationType: () => tool };
     },
   };
 }
