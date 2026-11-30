@@ -19,6 +19,11 @@ GridzPanel.ui = (function () {
     { slot: 'second', id: 'TVP', label: 'Top Vanishing Point', side: 'top' },
     { slot: 'third', id: 'RVP', label: 'Right Vanishing Point', side: 'right' },
   ];
+  // Tooltip holders, and those whose arrow is on a side (the others have it
+  // under the text).
+  const TOOLTIP_HOLDERS = '.tooltip, .ltooltip, .tltooltip, .rtooltip, .brtooltip, .trtooltip';
+  const SIDE_ARROW_HOLDERS = '.ltooltip, .rtooltip, .brtooltip';
+  const TOOLTIP_MARGIN_PX = 4;
   let isMouseDown = false;
   let storedVisibilityState;
 
@@ -282,6 +287,54 @@ GridzPanel.ui = (function () {
     GridzPanel.state.isPerspectiveMatchClicked = true;
   }
 
+  // How far to move a box so it fits in [margin, size - margin] (left edge
+  // first when it is too big).
+  function shiftInside(start, end, size) {
+    if (start < TOOLTIP_MARGIN_PX || end - start > size - 2 * TOOLTIP_MARGIN_PX) {
+      return TOOLTIP_MARGIN_PX - start;
+    }
+    if (end > size - TOOLTIP_MARGIN_PX) {
+      return size - TOOLTIP_MARGIN_PX - end;
+    }
+
+    return 0;
+  }
+
+  // The panel window clips what goes past it: on hover, the tooltip is moved
+  // back inside. The arrow slides back along its edge to keep pointing at
+  // the button; moved across the arrow's direction, it would point at
+  // nothing, so it is hidden.
+  function fitTooltip(holder) {
+    const text = holder.querySelector('.tooltiptext');
+    if (!text) {
+      return;
+    }
+
+    text.style.setProperty('--tipX', '0px');
+    text.style.setProperty('--tipY', '0px');
+    text.classList.remove('noArrow');
+    const box = text.getBoundingClientRect();
+    const shiftX = shiftInside(box.left, box.right, document.documentElement.clientWidth);
+    const shiftY = shiftInside(box.top, box.bottom, document.documentElement.clientHeight);
+    const isSideArrow = holder.matches(SIDE_ARROW_HOLDERS);
+    text.style.setProperty('--tipX', shiftX + 'px');
+    text.style.setProperty('--tipY', shiftY + 'px');
+    text.style.setProperty('--arrowShiftX', isSideArrow ? '0px' : -shiftX + 'px');
+    text.style.setProperty('--arrowShiftY', isSideArrow ? -shiftY + 'px' : '0px');
+    if ((isSideArrow && shiftX) || (!isSideArrow && shiftY)) {
+      text.classList.add('noArrow');
+    }
+  }
+
+  function keepTooltipsInside() {
+    document.addEventListener('mouseover', (event) => {
+      const holder = event.target.closest && event.target.closest(TOOLTIP_HOLDERS);
+      if (holder && !holder.contains(event.relatedTarget)) {
+        fitTooltip(holder);
+      }
+    });
+  }
+
   function init() {
     GridzPanel.theme.init();
     GridzPanel.numInput.init();
@@ -292,6 +345,7 @@ GridzPanel.ui = (function () {
     listenToTabs();
     styleInputs();
     styleButtons();
+    keepTooltipsInside();
     listenToSwitches();
     listenToLocks();
     listenToResets();
