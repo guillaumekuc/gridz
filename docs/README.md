@@ -37,7 +37,7 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 
 1. Work in document pixels, origin top-left, **y down**. Angles in degrees in the panel, radians in the maths.
 2. **R = canvasUnit / tan(FoV/2)** is the eye's distance to the picture plane, in px.
-3. Two perpendicular screen axes cross at the center of vision **f**: the horizon axis at angle **rz** (lVP, rVP) and the vertical axis (tVP, bVP).
+3. The scene's three axes, turned by **rx**, **ry** and **rz** in front of a fixed camera (f, R), project to lVP, tVP, rVP; f is their orthocentre.
 4. Each pair is two directions at right angles in 3D: **rVP = R·tan(ry)**, **lVP = −R·cot(ry)** from f, so **dl·dr = −R²**. Same for bVP/tVP with rx.
 5. Three VPs are drawn, always tVP, lVP, rVP (bVP never), each as a fan of lines, or as parallels when it is at infinity.
 
@@ -52,4 +52,4 @@ Fixed in the plugin and in `gridz-math.js` (details in each doc):
 
 Not a bug, by design:
 
-- **Gridz's camera is not a physical camera** once three VPs are finite: f sits on the horizon, not at the orthocentre of the VP triangle. The grid itself is a valid three-point perspective; the reported FoV and f are not those of a real lens. → [04](04-inverse-problems.md#gridz-camera-vs-a-real-camera)
+- **Gridz's camera is a physical camera**: f is the principal point (the orthocentre of the three VPs), rx tilts the scene in front of it and moves the horizon off f by R·tan rx. → [02](02-vanishing-points.md#camera-model), [04](04-inverse-problems.md#gridz-camera-vs-a-real-camera)

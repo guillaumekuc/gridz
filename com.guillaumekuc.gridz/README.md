@@ -73,7 +73,7 @@ gridz/                          # repo
 
 The extension generates perspective grids using mathematical calculations based on:
 
-- **Center of Vision (f.x, f.y):** The origin/horizon point of the grid
+- **Center of Vision (f.x, f.y):** The camera's principal point (the horizon passes through it at rx 0)
 - **Field of View (FoV):** The viewing angle (can be specified in degrees or converted from focal length)
 - **Rotations (r.x, r.y, r.z):** 3D rotation angles around X, Y, and Z axes
 - **Vanishing Points:** three vanishing points (Left, Right, Top) calculated from the above parameters; the fourth (Bottom) is never drawn
@@ -88,7 +88,7 @@ The extension generates perspective grids using mathematical calculations based 
 #### Method 2: Perspective Match (Persp. Match Tab)
 - **Guides**: two lines per vanishing point, seeded from the grid in one "guides 3VP [Gridz]" path (or 2VP, 1VP), dragged with Direct Selection; **Live** re-solves after each move (draft rays in the guides path, panel fields updated)
 - Or the slots: vanishing points or guide lines drawn with the pen
-- 3 vanishing points, 2 (left and right: a level camera, the center of vision the horizon point nearest the panel's) or 1 (a one-point view centered on it, FoV and Z kept)
+- 3 vanishing points (center of vision = their orthocentre), 2 (left and right: the center of vision is the panel's, the tilt follows) or 1 (center of vision, FoV and Z kept; rx and ry put the left point on it)
 - Match draws the grid and keeps the guides (hidden) for later edits
 
 #### Method 3: Grab Mode
@@ -317,7 +317,7 @@ Bind the shortcut scripts in `Host/` folder to keyboard shortcuts:
 
 **Center of Vision (f):**
 - Origin of the perspective system
-- Y coordinate defines horizon line height
+- The principal point: the horizon goes through it only at rx 0 (rx moves it by R·tan rx)
 
 **Field of View (FoV):**
 - Conversion formula: `fLength = sensor / (2 * tan(fov.rad/2))`, sensor = canvas extent on the FoV axis × 43.27 mm / canvas diagonal
@@ -406,7 +406,7 @@ New parameter: input in `index.html` → `storeVars()`/`sendVars()` in `model.js
 
 - Requires 72 DPI resolution (auto-set on init)
 - Grid density limited to 32, 48, 72, or 108 rays
-- Perspective match takes 1, 2 or 3 vanishing points; with 3, the center of vision is put on the horizon (not the orthocentre a real pitched camera has, see docs/04)
+- Camera model: the center of vision is the principal point, rx tilts the scene and moves the horizon off it (docs/02); perspective match with 3 vanishing points puts it at their orthocentre
 - Photoshop shows one path at a time: guides and their preview share one path, and Photoshop gives no event for an anchor drag (Live polls every 400 ms)
 - Grab mode only allows moving one point at a time
 

@@ -19,12 +19,11 @@ After it, the horizon axis is the x′ axis and the vertical axis the y′ axis;
 `grabInit()` copies the five anchor points into a `grab [Gridz]` path and switches to the pen tool. On exit, `grab()` compares old and new anchors: exactly one may have moved ("Grab one point at a time"). FoV, and so R, stay fixed. Try it: [grid explorer](interactive/grid-explorer.html), drag any VP. GeoGebra: [04-grab](geogebra/04-grab.ggb).
 
 - **f moved**: new f, nothing else changes; the whole grid translates.
-- **lVP or rVP moved**: rotate the new point back by the current rz, giving $(x', y')$. Signed distance $d = \mathrm{sign}(x')\sqrt{x'^2 + y'^2}$. The point now sits off the old axis by angle $\Delta = \arcsin(y'/d)$, so $r_z \leftarrow r_z + \Delta$ (wrapped to ±180°). Then
-  $$r_y = \arctan(d/R) \;(\text{rVP}) \qquad r_y = \arctan(d/R) + 90° \;(\text{lVP})$$
-  rx is untouched.
-- **tVP or bVP moved**: same with the vertical axis: $d = \mathrm{sign}(y')\sqrt{x'^2 + y'^2}$, $\Delta = \pm\mathrm{sign}(x')\arccos(y'/d)$ (sign flipped by the side of f, since `acos` only returns 0…180°), $r_x = \arctan(d/R)$ (+90° for tVP).
+- **lVP or rVP moved**: rx stays, so the point must stay on the horizon, $h = R\tan r_x$ from f. Rotate the new point back by the current rz, giving $(x', y')$ at distance $L$ from f. Its place along the horizon is $a = \mathrm{sign}(x')\sqrt{L^2 - h^2}$ (0 when the point is nearer than the horizon), and $r_z$ turns by the angle between $(x', y')$ and $(a, h)$. Then
+  $$r_y = \arctan(a\cos r_x/R) \;(\text{rVP}) \qquad r_y = \arctan(a\cos r_x/R) + 90° \;(\text{lVP})$$
+- **tVP moved**: $d = \mathrm{sign}(y')\sqrt{x'^2 + y'^2}$, $\Delta = \pm\mathrm{sign}(x')\arccos(y'/d)$ (sign flipped by the side of f, since `acos` only returns 0…180°), $r_x = \arctan(d/R) + 90°$. The horizon moves with it.
 
-Because R is fixed and $d_l d_r = -R^2$, **the partner VP jumps**: drag lVP closer to f and rVP flies out. That is the model's constraint at work, not a bug. Users who want to move two VPs freely are asking to change FoV, which only perspective match does.
+Because R is fixed and $(V_l - f)\cdot(V_r - f) = -R^2$, **the partner VP jumps**: drag lVP closer to f and rVP flies out. That is the model's constraint at work, not a bug. Users who want to move two VPs freely are asking to change FoV, which only perspective match does.
 
 `arctan` returns (−90°, 90°), so rx from bVP lands in (−90°, 90°) and from tVP in (0°, 180°). Both describe the same grid (period 180°); `nearestHalfTurn()` picks the one closest to the previous value (within ±180°), so the panel number does not jump. **Fixed (was a quirk):** it used to jump by 180°.
 
@@ -32,39 +31,25 @@ Because R is fixed and $d_l d_r = -R^2$, **the partner VP jumps**: drag lVP clos
 
 The user draws paths named `lVP [Gridz]`, `rVP [Gridz]`, `tVP [Gridz]`. `checkValid()` accepts one subpath with one point (the VP itself) or two subpaths of two points (two guide lines). All three must be valid. Try it: [perspective match](interactive/perspective-match.html). GeoGebra: [05-perspective-match](geogebra/05-perspective-match.ggb).
 
-Steps:
+Steps (camera model, `core/solve.js`):
 
-1. **VPs from guides**, `twoLinesCrossPoint()`: lines in slope/offset form $y = m x + b$, crossing at $x = \frac{b_2 - b_1}{m_1 - m_2}$. Vertical guides are special-cased; parallel guides return no point.
-2. **Horizon** = line lVP–rVP, slope $m$. $r_z = \arctan m$, plus or minus 180° when rVP is left of f, so rz covers the full turn.
-3. **f** = foot of the perpendicular from tVP to the horizon: intersection of the horizon with the line through tVP of slope $\tan(\arctan m + 90°)$. f must lie between lVP and rVP (bounding-box test), else both VPs are on the same side and cannot be a left/right pair: "Unable to match user perspective guides".
-4. **R and FoV**: rotate back, then $R = \sqrt{|d_l\,d_r|}$ (the relation from [02](02-vanishing-points.md#distances), solved for R), $\text{FoV} = 2\arctan(\text{canvasUnit}/R)$.
-5. **Angles**: $r_y = \arctan(d_l/R) + 90°$, $r_x = \arctan(d_t/R) + 90°$.
+1. **VPs from guides**, `linesCrossing()`: lines in slope/offset form $y = m x + b$, crossing at $x = \frac{b_2 - b_1}{m_1 - m_2}$. Vertical guides are special-cased; parallel guides return no point.
+2. **f = orthocentre** of lVP, tVP, rVP (`matchCenterOfVision`): the point where $(f - t)\cdot(r - l) = 0$ and $(f - l)\cdot(r - t) = 0$. A real camera only gives acute triangles (f inside it): an obtuse or right one is refused ("cannot come from one camera").
+3. **R** from any pair: $R^2 = -(V_i - f)\cdot(V_j - f)$; $\text{FoV} = 2\arctan(\text{canvasUnit}/R)$.
+4. **Angles** (`cameraFromGrid`): rz along the horizon lVP–rVP (plus or minus 180° when rVP is left of f), then, rotated back: $r_x$ from tVP ($r_x = \arctan(t'_y/R) + 90°$) or from the horizon height ($\arctan(h/R)$) when that is farther (more precise in whole pixels), and $r_y$ from the farther side point, $\arctan(x'\cos r_x / R)$ (+90° for lVP).
 
-Geometrically, step 4 is Thales: the circle on diameter [lVP, rVP] meets the perpendicular through f at the folded eye E, and $|fE| = R$.
+No assumption is made with three VPs: cropping does not move f (it is found from the VPs, not the frame).
 
-**Two vanishing points** (`matchTwoPoints`): lVP and rVP give the horizon and one equation for two unknowns (where f is on it, and R). Gridz assumes a level camera ($r_x = 0$, verticals parallel) and takes f = the horizon point nearest the panel's center of vision (canvas centre by default): $f = l + t\,(r - l)$, $t = \frac{(g - l)\cdot(r - l)}{|r - l|^2}$, refused unless $0 < t < 1$. Then steps 4 and 5 as above.
+**Two vanishing points** (`matchTwoPoints`): lVP and rVP leave f unknown. f is the panel's center of vision (canvas centre by default), as fSpy and Blender's matchers do; it must see the two points at 90° or more (inside the circle on diameter [lVP, rVP]), else it is refused. Then $R^2 = -(l - f)\cdot(r - f)$, rz along the horizon, $r_x = \arctan(h/R)$ from the horizon's height $h$ above or below f (the tilt), and $r_y$ as above: tVP follows.
 
-**One vanishing point** (`matchOnePoint`): one-point perspective, the VP is f ($r_y = 90°$, the left family converges there, the others stay parallel); FoV and $r_z$ come from the panel.
+**One vanishing point** (`matchOnePoint`): the camera stays (f, FoV and rz from the panel); the point is lVP: its height off f gives $r_x = \arctan(y'/R)$, its place along the horizon $r_y = \arctan(x'\cos r_x/R) + 90°$. On f it is a one-point view ($r_x = 0$, $r_y = 90°$).
 
-**Guides**: the panel's Guides button seeds two lines per VP in one path `guides NVP [Gridz]` (N = 1, 2, 3; guide pairs first, left, top, right), from the current grid; a VP at infinity or beyond 6 canvas diagonals gets a default turn ($r_y = 45°$, $r_x = 30°$). Live re-reads them every 400 ms and re-solves when a point moved; Match then replaces the history since Live started with one step, unless a non-path tool was picked meanwhile (Live turns off).
+**Guides**: the panel's Guides button seeds two lines per VP in one path `guides NVP [Gridz]` (N = 1, 2, 3; guide pairs first, left, top, right), from the current grid; a VP at infinity or beyond 6 canvas diagonals gets a default view ($r_y = 45°$, $r_x = 30°$ for 3 VPs, 0 for 2). Live re-reads them every 400 ms and re-solves when a point moved; Match then replaces the history since Live started with one step, unless a non-path tool was picked meanwhile (Live turns off).
 
 ## Fetch from path
 
-`fetchFromPath()` re-derives everything from an existing `Gridz` path (five anchors), so the panel can sync to a document saved earlier. Same steps as perspective match, with f read directly:
-
-- rz from the lVP–rVP slope (quadrant fixed by rVP's side, as above)
-- $R = \sqrt{|d_l d_r|}$, falling back to $\sqrt{|d_t d_b|}$ when the horizontal pair has a VP at infinity (product 0·∞ → NaN), then to canvasUnit
-- $r_y = \arctan(d_l/R) + 90°$, falling back to $\arctan(d_r/R)$; $r_x = \arctan(d_b/R)$, falling back to $\arctan(d_t/R) + 90°$
+`fetchFromPath()` re-derives everything from an existing `Gridz` path (four handles: f, lVP, tVP, rVP), so the panel can sync to a document saved earlier: `cameraFromGrid()`, step 4 above with f read directly. R comes from the nearest usable pair of finite VPs (whole-pixel rounding hurts a far pair most), else from the previous FoV (two VPs at infinity). A VP at infinity is read as its direction. rz keeps the orientation nearest the previous one; with tVP on f (rx ±90°, horizon at infinity) the previous rz stays.
 
 ## Gridz camera vs a real camera
 
-In a real pinhole photo with three finite VPs (three mutually perpendicular directions), the principal point (image of the line of sight) is the **orthocentre** of the VP triangle, and
-
-$$\vec{PV_i} \cdot \vec{PV_j} = -R^2 \quad \text{for every pair } i \ne j$$
-
-Gridz puts lVP, rVP on one line through f and tVP on the perpendicular through f. Then f is the foot of the altitude from tVP, and it is the orthocentre only if one VP is at f or at infinity. So:
-
-- **The grid is valid.** Any acute triangle of VPs is a real three-point perspective, and Gridz draws its fans exactly through the VPs. Perspective match therefore fits a photo perfectly: the three VPs land on the guides.
-- **The reported camera is not the real one.** For a pitched camera with principal point P off the horizon, Gridz finds $f$ = foot F of the altitude and $R_{Gridz} = \sqrt{|FL|\cdot|FR|} = \sqrt{R^2 + |PF|^2} > R$. FoV reads narrower than the lens, and f is on the horizon instead of at the image centre.
-
-For two-point grids (one VP at infinity or at f) the two coincide. For a v2 that exports camera data (3D apps, Krita's assistants, a standalone tool), a true camera model is the fix: yaw/pitch/roll and focal length → rotation matrix → VPs as projections of the three axes, principal point fixed at the canvas centre (or f). The current behaviour can be kept as an "artist mode" since it lets f and the horizon move freely.
+Gridz used to put lVP, rVP on one line through f and tVP on the perpendicular through f (the "artist" model): f was the foot of the altitude from tVP, not the orthocentre, so a pitched photo read with a narrower FoV ($\sqrt{R^2 + |PF|^2}$) and f on the horizon. Since the camera model (2026-11-30, branch `feature/camera-model`), f is the principal point and the orthocentre, rx tilts the scene in front of it, and the reported FoV and f are the lens's own. The grid drawn for a photo is the same as before (it goes through the same three VPs); what changed is the camera read from it and what rx does in the panel.
