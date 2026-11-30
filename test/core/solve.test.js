@@ -135,3 +135,37 @@ test('given two handles moved, when grabbed, then it is refused', () => {
 
   assert.ok(solve.grab(start, before, after).error);
 });
+
+test('given the left and right points of a level camera, when matched with two points, then it is that camera', () => {
+  const drawn = camera({ fov: 60, rx: 0, ry: 40, rz: 10 });
+  const points = geometry.vanishingPoints(drawn, CANVAS_UNIT);
+  const offHorizon = { x: 400 - 50 * Math.sin(geometry.toRadians(10)), y: 600 + 50 * Math.cos(geometry.toRadians(10)) };
+
+  const solved = solve.matchTwoPoints(points, offHorizon, CANVAS_UNIT);
+
+  assert.ok(Math.abs(solved.centerOfVision.x - 400) <= 1 && Math.abs(solved.centerOfVision.y - 600) <= 1,
+    `center of vision ${JSON.stringify(solved.centerOfVision)}`);
+  assertDegrees(solved.fovRadians, 60, 'field of view');
+  assertDegrees(solved.rotation.x, 0, 'rx');
+  assertDegrees(solved.rotation.y, 40, 'ry');
+  assertDegrees(solved.rotation.z, 10, 'rz');
+});
+
+test('given a guess beyond both points, when matched with two points, then it fails', () => {
+  const points = { left: { x: 100, y: 500 }, right: { x: 900, y: 500 } };
+
+  assert.ok(solve.matchTwoPoints(points, { x: 950, y: 400 }, CANVAS_UNIT).error);
+  assert.ok(solve.matchTwoPoints({ left: { x: 100, y: 0 }, right: { x: 100, y: 900 } }, { x: 100, y: 400 }, CANVAS_UNIT).error);
+});
+
+test('given one point, when matched, then it is the center of vision of a one-point view', () => {
+  const previous = camera({ fov: 70, rx: 30, ry: 20, rz: 5 });
+
+  const solved = solve.matchOnePoint({ x: 321.4, y: 222.6 }, previous, CANVAS_UNIT);
+  const points = geometry.vanishingPoints(solved, CANVAS_UNIT);
+
+  assert.deepStrictEqual({ ...solved.centerOfVision }, { x: 321, y: 223 });
+  assert.deepStrictEqual({ ...points.left }, { x: 321, y: 223 });
+  assertDegrees(solved.fovRadians, 70, 'field of view');
+  assertDegrees(solved.rotation.z, 5, 'rz');
+});

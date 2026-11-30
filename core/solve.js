@@ -146,6 +146,63 @@ Gridz.solve = (function () {
     return matchedCamera(withCenterOfVision, canvasUnit);
   }
 
+  // Perspective Match with two vanishing points (left and right): a level
+  // camera, verticals parallel (rx 0). Two points give the horizon, not where
+  // on it the center of vision is: guess is the user's center of vision, and
+  // the center of vision is the horizon point nearest it.
+  function matchTwoPoints(points, guess, canvasUnit) {
+    var along = { x: points.right.x - points.left.x, y: points.right.y - points.left.y };
+    var fraction;
+    var centerOfVision;
+    var rotationZ;
+    var distances;
+    var radius;
+    var safeUnit = geometry.isNearZero(canvasUnit) ? 1 : canvasUnit;
+    if (geometry.isNearZero(along.x)) {
+      return { error: ERRORS.sameX };
+    }
+
+    fraction = ((guess.x - points.left.x) * along.x + (guess.y - points.left.y) * along.y) /
+      (along.x * along.x + along.y * along.y);
+    if (!(fraction > 0 && fraction < 1)) {
+      return { error: ERRORS.outside };
+    }
+
+    centerOfVision = {
+      x: Math.round(points.left.x + fraction * along.x),
+      y: Math.round(points.left.y + fraction * along.y)
+    };
+    rotationZ = geometry.horizonRotation({ centerOfVision: centerOfVision, right: points.right },
+      along.y / along.x);
+    distances = {
+      left: geometry.toCameraFrame(points.left, centerOfVision, rotationZ).x,
+      right: geometry.toCameraFrame(points.right, centerOfVision, rotationZ).x
+    };
+    radius = Math.sqrt(Math.abs(distances.left * distances.right));
+    if (geometry.isNearZero(radius)) {
+      return { error: ERRORS.outside };
+    }
+
+    return {
+      canvasUnit: safeUnit,
+      centerOfVision: centerOfVision,
+      fovRadians: 2 * Math.atan(safeUnit / radius),
+      rotation: { x: 0, y: Math.atan(distances.left / radius) + Math.PI / 2, z: rotationZ }
+    };
+  }
+
+  // Perspective Match with one vanishing point: one-point perspective, the
+  // point is the center of vision (the "left" family converges there, the
+  // others stay parallel). Field of view and rz: previous's (the panel's).
+  function matchOnePoint(point, previous, canvasUnit) {
+    return {
+      canvasUnit: geometry.isNearZero(canvasUnit) ? 1 : canvasUnit,
+      centerOfVision: { x: Math.round(point.x), y: Math.round(point.y) },
+      fovRadians: previous.fovRadians,
+      rotation: { x: 0, y: Math.PI / 2, z: previous.rotation.z }
+    };
+  }
+
   function hasMoved(before, after) {
     return after.x !== before.x || after.y !== before.y;
   }
@@ -244,6 +301,8 @@ Gridz.solve = (function () {
     linesCrossing: linesCrossing,
     matchCenterOfVision: matchCenterOfVision,
     matchCamera: matchCamera,
+    matchTwoPoints: matchTwoPoints,
+    matchOnePoint: matchOnePoint,
     grab: grab
   };
 }());
