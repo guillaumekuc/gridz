@@ -191,31 +191,37 @@
     });
   }
 
+  var STEPS = {
+    preview: 'Gridz: preview',
+    redraw: 'Gridz: redraw',
+    matchPreview: 'Gridz: match preview',
+    match: 'Gridz: match'
+  };
+
   // A value changed in the panel. No grid generated yet: the values only
   // change, Generate draws the grid.
-  // One history state per redraw, not two (delete then add the path): a
-  // scrub redraws many times and would push the painting's undo history out
-  // twice as fast.
+  // One history state per scrub: each draft replaces the previous one, and
+  // the update at mouse release replaces the last draft (inHistoryStep).
   function update() {
     if (!photoshop.hasPath(PATH_NAMES.grid)) {
       return;
     }
 
-    photoshop.inHistoryStep('Gridz: redraw', construct);
+    photoshop.inHistoryStep(STEPS.redraw, construct, STEPS.preview);
   }
 
   // While the user scrubs a value: the same grid with few rays, so each
   // redraw is cheap. The chosen density comes back with the next update().
   // No grid generated yet: nothing to preview, the values only change.
   function draft() {
+    var rayCount = state.rayCount;
     if (!photoshop.hasPath(PATH_NAMES.grid)) {
       return;
     }
 
-    var rayCount = state.rayCount;
     state.rayCount = DRAFT_RAY_COUNT;
     try {
-      update();
+      photoshop.inHistoryStep(STEPS.preview, construct, STEPS.preview);
     } finally {
       state.rayCount = rayCount;
     }
