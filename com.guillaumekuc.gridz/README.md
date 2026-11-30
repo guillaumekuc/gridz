@@ -110,7 +110,7 @@ The grid is created by emitting rays from vanishing points:
 - Grid parameters are stored in the document's path item
 - Panel UI state (locks, visibility) is saved in browser cookies per document
 - Settings persist when switching between documents
-- History: previews and commits. A scrub leaves one "Gridz: redraw" step (each draft replaces the previous one while it is the newest history state, the release replaces the last draft); Live leaves one "Gridz: match preview" per guide move, and Match replaces the last one. A step of the user's on top is never reverted.
+- History: previews and commits. A scrub leaves one "Gridz: redraw" step (each draft replaces the previous one while it is the newest history state, the release replaces the last draft); Live then Match leaves one "Gridz: match" step: Match replaces everything since Live started (previews and guide drags). Picking a tool other than a path or view tool turns Live off (a brush stroke may follow), and Match then only replaces the last preview. A step of the user's on top is never reverted.
 - Crop, canvas size, image size, image rotation (and their undo/redo): the panel's center of vision and FoV follow the new frame, rotations stay (rz turns with an image rotation), the grid is redrawn to the new canvas and printed grids' "Perspective [cvx, cvy, fov, axis]" groups (center of vision in centered %, as the panel shows it) are renamed to match (one history step, "Gridz: follow new frame"). Only the center of vision is read from the moved path (Photoshop turns the ±Infinity points of paths from older versions into NaN when it moves a path; Gridz now stores a vanishing point at infinity as a direction, a bezier handle at the center of vision). Editing the Gridz path by hand is not followed.
 
 ## Key Features
@@ -199,7 +199,7 @@ Adobe CEP communication library (standard Adobe library for CEP extensions).
 #### `Host/gridz.jsx` (built into `Host/hostScript.jsx`)
 The one host global, `Gridz`, called by the panel through `evalScript('Gridz.update()')`:
 - Grid: `receiveVars(vars)`, `setFovAxis(axis)`, `setRayCount(n)`, `getCanvas()`, `construct()`, `update()`, `fetchFromPath()`, `deleteGrid()`, `gridCheck()`
-- Perspective Match: `selectMatchPath('lVP'|'tVP'|'rVP')`, `clearMatchPath(side)`, `deselectMatchPaths()`, `perspectiveMatch()`, `deleteVPs()`; guides: `showGuides(count)`, `seedGuides(count)`, `hideGuides()`, `matchPreview()` (Live)
+- Perspective Match: `selectMatchPath('lVP'|'tVP'|'rVP')`, `clearMatchPath(side)`, `deselectMatchPaths()`, `perspectiveMatch()`, `deleteVPs()`; guides: `showGuides(count)`, `seedGuides(count)`, `hideGuides()`, `liveStart()`, `matchPreview()`, `liveStop()` (Live)
 - Grab: `grabInit()`, `grab()`
 - Tools: `storeTool()`, `selectTool(name)`, `restoreTool()`, `forgetTool()`
 - Other: `printGrid()`, `hideGrid()`, `revealGrid()`, `setResolution()`, `sendDocId()`

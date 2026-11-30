@@ -46,7 +46,7 @@ Geometrically, step 4 is Thales: the circle on diameter [lVP, rVP] meets the per
 
 **One vanishing point** (`matchOnePoint`): one-point perspective, the VP is f ($r_y = 90°$, the left family converges there, the others stay parallel); FoV and $r_z$ come from the panel.
 
-**Guides**: the panel's Guides button seeds two lines per VP in one path `guides NVP [Gridz]` (N = 1, 2, 3; guide pairs first, left, top, right), from the current grid; a VP at infinity or beyond 6 canvas diagonals gets a default turn ($r_y = 45°$, $r_x = 30°$). Live re-reads them every 400 ms and re-solves when a point moved.
+**Guides**: the panel's Guides button seeds two lines per VP in one path `guides NVP [Gridz]` (N = 1, 2, 3; guide pairs first, left, top, right), from the current grid; a VP at infinity or beyond 6 canvas diagonals gets a default turn ($r_y = 45°$, $r_x = 30°$). Live re-reads them every 400 ms and re-solves when a point moved; Match then replaces the history since Live started with one step, unless a non-path tool was picked meanwhile (Live turns off).
 
 ## Fetch from path
 

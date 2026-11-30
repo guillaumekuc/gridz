@@ -22,6 +22,7 @@
     canvasUnit: undefined,
     grabStart: null,
     guidesSignature: '',
+    liveMark: null,
     camera: {
       centerOfVision: { x: undefined, y: undefined },
       fov: { degrees: undefined, radians: undefined, axis: undefined },
@@ -676,6 +677,10 @@
     });
     state.guidesSignature = '';
     showGuidesPath(PATH_NAMES['guides' + count]);
+    // New guides during Live: the old ones are gone, so Match folds from here.
+    if (state.liveMark !== null) {
+      liveStart();
+    }
   }
 
   // Guides button: the guides there are for count vanishing points, shown,
@@ -697,6 +702,35 @@
     }
   }
 
+  // Tools that only move the guides or the view: while Live keeps one of
+  // them, the history after Live started holds Gridz previews and path edits
+  // only, and Match folds it all into one step.
+  var LIVE_TOOLS = {
+    directSelectTool: true,
+    pathComponentSelectTool: true,
+    penTool: true,
+    freeformPenTool: true,
+    curvaturePenTool: true,
+    addKnotTool: true,
+    deleteKnotTool: true,
+    convertKnotTool: true,
+    handTool: true,
+    zoomTool: true,
+    rotateTool: true
+  };
+  var LIVE_STOPPED = 'stopped:Live off: another tool was picked, ' +
+    'the previews stay in the history';
+
+  // Live on (after the guides are shown): the history from here on folds
+  // into Match's one step.
+  function liveStart() {
+    state.liveMark = app.documents.length == 0 ? null : photoshop.historyMark();
+  }
+
+  function liveStop() {
+    state.liveMark = null;
+  }
+
   // Live: the panel calls it every few hundred ms. Guides moved since the
   // last call (Photoshop updates them at mouse release): the camera is
   // solved and the guides path redrawn with draft rays, as a preview step
@@ -711,6 +745,10 @@
       return '';
     }
 
+    if (state.liveMark !== null && !LIVE_TOOLS[photoshop.currentTool()]) {
+      liveStop();
+      return LIVE_STOPPED;
+    }
     guides = guidesPath();
     if (guides === null) {
       return '';
@@ -744,11 +782,15 @@
 
   // Match: from the guides if there are some, else from the slots drawn
   // with the pen. The grid is drawn and the guides kept (lines only,
-  // hidden, for later edits) in one step, replacing the last live preview.
+  // hidden, for later edits) in one step. After Live, that step replaces
+  // everything since Live started (previews and guide drags); else the last
+  // live preview.
   function perspectiveMatch() {
     var guides = guidesPath();
     var source = guides === null ? slotPoints() : readGuides(guides);
+    var mark = state.liveMark;
     var solved;
+    liveStop();
     if (source.error) {
       alert(source.error);
       return;
@@ -769,7 +811,7 @@
         drawGuides(guides.name, source.lines);
       }
       construct();
-    }, STEPS.matchPreview);
+    }, STEPS.matchPreview, mark);
     if (guides !== null) {
       state.guidesSignature = guidesSignature(guides);
       photoshop.deselectPath(guides.name);
@@ -941,6 +983,8 @@
   api.showGuides = showGuides;
   api.hideGuides = hideGuides;
   api.matchPreview = matchPreview;
+  api.liveStart = liveStart;
+  api.liveStop = liveStop;
   api.grabInit = grabInit;
   api.grab = grab;
   api.gridCheck = gridCheck;

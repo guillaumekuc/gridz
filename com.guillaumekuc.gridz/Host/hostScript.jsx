@@ -1514,17 +1514,46 @@ Gridz.photoshop = (function () {
       { name: stepName, documentId: document.id, count: document.historyStates.length } : null;
   }
 
+  // The newest history state now, to fold everything after it into one step
+  // later (inHistoryStep's mark). null without a history.
+  function historyMark() {
+    var document = app.activeDocument;
+    var states = document.historyStates;
+    if (!states || states.length === 0) {
+      return null;
+    }
+
+    return { documentId: document.id, count: states.length, name: states[states.length - 1].name };
+  }
+
+  // The mark is still in this document's history, nothing is undone, and
+  // something came after it.
+  function canFoldSince(document, mark) {
+    var states = document.historyStates;
+    if (!mark || !states || mark.documentId !== document.id || states.length <= mark.count) {
+      return false;
+    }
+
+    return states[mark.count - 1].name === mark.name &&
+      document.activeHistoryState === states[states.length - 1];
+  }
+
   // work as one history state named stepName (one Undo reverts it all).
   // replacedName: a Gridz step this one replaces when it is the newest (see
-  // revertOwnStep).
-  function inHistoryStep(stepName, work, replacedName) {
+  // revertOwnStep). mark (historyMark): every state after it is replaced
+  // instead, when the caller knows they are all its own or path edits.
+  function inHistoryStep(stepName, work, replacedName, mark) {
     var document = app.activeDocument;
     if (typeof document.suspendHistory !== 'function') {
       work();
       return;
     }
 
-    revertOwnStep(document, replacedName);
+    if (canFoldSince(document, mark)) {
+      document.activeHistoryState = document.historyStates[mark.count - 1];
+    } else {
+      revertOwnStep(document, replacedName);
+    }
     pendingWork = work;
     document.suspendHistory(stepName, 'Gridz.photoshop.runPendingWork()');
     rememberStep(document, stepName);
@@ -1548,6 +1577,7 @@ Gridz.photoshop = (function () {
     renameGroups: renameGroups,
     runPendingWork: runPendingWork,
     inHistoryStep: inHistoryStep,
+    historyMark: historyMark,
     eventIds: eventIds,
     drawPath: drawPath,
     handleLists: handleLists,
@@ -1586,6 +1616,7 @@ Gridz.photoshop = (function () {
     canvasUnit: undefined,
     grabStart: null,
     guidesSignature: '',
+    liveMark: null,
     camera: {
       centerOfVision: { x: undefined, y: undefined },
       fov: { degrees: undefined, radians: undefined, axis: undefined },
@@ -2240,6 +2271,10 @@ Gridz.photoshop = (function () {
     });
     state.guidesSignature = '';
     showGuidesPath(PATH_NAMES['guides' + count]);
+    // New guides during Live: the old ones are gone, so Match folds from here.
+    if (state.liveMark !== null) {
+      liveStart();
+    }
   }
 
   // Guides button: the guides there are for count vanishing points, shown,
@@ -2261,6 +2296,35 @@ Gridz.photoshop = (function () {
     }
   }
 
+  // Tools that only move the guides or the view: while Live keeps one of
+  // them, the history after Live started holds Gridz previews and path edits
+  // only, and Match folds it all into one step.
+  var LIVE_TOOLS = {
+    directSelectTool: true,
+    pathComponentSelectTool: true,
+    penTool: true,
+    freeformPenTool: true,
+    curvaturePenTool: true,
+    addKnotTool: true,
+    deleteKnotTool: true,
+    convertKnotTool: true,
+    handTool: true,
+    zoomTool: true,
+    rotateTool: true
+  };
+  var LIVE_STOPPED = 'stopped:Live off: another tool was picked, ' +
+    'the previews stay in the history';
+
+  // Live on (after the guides are shown): the history from here on folds
+  // into Match's one step.
+  function liveStart() {
+    state.liveMark = app.documents.length == 0 ? null : photoshop.historyMark();
+  }
+
+  function liveStop() {
+    state.liveMark = null;
+  }
+
   // Live: the panel calls it every few hundred ms. Guides moved since the
   // last call (Photoshop updates them at mouse release): the camera is
   // solved and the guides path redrawn with draft rays, as a preview step
@@ -2275,6 +2339,10 @@ Gridz.photoshop = (function () {
       return '';
     }
 
+    if (state.liveMark !== null && !LIVE_TOOLS[photoshop.currentTool()]) {
+      liveStop();
+      return LIVE_STOPPED;
+    }
     guides = guidesPath();
     if (guides === null) {
       return '';
@@ -2308,11 +2376,15 @@ Gridz.photoshop = (function () {
 
   // Match: from the guides if there are some, else from the slots drawn
   // with the pen. The grid is drawn and the guides kept (lines only,
-  // hidden, for later edits) in one step, replacing the last live preview.
+  // hidden, for later edits) in one step. After Live, that step replaces
+  // everything since Live started (previews and guide drags); else the last
+  // live preview.
   function perspectiveMatch() {
     var guides = guidesPath();
     var source = guides === null ? slotPoints() : readGuides(guides);
+    var mark = state.liveMark;
     var solved;
+    liveStop();
     if (source.error) {
       alert(source.error);
       return;
@@ -2333,7 +2405,7 @@ Gridz.photoshop = (function () {
         drawGuides(guides.name, source.lines);
       }
       construct();
-    }, STEPS.matchPreview);
+    }, STEPS.matchPreview, mark);
     if (guides !== null) {
       state.guidesSignature = guidesSignature(guides);
       photoshop.deselectPath(guides.name);
@@ -2505,6 +2577,8 @@ Gridz.photoshop = (function () {
   api.showGuides = showGuides;
   api.hideGuides = hideGuides;
   api.matchPreview = matchPreview;
+  api.liveStart = liveStart;
+  api.liveStop = liveStop;
   api.grabInit = grabInit;
   api.grab = grab;
   api.gridCheck = gridCheck;
