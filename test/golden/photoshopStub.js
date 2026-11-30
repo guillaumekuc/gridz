@@ -126,7 +126,12 @@ function createActionManagerStub(app) {
     DialogModes: { NO: 'no' },
     charIDToTypeID: toTypeId,
     stringIDToTypeID: toTypeId,
+    typeIDToStringID: toTypeId,
     executeAction() {},
+    // The current tool: always the brush here.
+    executeActionGet() {
+      return { getEnumerationType: () => 'paintbrushTool' };
+    },
   };
 }
 

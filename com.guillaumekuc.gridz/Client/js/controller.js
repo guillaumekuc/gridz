@@ -38,6 +38,9 @@ var GridzPanel = GridzPanel || {};
     item.addEventListener('fire', model.update);
   });
   listen('#match', 'click', model.perspMatch);
+  listen('#vpCount', 'click', model.cycleMatchCount);
+  listen('#guides', 'click', model.showGuides);
+  listen('#live', 'click', model.toggleLive);
   // Slots are drawn with the pen in Photoshop: their state is read again
   // when the Persp. Match tab opens and when the mouse comes back to the panel.
   listen('#perspMatchBtn', 'click', model.showFilledMatchSlots);

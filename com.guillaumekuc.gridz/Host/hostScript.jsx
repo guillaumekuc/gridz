@@ -826,6 +826,63 @@ Gridz.solve = (function () {
     return matchedCamera(withCenterOfVision, canvasUnit);
   }
 
+  // Perspective Match with two vanishing points (left and right): a level
+  // camera, verticals parallel (rx 0). Two points give the horizon, not where
+  // on it the center of vision is: guess is the user's center of vision, and
+  // the center of vision is the horizon point nearest it.
+  function matchTwoPoints(points, guess, canvasUnit) {
+    var along = { x: points.right.x - points.left.x, y: points.right.y - points.left.y };
+    var fraction;
+    var centerOfVision;
+    var rotationZ;
+    var distances;
+    var radius;
+    var safeUnit = geometry.isNearZero(canvasUnit) ? 1 : canvasUnit;
+    if (geometry.isNearZero(along.x)) {
+      return { error: ERRORS.sameX };
+    }
+
+    fraction = ((guess.x - points.left.x) * along.x + (guess.y - points.left.y) * along.y) /
+      (along.x * along.x + along.y * along.y);
+    if (!(fraction > 0 && fraction < 1)) {
+      return { error: ERRORS.outside };
+    }
+
+    centerOfVision = {
+      x: Math.round(points.left.x + fraction * along.x),
+      y: Math.round(points.left.y + fraction * along.y)
+    };
+    rotationZ = geometry.horizonRotation({ centerOfVision: centerOfVision, right: points.right },
+      along.y / along.x);
+    distances = {
+      left: geometry.toCameraFrame(points.left, centerOfVision, rotationZ).x,
+      right: geometry.toCameraFrame(points.right, centerOfVision, rotationZ).x
+    };
+    radius = Math.sqrt(Math.abs(distances.left * distances.right));
+    if (geometry.isNearZero(radius)) {
+      return { error: ERRORS.outside };
+    }
+
+    return {
+      canvasUnit: safeUnit,
+      centerOfVision: centerOfVision,
+      fovRadians: 2 * Math.atan(safeUnit / radius),
+      rotation: { x: 0, y: Math.atan(distances.left / radius) + Math.PI / 2, z: rotationZ }
+    };
+  }
+
+  // Perspective Match with one vanishing point: one-point perspective, the
+  // point is the center of vision (the "left" family converges there, the
+  // others stay parallel). Field of view and rz: previous's (the panel's).
+  function matchOnePoint(point, previous, canvasUnit) {
+    return {
+      canvasUnit: geometry.isNearZero(canvasUnit) ? 1 : canvasUnit,
+      centerOfVision: { x: Math.round(point.x), y: Math.round(point.y) },
+      fovRadians: previous.fovRadians,
+      rotation: { x: 0, y: Math.PI / 2, z: previous.rotation.z }
+    };
+  }
+
   function hasMoved(before, after) {
     return after.x !== before.x || after.y !== before.y;
   }
@@ -924,6 +981,8 @@ Gridz.solve = (function () {
     linesCrossing: linesCrossing,
     matchCenterOfVision: matchCenterOfVision,
     matchCamera: matchCamera,
+    matchTwoPoints: matchTwoPoints,
+    matchOnePoint: matchOnePoint,
     grab: grab
   };
 }());
@@ -942,7 +1001,12 @@ Gridz.photoshop = (function () {
     tVP: 'tVP [' + GRID_NAME + ']',
     rVP: 'rVP [' + GRID_NAME + ']',
     // Left over from older versions (VP cycles): deleted, never drawn.
-    bVP: 'bVP [' + GRID_NAME + ']'
+    bVP: 'bVP [' + GRID_NAME + ']',
+    // Perspective Match guides, by vanishing point count: the count is in
+    // the name, so it survives a panel reload.
+    guides1: 'guides 1VP [' + GRID_NAME + ']',
+    guides2: 'guides 2VP [' + GRID_NAME + ']',
+    guides3: 'guides 3VP [' + GRID_NAME + ']'
   };
   var HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
   var PRINT_LAYER_OPACITY = 30;
@@ -1104,6 +1168,33 @@ Gridz.photoshop = (function () {
         [anchorAt(subPaths[1], 0), anchorAt(subPaths[1], 1)]
       ]
     };
+  }
+
+  // The first count sub paths, each as its list of anchors ({x, y}), or
+  // null when the path is missing or shorter.
+  function readSubPaths(name, count) {
+    var subPaths;
+    var lists = [];
+    var subPathIndex;
+    var pointIndex;
+    var points;
+    try {
+      subPaths = documentPaths().getByName(name).subPathItems;
+    } catch (missing) {
+      return null;
+    }
+    if (subPaths.length < count) {
+      return null;
+    }
+    for (subPathIndex = 0; subPathIndex < count; subPathIndex++) {
+      points = [];
+      for (pointIndex = 0; pointIndex < subPaths[subPathIndex].pathPoints.length; pointIndex++) {
+        points.push(anchorAt(subPaths[subPathIndex], pointIndex));
+      }
+      lists.push(points);
+    }
+
+    return lists;
   }
 
   function hasPath(name) {
@@ -1390,16 +1481,53 @@ Gridz.photoshop = (function () {
     work();
   }
 
+  // The history state Gridz added last: its name, document and the state
+  // count right after it, to tell whether it is still the newest one.
+  var lastStep = null;
+
+  // stepName is the newest history state, the one Gridz added, and the
+  // document shows it (not undone): nothing happened since.
+  function isOwnNewestStep(document, stepName) {
+    var states = document.historyStates;
+    if (lastStep === null || !states || lastStep.name !== stepName ||
+      lastStep.documentId !== document.id || states.length !== lastStep.count || states.length < 2) {
+      return false;
+    }
+
+    return states[states.length - 1].name === stepName &&
+      document.activeHistoryState.name === stepName;
+  }
+
+  // Previews and commits: a preview's step replaces the previous preview
+  // while it is still the newest state, and the commit replaces the last
+  // preview, so a scrub or a live match leaves one step, not one per redraw.
+  // Anything else on top (a user's step, an undo) is never reverted.
+  function revertOwnStep(document, replacedName) {
+    var states = document.historyStates;
+    if (replacedName && isOwnNewestStep(document, replacedName)) {
+      document.activeHistoryState = states[states.length - 2];
+    }
+  }
+
+  function rememberStep(document, stepName) {
+    lastStep = document.historyStates ?
+      { name: stepName, documentId: document.id, count: document.historyStates.length } : null;
+  }
+
   // work as one history state named stepName (one Undo reverts it all).
-  function inHistoryStep(stepName, work) {
+  // replacedName: a Gridz step this one replaces when it is the newest (see
+  // revertOwnStep).
+  function inHistoryStep(stepName, work, replacedName) {
     var document = app.activeDocument;
     if (typeof document.suspendHistory !== 'function') {
       work();
       return;
     }
 
+    revertOwnStep(document, replacedName);
     pendingWork = work;
     document.suspendHistory(stepName, 'Gridz.photoshop.runPendingWork()');
+    rememberStep(document, stepName);
   }
 
   // Event ids the panel registers to hear frame changes, as "kind:id,...".
@@ -1425,6 +1553,7 @@ Gridz.photoshop = (function () {
     handleLists: handleLists,
     readHandles: readHandles,
     readMatchPath: readMatchPath,
+    readSubPaths: readSubPaths,
     hasPath: hasPath,
     removePath: removePath,
     removePathIfAny: removePathIfAny,
@@ -1456,6 +1585,7 @@ Gridz.photoshop = (function () {
     canvas: { width: undefined, height: undefined },
     canvasUnit: undefined,
     grabStart: null,
+    guidesSignature: '',
     camera: {
       centerOfVision: { x: undefined, y: undefined },
       fov: { degrees: undefined, radians: undefined, axis: undefined },
@@ -1626,31 +1756,38 @@ Gridz.photoshop = (function () {
     });
   }
 
+  var STEPS = {
+    preview: 'Gridz: preview',
+    redraw: 'Gridz: redraw',
+    matchPreview: 'Gridz: match preview',
+    match: 'Gridz: match',
+    guides: 'Gridz: guides'
+  };
+
   // A value changed in the panel. No grid generated yet: the values only
   // change, Generate draws the grid.
-  // One history state per redraw, not two (delete then add the path): a
-  // scrub redraws many times and would push the painting's undo history out
-  // twice as fast.
+  // One history state per scrub: each draft replaces the previous one, and
+  // the update at mouse release replaces the last draft (inHistoryStep).
   function update() {
     if (!photoshop.hasPath(PATH_NAMES.grid)) {
       return;
     }
 
-    photoshop.inHistoryStep('Gridz: redraw', construct);
+    photoshop.inHistoryStep(STEPS.redraw, construct, STEPS.preview);
   }
 
   // While the user scrubs a value: the same grid with few rays, so each
   // redraw is cheap. The chosen density comes back with the next update().
   // No grid generated yet: nothing to preview, the values only change.
   function draft() {
+    var rayCount = state.rayCount;
     if (!photoshop.hasPath(PATH_NAMES.grid)) {
       return;
     }
 
-    var rayCount = state.rayCount;
     state.rayCount = DRAFT_RAY_COUNT;
     try {
-      update();
+      photoshop.inHistoryStep(STEPS.preview, construct, STEPS.preview);
     } finally {
       state.rayCount = rayCount;
     }
@@ -1816,42 +1953,391 @@ Gridz.photoshop = (function () {
     return cameraValues().join(',');
   }
 
-  // Each side: a point the user drew, or where their two lines cross.
-  function matchPoints() {
-    var points = {};
-    var sideIndex;
-    var drawn;
-    for (sideIndex = 0; sideIndex < MATCH_SIDES.length; sideIndex++) {
-      drawn = photoshop.readMatchPath(PATH_NAMES[MATCH_SIDES[sideIndex]]);
-      if (drawn === null) {
-        return null;
-      }
-      points[MATCH_SIDES[sideIndex]] = drawn.point ||
-        solve.linesCrossing(drawn.lines[0], drawn.lines[1]);
-    }
+  // Perspective Match takes 1, 2 or 3 vanishing points: the sides each
+  // count uses (one point: the left family, converging at the center of vision).
+  var MATCH_SIDES_BY_COUNT = { 1: ['left'], 2: ['left', 'right'], 3: ['left', 'top', 'right'] };
+  var SLOT_BY_SIDE = { left: 'lVP', top: 'tVP', right: 'rVP' };
+  var ERRORS = {
+    slots: 'Fill one slot, left and right (2 vanishing points), or all three',
+    guides: 'The guides path has lost a guide line: delete the guides and press Guides again',
+    parallel: 'Two guide lines are parallel: they meet at no vanishing point'
+  };
+  // Guides seeded around the canvas center, as fractions of its short side:
+  // each pair's distance from the center, the gap between its two lines,
+  // half a line's length, and how near the center a point is seeded below.
+  var GUIDE_LAYOUT = { distance: 0.28, gap: 0.08, halfLength: 0.12, nearCenter: 0.4 };
+  // A vanishing point farther than this many canvas diagonals cannot be
+  // seeded with guides that visibly converge: a default turn is used.
+  var SEED_MAX_DIAGONALS = 6;
+  var SEED_DEGREES = { y: 45, x: 30 };
+  var SEED_FOV_DEGREES = 60;
 
-    return { left: points.lVP, top: points.tVP, right: points.rVP };
+  // Where two guide lines cross; parallel ones meet nowhere: null.
+  function crossingOf(lines) {
+    var crossing = solve.linesCrossing(lines[0], lines[1]);
+
+    return crossing.x === undefined || !isFinite(crossing.x) || !isFinite(crossing.y) ?
+      null : crossing;
   }
 
-  function perspectiveMatch() {
-    var points = matchPoints();
+  // Each side: a point the user drew, or where their two lines cross; the
+  // count is how many slots are filled (left and right for two, any one).
+  function slotPoints() {
+    var points = {};
+    var sides = [];
+    var sideNames = ['left', 'top', 'right'];
+    var sideIndex;
+    var drawn;
+    var point;
+    for (sideIndex = 0; sideIndex < sideNames.length; sideIndex++) {
+      drawn = photoshop.readMatchPath(PATH_NAMES[SLOT_BY_SIDE[sideNames[sideIndex]]]);
+      point = drawn === null ? undefined : drawn.point || crossingOf(drawn.lines);
+      if (point === null) {
+        return { error: ERRORS.parallel };
+      }
+      if (point !== undefined) {
+        points[sideNames[sideIndex]] = point;
+        sides.push(sideNames[sideIndex]);
+      }
+    }
+    if (sides.length === 1) {
+      return { count: 1, points: { left: points[sides[0]] } };
+    }
+    if (sides.length === 3 || (sides.length === 2 && points.top === undefined)) {
+      return { count: sides.length, points: points };
+    }
+
+    return { error: ERRORS.slots };
+  }
+
+  // The guides path there is, as { name, count }, or null.
+  function guidesPath() {
+    var count;
+    for (count = 3; count >= 1; count--) {
+      if (photoshop.hasPath(PATH_NAMES['guides' + count])) {
+        return { name: PATH_NAMES['guides' + count], count: count };
+      }
+    }
+
+    return null;
+  }
+
+  // The guide lines (two per vanishing point: left, top, right) and where
+  // each pair crosses.
+  function readGuides(guides) {
+    var sides = MATCH_SIDES_BY_COUNT[guides.count];
+    var lists = photoshop.readSubPaths(guides.name, 2 * sides.length);
+    var points = {};
+    var sideIndex;
+    var listIndex;
+    if (lists === null) {
+      return { error: ERRORS.guides };
+    }
+    for (listIndex = 0; listIndex < lists.length; listIndex++) {
+      if (lists[listIndex].length !== 2) {
+        return { error: ERRORS.guides };
+      }
+    }
+    for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
+      points[sides[sideIndex]] = crossingOf([lists[2 * sideIndex], lists[2 * sideIndex + 1]]);
+      if (points[sides[sideIndex]] === null) {
+        return { error: ERRORS.parallel };
+      }
+    }
+
+    return { count: guides.count, points: points, lines: lists };
+  }
+
+  // The camera from 1, 2 or 3 vanishing points, or { error }. Two points
+  // need a guess of the center of vision: the panel's, else the canvas center.
+  function solvedMatch(source) {
+    var points = source.points;
     var centerOfVision;
-    if (points === null) {
-      alert('Invalid pathItems');
+    var guess = state.camera.centerOfVision;
+    if (source.count === 3) {
+      centerOfVision = solve.matchCenterOfVision(points);
+      return centerOfVision.error ? centerOfVision :
+        solve.matchCamera(points, centerOfVision, state.canvasUnit);
+    }
+    if (!guess || !isFinitePoint(guess)) {
+      guess = { x: state.canvas.width / 2, y: state.canvas.height / 2 };
+    }
+    if (source.count === 2) {
+      return solve.matchTwoPoints(points, guess, state.canvasUnit);
+    }
+
+    return solve.matchOnePoint(points.left, coreCamera(), state.canvasUnit);
+  }
+
+  function segmentLists(lines) {
+    var lists = [];
+    var lineIndex;
+    for (lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+      lists.push([[lines[lineIndex][0].x, lines[lineIndex][0].y],
+        [lines[lineIndex][1].x, lines[lineIndex][1].y]]);
+    }
+
+    return lists;
+  }
+
+  // The grid's rays without its four handles (one-point sub paths).
+  function rayLists(rayCount) {
+    var kept = state.rayCount;
+    state.rayCount = rayCount;
+    try {
+      return gridPointLists().slice(4);
+    } finally {
+      state.rayCount = kept;
+    }
+  }
+
+  function drawGuides(name, lines, rays) {
+    photoshop.removePathIfAny(name);
+    photoshop.withPixelUnits(function () {
+      photoshop.drawPath(name, segmentLists(lines).concat(rays || []));
+    });
+  }
+
+  function guidesSignature(guides) {
+    var lists = photoshop.readSubPaths(guides.name, 2 * MATCH_SIDES_BY_COUNT[guides.count].length);
+    var parts = [guides.count];
+    var listIndex;
+    var pointIndex;
+    if (lists === null) {
+      return 'broken';
+    }
+    for (listIndex = 0; listIndex < lists.length; listIndex++) {
+      for (pointIndex = 0; pointIndex < lists[listIndex].length; pointIndex++) {
+        parts.push(Math.round(lists[listIndex][pointIndex].x), Math.round(lists[listIndex][pointIndex].y));
+      }
+    }
+
+    return parts.join(',');
+  }
+
+  function unitVector(vector) {
+    var length = Math.sqrt(vector.x * vector.x + vector.y * vector.y);
+
+    return length === 0 ? { x: 1, y: 0 } : { x: vector.x / length, y: vector.y / length };
+  }
+
+  function offsetBy(point, direction, length) {
+    return { x: point.x + direction.x * length, y: point.y + direction.y * length };
+  }
+
+  // Two short lines converging at point, around the canvas center on its
+  // side (below the point when it is near the center): each pair in its own
+  // area, so left, top and right guides never cross.
+  function guidePair(point, canvas) {
+    var shortSide = Math.min(canvas.width, canvas.height);
+    var center = { x: canvas.width / 2, y: canvas.height / 2 };
+    var toPoint = { x: point.x - center.x, y: point.y - center.y };
+    var isNearCenter = Math.sqrt(toPoint.x * toPoint.x + toPoint.y * toPoint.y) <
+      GUIDE_LAYOUT.nearCenter * shortSide;
+    var area = isNearCenter ?
+      offsetBy(point, { x: 0, y: 1 }, GUIDE_LAYOUT.distance * shortSide) :
+      offsetBy(center, unitVector(toPoint), GUIDE_LAYOUT.distance * shortSide);
+    var across = unitVector({ x: area.y - point.y, y: point.x - area.x });
+    var lines = [];
+    var sign;
+    var through;
+    var along;
+    for (sign = -1; sign <= 1; sign += 2) {
+      through = offsetBy(area, across, sign * GUIDE_LAYOUT.gap * shortSide);
+      along = unitVector({ x: point.x - through.x, y: point.y - through.y });
+      lines.push([
+        offsetBy(through, along, -GUIDE_LAYOUT.halfLength * shortSide),
+        offsetBy(through, along, GUIDE_LAYOUT.halfLength * shortSide)
+      ]);
+    }
+
+    return lines;
+  }
+
+  function isSeedable(point, canvas) {
+    var diagonal = Math.sqrt(canvas.width * canvas.width + canvas.height * canvas.height);
+
+    return isFinitePoint(point) &&
+      Math.abs(point.x - canvas.width / 2) < SEED_MAX_DIAGONALS * diagonal &&
+      Math.abs(point.y - canvas.height / 2) < SEED_MAX_DIAGONALS * diagonal;
+  }
+
+  // The camera the guides are seeded from: the current one (the grid's, or
+  // the panel's values), with a default turn for a vanishing point at
+  // infinity or too far to converge visibly.
+  function seedCamera(count, canvas) {
+    var camera = coreCamera();
+    var points;
+    if (!(camera.fovRadians > 0) || !camera.centerOfVision || !isFinitePoint(camera.centerOfVision)) {
+      camera = {
+        centerOfVision: { x: canvas.width / 2, y: canvas.height / 2 },
+        fovRadians: geometry.toRadians(SEED_FOV_DEGREES),
+        rotation: { x: 0, y: 0, z: 0 }
+      };
+    }
+    points = geometry.vanishingPoints(camera, state.canvasUnit);
+    if (count > 1 && !(isSeedable(points.left, canvas) && isSeedable(points.right, canvas))) {
+      camera.rotation.y = geometry.toRadians(SEED_DEGREES.y);
+    }
+    if (count === 3 && !isSeedable(points.top, canvas)) {
+      camera.rotation.x = geometry.toRadians(SEED_DEGREES.x);
+    }
+
+    return camera;
+  }
+
+  function removeGuidesPaths() {
+    var count;
+    for (count = 1; count <= 3; count++) {
+      photoshop.removePathIfAny(PATH_NAMES['guides' + count]);
+    }
+  }
+
+  // The user's tool is kept for restoreTool, unless it is already Direct
+  // Selection (Guides pressed again).
+  function showGuidesPath(name) {
+    var tool = photoshop.currentTool();
+    photoshop.selectPath(name);
+    if (tool === 'directSelectTool') {
       return;
     }
 
-    centerOfVision = solve.matchCenterOfVision(points);
-    if (centerOfVision.error) {
-      alert(centerOfVision.error);
+    state.storedTool = state.storedTool || tool;
+    photoshop.selectTool('directSelectTool');
+  }
+
+  // New guides for count vanishing points, seeded from the current grid (a
+  // default view where it cannot be), in one "guides NVP [Gridz]" path that
+  // replaces any other; shown, with Direct Selection to drag their anchors.
+  function seedGuides(count) {
+    var sides = MATCH_SIDES_BY_COUNT[count];
+    var canvas;
+    var camera;
+    var points;
+    var lines = [];
+    var sideIndex;
+    if (!sides || app.documents.length == 0) {
+      return;
+    }
+
+    canvas = photoshop.canvasSize();
+    state.canvas = canvas;
+    refreshCanvasUnit();
+    if (!state.canvasUnit) {
+      state.canvasUnit = canvas.width / 2;
+    }
+    camera = seedCamera(count, canvas);
+    points = geometry.vanishingPoints(camera, state.canvasUnit);
+    if (count === 1) {
+      points.left = camera.centerOfVision;
+    }
+    for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
+      lines = lines.concat(guidePair(points[sides[sideIndex]], canvas));
+    }
+    photoshop.inHistoryStep(STEPS.guides, function () {
+      removeGuidesPaths();
+      drawGuides(PATH_NAMES['guides' + count], lines);
+    });
+    state.guidesSignature = '';
+    showGuidesPath(PATH_NAMES['guides' + count]);
+  }
+
+  // Guides button: the guides there are for count vanishing points, shown,
+  // or new ones.
+  function showGuides(count) {
+    var guides = guidesPath();
+    if (guides === null || guides.count !== count) {
+      seedGuides(count);
+      return;
+    }
+
+    showGuidesPath(guides.name);
+  }
+
+  function hideGuides() {
+    var guides = guidesPath();
+    if (guides !== null) {
+      photoshop.deselectPath(guides.name);
+    }
+  }
+
+  // Live: the panel calls it every few hundred ms. Guides moved since the
+  // last call (Photoshop updates them at mouse release): the camera is
+  // solved and the guides path redrawn with draft rays, as a preview step
+  // the next preview or Match replaces. Returns '' when nothing moved,
+  // 'error:message', or the camera values for the panel.
+  function matchPreview() {
+    var guides;
+    var signature;
+    var read;
+    var solved;
+    if (app.documents.length == 0) {
+      return '';
+    }
+
+    guides = guidesPath();
+    if (guides === null) {
+      return '';
+    }
+    signature = guidesSignature(guides);
+    if (signature === state.guidesSignature) {
+      return '';
+    }
+
+    state.guidesSignature = signature;
+    read = readGuides(guides);
+    if (read.error) {
+      return 'error:' + read.error;
+    }
+    state.canvas = photoshop.canvasSize();
+    refreshCanvasUnit();
+    solved = solvedMatch(read);
+    if (solved.error) {
+      return 'error:' + solved.error;
+    }
+
+    applySolvedCamera(solved);
+    photoshop.inHistoryStep(STEPS.matchPreview, function () {
+      drawGuides(guides.name, read.lines, rayLists(DRAFT_RAY_COUNT));
+    }, STEPS.matchPreview);
+    showGuidesPath(guides.name);
+    state.guidesSignature = guidesSignature(guides);
+
+    return cameraValues().join(',');
+  }
+
+  // Match: from the guides if there are some, else from the slots drawn
+  // with the pen. The grid is drawn and the guides kept (lines only,
+  // hidden, for later edits) in one step, replacing the last live preview.
+  function perspectiveMatch() {
+    var guides = guidesPath();
+    var source = guides === null ? slotPoints() : readGuides(guides);
+    var solved;
+    if (source.error) {
+      alert(source.error);
       return;
     }
 
     getCanvas();
     refreshCanvasUnit();
-    applySolvedCamera(solve.matchCamera(points, centerOfVision, state.canvasUnit));
+    solved = solvedMatch(source);
+    if (solved.error) {
+      alert(solved.error);
+      return;
+    }
+
+    applySolvedCamera(solved);
     sendCamera();
-    construct();
+    photoshop.inHistoryStep(STEPS.match, function () {
+      if (guides !== null) {
+        drawGuides(guides.name, source.lines);
+      }
+      construct();
+    }, STEPS.matchPreview);
+    if (guides !== null) {
+      state.guidesSignature = guidesSignature(guides);
+      photoshop.deselectPath(guides.name);
+    }
   }
 
   function grabInit() {
@@ -1928,6 +2414,7 @@ Gridz.photoshop = (function () {
     photoshop.removePathIfAny(PATH_NAMES.tVP);
     photoshop.removePathIfAny(PATH_NAMES.rVP);
     photoshop.removePathIfAny(PATH_NAMES.bVP);
+    removeGuidesPaths();
   }
 
   // Grids of one camera share a group: "Perspective [cvx, cvy, fov, axis]".
@@ -1974,6 +2461,9 @@ Gridz.photoshop = (function () {
         filled.push(MATCH_SIDES[sideIndex]);
       }
     }
+    if (guidesPath() !== null) {
+      filled.push('guides');
+    }
 
     return filled.join(',');
   }
@@ -2011,6 +2501,10 @@ Gridz.photoshop = (function () {
   api.frameEventIds = frameEventIds;
   api.reframe = reframe;
   api.perspectiveMatch = perspectiveMatch;
+  api.seedGuides = seedGuides;
+  api.showGuides = showGuides;
+  api.hideGuides = hideGuides;
+  api.matchPreview = matchPreview;
   api.grabInit = grabInit;
   api.grab = grab;
   api.gridCheck = gridCheck;

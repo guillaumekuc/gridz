@@ -19,6 +19,14 @@ GridzPanel.model = (function () {
   const LOCK_NAMES = ['cvxLock', 'cvyLock', 'fovLock', 'rxLock', 'ryLock', 'rzLock'];
   const FOV_AXIS_BY_CLASS = { a: 'h', b: 'v', c: 'k' };
   const MATCH_IDS = ['LVP', 'RVP', 'TVP'];
+  // Slots each vanishing point count uses; the others are dimmed.
+  const SLOTS_BY_COUNT = { 1: ['LVP'], 2: ['LVP', 'RVP'], 3: ['LVP', 'RVP', 'TVP'] };
+  const LIVE_POLL_MS = 400;
+  const GUIDES_HINT = {
+    1: 'Drag the guide ends: both lines toward the vanishing point.',
+    2: 'Drag the guide ends: left pair to the left point, right pair to the right one.',
+    3: 'Drag the guide ends: left pair, top pair (above), right pair.',
+  };
   // Grab button: what it reads and says, before, during and after a retry.
   const GRAB_STATES = {
     idle: { label: 'Grab', tip: 'Move one point of the grid with the pen.' },
@@ -44,6 +52,9 @@ GridzPanel.model = (function () {
   let documentId;
   let isRedrawing = false;
   let pendingRedraw = null;
+  let matchCount = 3;
+  let livePoll = null;
+  let isPreviewing = false;
 
   function inputUnit(selector) {
     return document.querySelector(selector).getAttribute('unit');
@@ -411,6 +422,7 @@ GridzPanel.model = (function () {
   */
   function initGridz() {
     debug('method : initGridz');
+    stopLive();
     setResolution();
     host().addEventListener('gridExists', gridCheckHandler);
     evalHost('Gridz.gridCheck()');
@@ -550,15 +562,89 @@ GridzPanel.model = (function () {
     evalHost('Gridz.printGrid()');
   }
 
-  // Each slot ticked once its path is usable; Match only with all three.
+  // Each slot ticked once its path is usable. Match with guides, or with
+  // one slot, left and right, or all three.
   function showFilledMatchSlots() {
     evalHost('Gridz.filledMatchSlots()', (result) => {
       const filled = result === 'EvalScript error.' ? [] : String(result).split(',');
+      const sides = MATCH_IDS.filter((id) => filled.indexOf(matchSide(id)) !== -1);
+      const isTopFilled = filled.indexOf('tVP') !== -1;
       MATCH_IDS.forEach((id) => {
-        element('#' + id).classList.toggle('filled', filled.indexOf(matchSide(id)) !== -1);
+        element('#' + id).classList.toggle('filled', sides.indexOf(id) !== -1);
       });
-      element('#match').disabled = filled.length < MATCH_IDS.length;
+      element('#match').disabled = filled.indexOf('guides') === -1 && !(sides.length === 1 ||
+        sides.length === 3 || (sides.length === 2 && !isTopFilled));
     });
+  }
+
+  function showMatchStatus(text) {
+    element('#matchStatus').textContent = text;
+  }
+
+  // 3 -> 2 -> 1 -> 3 vanishing points, for the next Guides.
+  function cycleMatchCount() {
+    matchCount = matchCount === 1 ? 3 : matchCount - 1;
+    element('#vpCountLabel').textContent = matchCount + ' VP';
+    MATCH_IDS.forEach((id) => {
+      element('#' + id).classList.toggle('unused', SLOTS_BY_COUNT[matchCount].indexOf(id) === -1);
+    });
+  }
+
+  // The guides for the chosen count, shown (new ones from the grid when
+  // there are none for it), the grid hidden behind them.
+  function showGuides() {
+    deactivateMatchButtons();
+    element('#visibility').classList.add('active');
+    state.isPerspectiveMatchClicked = true;
+    evalHost('Gridz.showGuides(' + matchCount + ')', () => {
+      showMatchStatus(GUIDES_HINT[matchCount]);
+      showFilledMatchSlots();
+    });
+  }
+
+  // One preview at a time: the host answers '' (nothing moved), an error
+  // for the status line, or the camera values.
+  function pollGuides() {
+    if (isPreviewing) {
+      return;
+    }
+
+    isPreviewing = true;
+    evalHost('Gridz.matchPreview()', (result) => {
+      const text = String(result);
+      isPreviewing = false;
+      if (!text || text === 'EvalScript error.') {
+        return;
+      }
+      if (text.indexOf('error:') === 0) {
+        showMatchStatus(text.slice('error:'.length));
+        return;
+      }
+
+      showMatchStatus('');
+      displayCamera(text);
+    });
+  }
+
+  function stopLive() {
+    element('#live').classList.remove('active');
+    if (livePoll !== null) {
+      clearInterval(livePoll);
+      livePoll = null;
+    }
+  }
+
+  // Live on: the guides shown and polled; each move re-solves the grid.
+  function toggleLive() {
+    if (!element('#live').classList.contains('active')) {
+      stopLive();
+      return;
+    }
+
+    showGuides();
+    if (livePoll === null) {
+      livePoll = setInterval(pollGuides, LIVE_POLL_MS);
+    }
   }
 
   // 'LVP' -> 'lVP', the host's name for the side.
@@ -583,6 +669,8 @@ GridzPanel.model = (function () {
   }
 
   function perspMatch() {
+    stopLive();
+    showMatchStatus('');
     syncVars();
     deactivateMatchButtons();
     host().addEventListener('varArray', displayVarArray);
@@ -668,6 +756,7 @@ GridzPanel.model = (function () {
 
   // First click: every input locked, the four handles drawn as a pen path.
   function enterGrabMode() {
+    stopLive();
     saveCookies();
     showGrabState('grabbing');
     document.querySelectorAll('input').forEach((item) => {
@@ -746,6 +835,10 @@ GridzPanel.model = (function () {
     update,
     draft,
     perspMatch,
+    cycleMatchCount,
+    showGuides,
+    toggleLive,
+    stopLive,
     vpMatch,
     showFilledMatchSlots,
     clearVPMatch,

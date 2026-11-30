@@ -13,7 +13,12 @@ Gridz.photoshop = (function () {
     tVP: 'tVP [' + GRID_NAME + ']',
     rVP: 'rVP [' + GRID_NAME + ']',
     // Left over from older versions (VP cycles): deleted, never drawn.
-    bVP: 'bVP [' + GRID_NAME + ']'
+    bVP: 'bVP [' + GRID_NAME + ']',
+    // Perspective Match guides, by vanishing point count: the count is in
+    // the name, so it survives a panel reload.
+    guides1: 'guides 1VP [' + GRID_NAME + ']',
+    guides2: 'guides 2VP [' + GRID_NAME + ']',
+    guides3: 'guides 3VP [' + GRID_NAME + ']'
   };
   var HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
   var PRINT_LAYER_OPACITY = 30;
@@ -175,6 +180,33 @@ Gridz.photoshop = (function () {
         [anchorAt(subPaths[1], 0), anchorAt(subPaths[1], 1)]
       ]
     };
+  }
+
+  // The first count sub paths, each as its list of anchors ({x, y}), or
+  // null when the path is missing or shorter.
+  function readSubPaths(name, count) {
+    var subPaths;
+    var lists = [];
+    var subPathIndex;
+    var pointIndex;
+    var points;
+    try {
+      subPaths = documentPaths().getByName(name).subPathItems;
+    } catch (missing) {
+      return null;
+    }
+    if (subPaths.length < count) {
+      return null;
+    }
+    for (subPathIndex = 0; subPathIndex < count; subPathIndex++) {
+      points = [];
+      for (pointIndex = 0; pointIndex < subPaths[subPathIndex].pathPoints.length; pointIndex++) {
+        points.push(anchorAt(subPaths[subPathIndex], pointIndex));
+      }
+      lists.push(points);
+    }
+
+    return lists;
   }
 
   function hasPath(name) {
@@ -461,16 +493,53 @@ Gridz.photoshop = (function () {
     work();
   }
 
+  // The history state Gridz added last: its name, document and the state
+  // count right after it, to tell whether it is still the newest one.
+  var lastStep = null;
+
+  // stepName is the newest history state, the one Gridz added, and the
+  // document shows it (not undone): nothing happened since.
+  function isOwnNewestStep(document, stepName) {
+    var states = document.historyStates;
+    if (lastStep === null || !states || lastStep.name !== stepName ||
+      lastStep.documentId !== document.id || states.length !== lastStep.count || states.length < 2) {
+      return false;
+    }
+
+    return states[states.length - 1].name === stepName &&
+      document.activeHistoryState.name === stepName;
+  }
+
+  // Previews and commits: a preview's step replaces the previous preview
+  // while it is still the newest state, and the commit replaces the last
+  // preview, so a scrub or a live match leaves one step, not one per redraw.
+  // Anything else on top (a user's step, an undo) is never reverted.
+  function revertOwnStep(document, replacedName) {
+    var states = document.historyStates;
+    if (replacedName && isOwnNewestStep(document, replacedName)) {
+      document.activeHistoryState = states[states.length - 2];
+    }
+  }
+
+  function rememberStep(document, stepName) {
+    lastStep = document.historyStates ?
+      { name: stepName, documentId: document.id, count: document.historyStates.length } : null;
+  }
+
   // work as one history state named stepName (one Undo reverts it all).
-  function inHistoryStep(stepName, work) {
+  // replacedName: a Gridz step this one replaces when it is the newest (see
+  // revertOwnStep).
+  function inHistoryStep(stepName, work, replacedName) {
     var document = app.activeDocument;
     if (typeof document.suspendHistory !== 'function') {
       work();
       return;
     }
 
+    revertOwnStep(document, replacedName);
     pendingWork = work;
     document.suspendHistory(stepName, 'Gridz.photoshop.runPendingWork()');
+    rememberStep(document, stepName);
   }
 
   // Event ids the panel registers to hear frame changes, as "kind:id,...".
@@ -496,6 +565,7 @@ Gridz.photoshop = (function () {
     handleLists: handleLists,
     readHandles: readHandles,
     readMatchPath: readMatchPath,
+    readSubPaths: readSubPaths,
     hasPath: hasPath,
     removePath: removePath,
     removePathIfAny: removePathIfAny,

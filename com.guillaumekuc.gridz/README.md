@@ -86,9 +86,10 @@ The extension generates perspective grids using mathematical calculations based 
 - Real-time updates as values change
 
 #### Method 2: Perspective Match (Persp. Match Tab)
-- User draws 3 vanishing points or guide lines using the pen tool
-- Extension calculates all parameters from these points
-- Automatically generates matching grid
+- **Guides**: two lines per vanishing point, seeded from the grid in one "guides 3VP [Gridz]" path (or 2VP, 1VP), dragged with Direct Selection; **Live** re-solves after each move (draft rays in the guides path, panel fields updated)
+- Or the slots: vanishing points or guide lines drawn with the pen
+- 3 vanishing points, 2 (left and right: a level camera, the center of vision the horizon point nearest the panel's) or 1 (a one-point view centered on it, FoV and Z kept)
+- Match draws the grid and keeps the guides (hidden) for later edits
 
 #### Method 3: Grab Mode
 - User clicks "Grab" button to enter grab mode
@@ -109,6 +110,7 @@ The grid is created by emitting rays from vanishing points:
 - Grid parameters are stored in the document's path item
 - Panel UI state (locks, visibility) is saved in browser cookies per document
 - Settings persist when switching between documents
+- History: previews and commits. A scrub leaves one "Gridz: redraw" step (each draft replaces the previous one while it is the newest history state, the release replaces the last draft); Live leaves one "Gridz: match preview" per guide move, and Match replaces the last one. A step of the user's on top is never reverted.
 - Crop, canvas size, image size, image rotation (and their undo/redo): the panel's center of vision and FoV follow the new frame, rotations stay (rz turns with an image rotation), the grid is redrawn to the new canvas and printed grids' "Perspective [cvx, cvy, fov, axis]" groups (center of vision in centered %, as the panel shows it) are renamed to match (one history step, "Gridz: follow new frame"). Only the center of vision is read from the moved path (Photoshop turns the ±Infinity points of paths from older versions into NaN when it moves a path; Gridz now stores a vanishing point at infinity as a direction, a bezier handle at the center of vision). Editing the Gridz path by hand is not followed.
 
 ## Key Features
@@ -197,7 +199,7 @@ Adobe CEP communication library (standard Adobe library for CEP extensions).
 #### `Host/gridz.jsx` (built into `Host/hostScript.jsx`)
 The one host global, `Gridz`, called by the panel through `evalScript('Gridz.update()')`:
 - Grid: `receiveVars(vars)`, `setFovAxis(axis)`, `setRayCount(n)`, `getCanvas()`, `construct()`, `update()`, `fetchFromPath()`, `deleteGrid()`, `gridCheck()`
-- Perspective Match: `selectMatchPath('lVP'|'tVP'|'rVP')`, `clearMatchPath(side)`, `deselectMatchPaths()`, `perspectiveMatch()`, `deleteVPs()`
+- Perspective Match: `selectMatchPath('lVP'|'tVP'|'rVP')`, `clearMatchPath(side)`, `deselectMatchPaths()`, `perspectiveMatch()`, `deleteVPs()`; guides: `showGuides(count)`, `seedGuides(count)`, `hideGuides()`, `matchPreview()` (Live)
 - Grab: `grabInit()`, `grab()`
 - Tools: `storeTool()`, `selectTool(name)`, `restoreTool()`, `forgetTool()`
 - Other: `printGrid()`, `hideGrid()`, `revealGrid()`, `setResolution()`, `sendDocId()`
@@ -288,12 +290,10 @@ CEP extension manifest defining:
 ### Perspective Match Workflow
 
 1. Switch to "Persp. Match" tab
-2. Click a vanishing point button (Left, Top, Right, Bottom)
-3. Use pen tool to draw:
-   - **Option A:** Single point (vanishing point location)
-   - **Option B:** Two guide lines (2-point paths each)
-4. Repeat for 3 vanishing points
-5. Click "Match" to generate grid
+2. Pick 3, 2 or 1 VP, then **Guides** (or **Live**): two lines per vanishing point appear (left pair left of the center, top pair above, right pair right), Direct Selection active
+3. Drag the line ends onto edges of the photo; with Live on, the grid preview follows each move
+4. Or, instead of guides, click a slot (Left, Top, Right) and draw with the pen a single point or two 2-point lines: one slot, left and right, or all three
+5. Click "Match" to generate grid; Guides shows the same guides again later
 
 ### Grab Mode Workflow
 
@@ -406,7 +406,8 @@ New parameter: input in `index.html` → `storeVars()`/`sendVars()` in `model.js
 
 - Requires 72 DPI resolution (auto-set on init)
 - Grid density limited to 32, 48, 72, or 108 rays
-- Perspective match requires exactly 3 valid vanishing points
+- Perspective match takes 1, 2 or 3 vanishing points; with 3, the center of vision is put on the horizon (not the orthocentre a real pitched camera has, see docs/04)
+- Photoshop shows one path at a time: guides and their preview share one path, and Photoshop gives no event for an anchor drag (Live polls every 400 ms)
 - Grab mode only allows moving one point at a time
 
 ## License & Credits

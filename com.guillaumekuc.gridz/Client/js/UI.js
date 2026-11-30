@@ -15,9 +15,9 @@ GridzPanel.ui = (function () {
   const MORE_PRODUCTS_URL = 'https://gumroad.com/guillaumekuc';
   const MATCH_TOOLTIP = 'Takes a one-point path (the vanishing point) or two two-point paths (its guide lines).';
   const MATCH_SLOTS = [
-    { slot: 'first', id: 'LVP', label: 'Left Vanishing Point' },
-    { slot: 'second', id: 'TVP', label: 'Top Vanishing Point' },
-    { slot: 'third', id: 'RVP', label: 'Right Vanishing Point' },
+    { slot: 'first', id: 'LVP', label: 'Left Vanishing Point', side: 'left' },
+    { slot: 'second', id: 'TVP', label: 'Top Vanishing Point', side: 'top' },
+    { slot: 'third', id: 'RVP', label: 'Right Vanishing Point', side: 'right' },
   ];
   let isMouseDown = false;
   let storedVisibilityState;
@@ -238,7 +238,7 @@ GridzPanel.ui = (function () {
   function fillMatchSlots() {
     MATCH_SLOTS.forEach((slot) => {
       document.querySelector('#' + slot.slot + 'Slot').innerHTML =
-        `<button id="${slot.id}" class="submitSwitch vpMatch tooltip">${slot.label}` +
+        `<button id="${slot.id}" class="submitSwitch vpMatch side-${slot.side} tooltip">${slot.label}` +
         `<span class="tooltiptext">${MATCH_TOOLTIP}</span></button>`;
       document.querySelector('#' + slot.slot + 'SlotClear').innerHTML =
         `<button id="${slot.id}clear" class="ml2 clear triggerBtn tltooltip">` +
@@ -250,6 +250,8 @@ GridzPanel.ui = (function () {
   // it was visible before Perspective Match hid it.
   function onSettingsTab() {
     const visibility = document.querySelector('#visibility');
+    GridzPanel.model.stopLive();
+    evalHost('Gridz.hideGuides()');
     evalHost('Gridz.restoreTool()');
     if (storedVisibilityState === false) {
       visibility.classList.remove('active');
