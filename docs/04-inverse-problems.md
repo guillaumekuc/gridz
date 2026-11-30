@@ -42,6 +42,12 @@ Steps:
 
 Geometrically, step 4 is Thales: the circle on diameter [lVP, rVP] meets the perpendicular through f at the folded eye E, and $|fE| = R$.
 
+**Two vanishing points** (`matchTwoPoints`): lVP and rVP give the horizon and one equation for two unknowns (where f is on it, and R). Gridz assumes a level camera ($r_x = 0$, verticals parallel) and takes f = the horizon point nearest the panel's center of vision (canvas centre by default): $f = l + t\,(r - l)$, $t = \frac{(g - l)\cdot(r - l)}{|r - l|^2}$, refused unless $0 < t < 1$. Then steps 4 and 5 as above.
+
+**One vanishing point** (`matchOnePoint`): one-point perspective, the VP is f ($r_y = 90°$, the left family converges there, the others stay parallel); FoV and $r_z$ come from the panel.
+
+**Guides**: the panel's Guides button seeds two lines per VP in one path `guides NVP [Gridz]` (N = 1, 2, 3; guide pairs first, left, top, right), from the current grid; a VP at infinity or beyond 6 canvas diagonals gets a default turn ($r_y = 45°$, $r_x = 30°$). Live re-reads them every 400 ms and re-solves when a point moved.
+
 ## Fetch from path
 
 `fetchFromPath()` re-derives everything from an existing `Gridz` path (five anchors), so the panel can sync to a document saved earlier. Same steps as perspective match, with f read directly:
