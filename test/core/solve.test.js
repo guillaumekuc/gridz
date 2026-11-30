@@ -136,36 +136,62 @@ test('given two handles moved, when grabbed, then it is refused', () => {
   assert.ok(solve.grab(start, before, after).error);
 });
 
-test('given the left and right points of a level camera, when matched with two points, then it is that camera', () => {
-  const drawn = camera({ fov: 60, rx: 0, ry: 40, rz: 10 });
-  const points = geometry.vanishingPoints(drawn, CANVAS_UNIT);
-  const offHorizon = { x: 400 - 50 * Math.sin(geometry.toRadians(10)), y: 600 + 50 * Math.cos(geometry.toRadians(10)) };
+test('given the left and right points of a camera and its center of vision, when matched with two points, then it is that camera, tilt included', () => {
+  for (const tilt of [0, 20, -15]) {
+    const drawn = camera({ fov: 60, rx: tilt, ry: 40, rz: 10 });
+    const points = geometry.vanishingPoints(drawn, CANVAS_UNIT);
 
-  const solved = solve.matchTwoPoints(points, offHorizon, CANVAS_UNIT);
+    const solved = solve.matchTwoPoints(points, drawn.centerOfVision, CANVAS_UNIT);
 
-  assert.ok(Math.abs(solved.centerOfVision.x - 400) <= 1 && Math.abs(solved.centerOfVision.y - 600) <= 1,
-    `center of vision ${JSON.stringify(solved.centerOfVision)}`);
-  assertDegrees(solved.fovRadians, 60, 'field of view');
-  assertDegrees(solved.rotation.x, 0, 'rx');
-  assertDegrees(solved.rotation.y, 40, 'ry');
-  assertDegrees(solved.rotation.z, 10, 'rz');
+    assert.deepStrictEqual({ ...solved.centerOfVision }, { x: 400, y: 600 });
+    assertDegrees(solved.fovRadians, 60, `field of view (rx ${tilt})`);
+    assertDegrees(solved.rotation.x, tilt, 'rx');
+    assertDegrees(solved.rotation.y, 40, 'ry');
+    assertDegrees(solved.rotation.z, 10, 'rz');
+  }
 });
 
-test('given a guess beyond both points, when matched with two points, then it fails', () => {
+test('given a guess outside the circle through both points, when matched with two points, then it fails', () => {
   const points = { left: { x: 100, y: 500 }, right: { x: 900, y: 500 } };
 
   assert.ok(solve.matchTwoPoints(points, { x: 950, y: 400 }, CANVAS_UNIT).error);
+  assert.ok(solve.matchTwoPoints(points, { x: 500, y: 950 }, CANVAS_UNIT).error);
+  assert.ok(!solve.matchTwoPoints(points, { x: 500, y: 850 }, CANVAS_UNIT).error);
   assert.ok(solve.matchTwoPoints({ left: { x: 100, y: 0 }, right: { x: 100, y: 900 } }, { x: 100, y: 400 }, CANVAS_UNIT).error);
 });
 
-test('given one point, when matched, then it is the center of vision of a one-point view', () => {
+test('given one point, when matched, then the camera stays and the left point lands on it', () => {
   const previous = camera({ fov: 70, rx: 30, ry: 20, rz: 5 });
 
   const solved = solve.matchOnePoint({ x: 321.4, y: 222.6 }, previous, CANVAS_UNIT);
   const points = geometry.vanishingPoints(solved, CANVAS_UNIT);
 
-  assert.deepStrictEqual({ ...solved.centerOfVision }, { x: 321, y: 223 });
-  assert.deepStrictEqual({ ...points.left }, { x: 321, y: 223 });
+  assert.deepStrictEqual({ ...solved.centerOfVision }, { x: 400, y: 600 });
+  assert.ok(Math.hypot(points.left.x - 321.4, points.left.y - 222.6) <= 1.5, JSON.stringify(points.left));
   assertDegrees(solved.fovRadians, 70, 'field of view');
   assertDegrees(solved.rotation.z, 5, 'rz');
+});
+
+test('given one point on the center of vision, when matched, then it is a one-point view', () => {
+  const previous = camera({ fov: 70, rx: 30, ry: 20, rz: 5 });
+
+  const solved = solve.matchOnePoint({ x: 400, y: 600 }, previous, CANVAS_UNIT);
+
+  assertDegrees(solved.rotation.x, 0, 'rx');
+  assertDegrees(solved.rotation.y, 90, 'ry');
+});
+
+test('given an obtuse triangle, when matched, then it is refused: no camera sees it', () => {
+  const points = { left: { x: 0, y: 500 }, top: { x: 450, y: 420 }, right: { x: 900, y: 500 } };
+
+  assert.ok(solve.matchCenterOfVision(points).error);
+});
+
+test('given a tilted camera, when a side point is grabbed, then the horizon stays where rx puts it', () => {
+  const start = { fov: 60, rx: 20, ry: 50, rz: 5 };
+  const result = grabFrom(start, { ...start, ry: 30, rz: -10 }, 'right');
+
+  assertDegrees(result.rotation.y, 30, 'ry');
+  assertDegrees(result.rotation.z, -10, 'rz');
+  assertDegrees(result.rotation.x, 20, 'rx');
 });

@@ -211,7 +211,7 @@ function checkGuides(source) {
   const scenario = scenarios.buildScenarios().find((candidate) => candidate.kind === 'match');
   const expectedByCount = {
     3: [400, 600, 60, 60, 30, 15],
-    2: [400, 600, 60, 0, 30, 15],
+    2: [400, 600, 60, 60, 30, 15],
     1: [400, 600, 60, 0, 90, 15],
   };
   for (const count of [3, 2, 1]) {

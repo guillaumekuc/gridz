@@ -123,46 +123,21 @@
     return geometry.vanishingPoints(coreCamera(), state.canvasUnit);
   }
 
-  // Strategy per vanishing point: at infinity it draws parallel lines.
-  function rayStrategies(points) {
-    var rotation = coreCamera().rotation;
-    var isLeftAtInfinity = geometry.isAngle(rotation.y, 0) ||
-      geometry.isHalfTurn(rotation.y);
-    var isTopAtInfinity = geometry.isAngle(rotation.x, 0) ||
-      geometry.isHalfTurn(rotation.x);
-    var isRightAtInfinity = geometry.isAngle(rotation.y, Math.PI / 2) ||
-      geometry.isAngle(rotation.y, -Math.PI / 2);
-
-    return [
-      rays.forPoint(points.top, isTopAtInfinity, rotation.z + Math.PI / 2),
-      rays.forPoint(points.left, isLeftAtInfinity, rotation.z),
-      rays.forPoint(points.right, isRightAtInfinity, rotation.z)
-    ];
-  }
-
-  // A vanishing point at infinity gets its direction: along the horizon (left,
-  // right) or the vertical (top), on the side its infinite coordinates are.
-  function setDirection(point, centerOfVision, axis) {
-    var side;
-    if (isFinite(point.x) && isFinite(point.y)) {
-      return;
+  // Strategy per vanishing point: at infinity it draws parallel lines along
+  // the direction the core gives it.
+  function rayStrategy(point) {
+    var direction;
+    if (geometry.isFinitePoint(point)) {
+      return rays.forPoint(point, false);
     }
 
-    side = Math.abs(axis.x) >= Math.abs(axis.y) ?
-      (point.x > centerOfVision.x ? 1 : -1) * (axis.x > 0 ? 1 : -1) :
-      (point.y > centerOfVision.y ? 1 : -1) * (axis.y > 0 ? 1 : -1);
-    point.direction = { x: side * axis.x, y: side * axis.y };
+    direction = geometry.directionOf(point);
+
+    return rays.forPoint(point, true, Math.atan2(direction.y, direction.x));
   }
 
-  function withDirections(points) {
-    var rotationZ = coreCamera().rotation.z;
-    var horizon = { x: Math.cos(rotationZ), y: Math.sin(rotationZ) };
-    var vertical = { x: -Math.sin(rotationZ), y: Math.cos(rotationZ) };
-    setDirection(points.left, points.centerOfVision, horizon);
-    setDirection(points.right, points.centerOfVision, horizon);
-    setDirection(points.top, points.centerOfVision, vertical);
-
-    return points;
+  function rayStrategies(points) {
+    return [rayStrategy(points.top), rayStrategy(points.left), rayStrategy(points.right)];
   }
 
   // The grid path: the four handles (center of vision, left, top, right; the panel and
@@ -170,7 +145,7 @@
   function gridPointLists() {
     var points = vanishingPoints();
     var strategies = rayStrategies(points);
-    var lists = photoshop.handleLists(withDirections(points));
+    var lists = photoshop.handleLists(points);
     var strategyIndex;
     for (strategyIndex = 0; strategyIndex < strategies.length; strategyIndex++) {
       lists = lists.concat(
@@ -599,6 +574,17 @@
       Math.abs(point.y - canvas.height / 2) < SEED_MAX_DIAGONALS * diagonal;
   }
 
+  function areSeedable(points, sides, canvas) {
+    var sideIndex;
+    for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
+      if (!isSeedable(points[sides[sideIndex]], canvas)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   // The camera the guides are seeded from: the current one (the grid's, or
   // the panel's values), with a default turn for a vanishing point at
   // infinity or too far to converge visibly.
@@ -613,11 +599,12 @@
       };
     }
     points = geometry.vanishingPoints(camera, state.canvasUnit);
-    if (count > 1 && !(isSeedable(points.left, canvas) && isSeedable(points.right, canvas))) {
-      camera.rotation.y = geometry.toRadians(SEED_DEGREES.y);
-    }
-    if (count === 3 && !isSeedable(points.top, canvas)) {
-      camera.rotation.x = geometry.toRadians(SEED_DEGREES.x);
+    if (count > 1 && !areSeedable(points, MATCH_SIDES_BY_COUNT[count], canvas)) {
+      camera.rotation = {
+        x: count === 3 ? geometry.toRadians(SEED_DEGREES.x) : 0,
+        y: geometry.toRadians(SEED_DEGREES.y),
+        z: camera.rotation.z
+      };
     }
 
     return camera;
