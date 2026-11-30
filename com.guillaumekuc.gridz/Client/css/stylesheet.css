@@ -314,6 +314,25 @@ button.submitSwitch.vpMatch {
   width : 145px;
 }
 
+/* One colour per vanishing point, on its slot and in the status line */
+button.vpMatch.side-left { border-left : 4px solid #e0614a; }
+button.vpMatch.side-top { border-left : 4px solid #5bb85b; }
+button.vpMatch.side-right { border-left : 4px solid #4a90e0; }
+button.vpMatch.unused { opacity : 0.4; }
+.side-left-text { color : #e0614a; }
+.side-top-text { color : #5bb85b; }
+.side-right-text { color : #4a90e0; }
+
+#vpCount { width : 52px; }
+
+.matchStatus {
+  display : block;
+  min-height : 1.2em;
+  max-width : 220px;
+  padding : 4px 0;
+  text-align : center;
+}
+
 /* A slot holding a usable path (a point or two lines) */
 button.vpMatch.filled::after {
   content : " \2713";

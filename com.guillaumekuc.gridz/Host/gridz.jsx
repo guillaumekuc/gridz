@@ -629,8 +629,16 @@
     }
   }
 
+  // The user's tool is kept for restoreTool, unless it is already Direct
+  // Selection (Guides pressed again).
   function showGuidesPath(name) {
+    var tool = photoshop.currentTool();
     photoshop.selectPath(name);
+    if (tool === 'directSelectTool') {
+      return;
+    }
+
+    state.storedTool = state.storedTool || tool;
     photoshop.selectTool('directSelectTool');
   }
 
@@ -888,6 +896,9 @@
       if (photoshop.readMatchPath(PATH_NAMES[MATCH_SIDES[sideIndex]]) !== null) {
         filled.push(MATCH_SIDES[sideIndex]);
       }
+    }
+    if (guidesPath() !== null) {
+      filled.push('guides');
     }
 
     return filled.join(',');
