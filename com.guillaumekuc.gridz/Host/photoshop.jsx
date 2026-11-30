@@ -13,7 +13,12 @@ Gridz.photoshop = (function () {
     tVP: 'tVP [' + GRID_NAME + ']',
     rVP: 'rVP [' + GRID_NAME + ']',
     // Left over from older versions (VP cycles): deleted, never drawn.
-    bVP: 'bVP [' + GRID_NAME + ']'
+    bVP: 'bVP [' + GRID_NAME + ']',
+    // Perspective Match guides, by vanishing point count: the count is in
+    // the name, so it survives a panel reload.
+    guides1: 'guides 1VP [' + GRID_NAME + ']',
+    guides2: 'guides 2VP [' + GRID_NAME + ']',
+    guides3: 'guides 3VP [' + GRID_NAME + ']'
   };
   var HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
   var PRINT_LAYER_OPACITY = 30;
@@ -175,6 +180,33 @@ Gridz.photoshop = (function () {
         [anchorAt(subPaths[1], 0), anchorAt(subPaths[1], 1)]
       ]
     };
+  }
+
+  // The first count sub paths, each as its list of anchors ({x, y}), or
+  // null when the path is missing or shorter.
+  function readSubPaths(name, count) {
+    var subPaths;
+    var lists = [];
+    var subPathIndex;
+    var pointIndex;
+    var points;
+    try {
+      subPaths = documentPaths().getByName(name).subPathItems;
+    } catch (missing) {
+      return null;
+    }
+    if (subPaths.length < count) {
+      return null;
+    }
+    for (subPathIndex = 0; subPathIndex < count; subPathIndex++) {
+      points = [];
+      for (pointIndex = 0; pointIndex < subPaths[subPathIndex].pathPoints.length; pointIndex++) {
+        points.push(anchorAt(subPaths[subPathIndex], pointIndex));
+      }
+      lists.push(points);
+    }
+
+    return lists;
   }
 
   function hasPath(name) {
@@ -533,6 +565,7 @@ Gridz.photoshop = (function () {
     handleLists: handleLists,
     readHandles: readHandles,
     readMatchPath: readMatchPath,
+    readSubPaths: readSubPaths,
     hasPath: hasPath,
     removePath: removePath,
     removePathIfAny: removePathIfAny,

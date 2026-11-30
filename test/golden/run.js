@@ -204,6 +204,42 @@ function checkScrubHistory(source) {
   console.log('golden: one history step per scrub, user steps kept');
 }
 
+// Guides seeded from a grid give that grid back on Match, with 3, 2 or 1
+// vanishing points. Live: a preview only when a guide moved, each preview
+// replacing the last, and Match replacing the last preview.
+function checkGuides(source) {
+  const scenario = scenarios.buildScenarios().find((candidate) => candidate.kind === 'match');
+  const expectedByCount = {
+    3: [400, 600, 60, 60, 30, 15],
+    2: [400, 600, 60, 0, 30, 15],
+    1: [400, 600, 60, 0, 90, 15],
+  };
+  for (const count of [3, 2, 1]) {
+    const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
+    const context = virtualMachine.createContext(stub.globals);
+    const app = stub.globals.app;
+    virtualMachine.runInContext(source, context);
+    drawGrid(scenario, context);
+    const history = addHistory(app, context);
+    virtualMachine.runInContext(`Gridz.showGuides(${count})`, context);
+    const guides = app.activeDocument.pathItems.getByName(`guides ${count}VP [Gridz]`);
+    assert.strictEqual(guides.subPathItems.length, 2 * count);
+    const live = () => virtualMachine.runInContext('Gridz.matchPreview()', context);
+    const values = live().split(',').slice(0, 6).map(Number);
+    assert.deepStrictEqual(values, expectedByCount[count], `${count} VP: the seeded guides give the grid back`);
+    assert.strictEqual(live(), '', 'no preview while the guides stay');
+    const end = app.activeDocument.pathItems.getByName(`guides ${count}VP [Gridz]`).subPathItems[0].pathPoints[1];
+    end.anchor = [end.anchor[0] + 6, end.anchor[1] - 9];
+    assert.notStrictEqual(live(), '', 'a moved guide is previewed');
+    virtualMachine.runInContext(hostCalls.perspectiveMatch, context);
+    assert.deepStrictEqual(history(), ['Open', 'Gridz: guides', 'Gridz: match'], `${count} VP history`);
+    assert.strictEqual(app.activeDocument.pathItems.getByName(`guides ${count}VP [Gridz]`).subPathItems.length,
+      2 * count, 'Match keeps the guide lines only');
+    assert.ok(!stub.recorded.events.some((event) => event.type === 'alert'), `${count} VP: no alert`);
+  }
+  console.log('golden: guides seeded, previewed and matched with 3, 2 and 1 vanishing points');
+}
+
 function main() {
   const actual = runAll();
   if (process.argv.includes('--record')) {
@@ -218,6 +254,7 @@ function main() {
   checkDrafts(expected);
   checkReframe(hostSource.readHostSource());
   checkScrubHistory(hostSource.readHostSource());
+  checkGuides(hostSource.readHostSource());
 }
 
 main();
