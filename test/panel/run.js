@@ -19,8 +19,8 @@ const HOST_SCRIPT = path.join(__dirname, '..', '..', 'com.guillaumekuc.gridz', '
 const REQUEST_TIMEOUT_MS = 60000;
 const CANVAS = { width: 1920, height: 1080 };
 const FIELDS = ['cvx', 'cvy', 'fov', 'fLength', 'rx', 'ry', 'rz'];
-const BUTTONS = ['generate', 'grabBtn', 'print', 'visibility', 'delete', 'fovAxis', 'perspMatchBtn'];
-const GRID_BUTTONS = ['grabBtn', 'print', 'visibility', 'delete'];
+const BUTTONS = ['generate', 'grabBtn', 'dragGrabBtn', 'print', 'visibility', 'delete', 'fovAxis', 'perspMatchBtn'];
+const GRID_BUTTONS = ['dragGrabBtn', 'print', 'visibility', 'delete'];
 const outFolder = path.join(__dirname, 'out');
 
 function wait(milliseconds) {
@@ -190,7 +190,7 @@ async function scenario(session, step) {
   await step('new-document', (seen) => [
     ['center of vision starts centered (x)', seen.fields.cvx === '0 %', seen.fields.cvx],
     ['center of vision starts centered (y)', seen.fields.cvy === '0 %', seen.fields.cvy],
-    ['Generate shown, grid buttons hidden', seen.buttons.generate.startsWith('shown') && seen.buttons.grabBtn.startsWith('hidden'), seen.buttons],
+    ['Generate shown, grid buttons hidden', seen.buttons.generate.startsWith('shown') && seen.buttons.dragGrabBtn.startsWith('hidden'), seen.buttons],
   ]);
 
   await type(session, 'cvx', '-50%');
@@ -206,7 +206,7 @@ async function scenario(session, step) {
   await click(session, 'generate');
   const generated = await step('generate', (seen) => [
     ['one Gridz path with rays', seen.paths.gridSubPaths > 4 && gridPathCount(seen.paths) === 1, seen.paths],
-    ['Generate gives way to Grab, Print, Visibility, Delete', seen.buttons.generate.startsWith('hidden') &&
+    ['Generate gives way to Drag grab, Print, Visibility, Delete', seen.buttons.generate.startsWith('hidden') &&
       GRID_BUTTONS.every((id) => seen.buttons[id].startsWith('shown')), seen.buttons],
   ]);
 
@@ -276,7 +276,7 @@ async function grabAndDelete(session, step) {
   await click(session, 'delete');
   await step('delete', (seen) => [
     ['grid deleted', gridPathCount(seen.paths) === 0, seen.paths.names],
-    ['Generate back', seen.buttons.generate.startsWith('shown') && seen.buttons.grabBtn.startsWith('hidden'), seen.buttons],
+    ['Generate back', seen.buttons.generate.startsWith('shown') && seen.buttons.dragGrabBtn.startsWith('hidden'), seen.buttons],
     ['center of vision centered again', seen.fields.cvx === '0 %' && seen.fields.cvy === '0 %', seen.fields],
   ]);
 }
