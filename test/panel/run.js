@@ -271,7 +271,7 @@ async function grabAndDelete(session, step) {
     ['Grab released, inputs unlocked', !seen.buttons.grabBtn.includes('active') && seen.inputsDisabled.length === 0, seen],
   ]);
 
-  await resetsAndMatchSlots(session, step);
+  await resetsAndMatch(session, step);
 
   await click(session, 'delete');
   await step('delete', (seen) => [
@@ -289,14 +289,17 @@ function doubleClick(session, selector) {
 function readExtras(session) {
   return evaluate(session, `(() => ({
     grabLabel: document.getElementById('grabLabel').textContent,
-    filled: ['LVP', 'TVP', 'RVP'].filter((id) => document.getElementById(id).classList.contains('filled')),
+    vpStates: [1, 2, 3].map((number) => document.getElementById('vpState' + number).textContent),
+    vpShown: [1, 2, 3].filter((number) => !document.getElementById('vpName' + number).classList.contains('hidden')),
     matchDisabled: document.getElementById('match').disabled,
+    previewDisabled: document.getElementById('preview').disabled,
+    previewLabel: document.getElementById('previewLabel').textContent,
   }))()`);
 }
 
-// Double-click resets (a locked field kept), Grab's label, and the
-// Perspective Match slots ticked as their paths are drawn.
-async function resetsAndMatchSlots(session, step) {
+// Double-click resets (a locked field kept), Grab's label, and Persp.
+// Match: guides on opening, the count, Preview, Cancel.
+async function resetsAndMatch(session, step) {
   await type(session, 'rx', '20');
   await type(session, 'ry', '30');
   await type(session, 'fov', '60');
@@ -326,26 +329,27 @@ async function resetsAndMatchSlots(session, step) {
   ]);
 
   await click(session, 'perspMatchBtn');
+  await wait(2 * SETTLE_MS);
+  const opened = await readExtras(session);
+  const openedPaths = await readPaths(session);
+  await evaluate(session, `document.querySelector('#vpCount [data-count="2"]').click()`);
+  await wait(2 * SETTLE_MS);
+  const two = await readExtras(session);
+  await click(session, 'preview');
+  const previewing = await readExtras(session);
+  await click(session, 'cancelMatch');
   await wait(SETTLE_MS);
-  const empty = await readExtras(session);
-  await host(session, `(function () {
-    var photoshop = Gridz.photoshop;
-    photoshop.withPixelUnits(function () {
-      photoshop.removePathIfAny('lVP [Gridz]');
-      photoshop.drawPath('lVP [Gridz]', [[[-400, 500]]]);
-    });
-  }())`);
-  await evaluate(session, 'GridzPanel.model.showFilledMatchSlots()');
-  await wait(SETTLE_MS);
-  const one = await readExtras(session);
-  await click(session, 'deleteVPs');
-  await wait(SETTLE_MS);
-  const cleared = await readExtras(session);
-  await click(session, 'settingsBtn');
-  await step('match-slots', () => [
-    ['no slot ticked, Match disabled', empty.filled.length === 0 && empty.matchDisabled, empty],
-    ['a drawn point ticks its slot only, Match still disabled', one.filled.join() === 'LVP' && one.matchDisabled, one],
-    ['deleting the guide lines unticks it', cleared.filled.length === 0, cleared],
+  const cancelled = { paths: await readPaths(session), panel: await readPanel(session) };
+  await step('persp-match', () => [
+    ['opening the tab shows the guides, 3 rows, each valid', openedPaths.names.includes('guides 3VP [Gridz]') &&
+      opened.vpShown.length === 3 && opened.vpStates.every((text) => text === '✓'), opened],
+    ['a preview is drawn, Preview enabled', openedPaths.names.includes('preview [Gridz]') && !opened.previewDisabled,
+      openedPaths.names],
+    ['2 vanishing points: VP 3 hidden, guides kept', two.vpShown.join() === '1,2', two],
+    ['Preview then reads Guides', previewing.previewLabel === 'Guides', previewing],
+    ['Cancel deletes the guides and the preview, back on Settings', !cancelled.paths.names.some((name) =>
+      name.startsWith('guides') || name.startsWith('preview')) && !cancelled.panel.buttons.perspMatchBtn.includes('active'),
+      cancelled.paths.names],
   ]);
 }
 

@@ -165,74 +165,80 @@ Gridz.geometry = (function () {
     };
   }
 
-  // Signed distances from the center of vision along the horizon (left, right) and the
-  // vertical (top), in radii.
-  function leftDistance(rotationY) {
-    if (isAngle(rotationY, 0)) {
-      return -Infinity;
-    }
-    if (isHalfTurn(rotationY)) {
-      return Infinity;
-    }
+  // Camera model: the camera is fixed (center of vision = principal point,
+  // focal distance from the field of view); rx, ry, rz turn the scene's three
+  // axes in front of it. In the camera frame (x right, y down on screen, z
+  // forward), ry turns them about the vertical, then rx about the camera's
+  // horizontal axis; rz turns the image about the center of vision. Each axis
+  // direction projects to its vanishing point; rx moves the horizon off the
+  // center of vision by radius·tan rx (docs/02-vanishing-points.md).
+  // A trig value under this is a rounding left-over (cos 90° is 6e-17).
+  var TRIG_EPSILON = 1e-12;
+  // A direction this flat (z of a unit vector) vanishes at infinity: the
+  // same 0.01° as ANGLE_EPSILON.
+  var INFINITY_Z = Math.sin(ANGLE_EPSILON);
 
-    return Math.tan(rotationY - Math.PI / 2);
+  function cleanTrig(value) {
+    return Math.abs(value) < TRIG_EPSILON ? 0 : value;
   }
 
-  function topDistance(rotationX) {
-    if (isAngle(rotationX, 0)) {
-      return -Infinity;
-    }
-    if (isHalfTurn(rotationX)) {
-      return Infinity;
-    }
+  // The scene's left, top and right axes in the camera frame, before rz.
+  function axisDirections(rotation) {
+    var cosX = cleanTrig(Math.cos(rotation.x));
+    var sinX = cleanTrig(Math.sin(rotation.x));
+    var cosY = cleanTrig(Math.cos(rotation.y));
+    var sinY = cleanTrig(Math.sin(rotation.y));
 
-    return Math.tan(rotationX - Math.PI / 2);
-  }
-
-  function rightDistance(rotationY) {
-    if (isAngle(rotationY, Math.PI / 2)) {
-      return Infinity;
-    }
-    if (isAngle(rotationY, -Math.PI / 2)) {
-      return -Infinity;
-    }
-
-    return Math.tan(rotationY);
-  }
-
-  // A vanishing point at the center of vision (distance 0 × infinite radius) is NaN.
-  function roundedOrCenterOfVision(value, centerOfVisionValue) {
-    var rounded = Math.round(value);
-    if (isNaN(rounded)) {
-      return centerOfVisionValue;
-    }
-
-    return rounded;
-  }
-
-  function alongHorizon(centerOfVision, distance, frame) {
     return {
-      x: roundedOrCenterOfVision(
-        centerOfVision.x + distance * Math.cos(frame.rotationZ) * frame.radius,
-        centerOfVision.x
-      ),
-      y: roundedOrCenterOfVision(
-        centerOfVision.y + distance * Math.sin(frame.rotationZ) * frame.radius,
-        centerOfVision.y
-      )
+      left: { x: -cosY, y: sinY * sinX, z: sinY * cosX },
+      top: { x: 0, y: -cosX, z: sinX },
+      right: { x: sinY, y: cosY * sinX, z: cosY * cosX }
     };
   }
 
-  function alongVertical(centerOfVision, distance, frame) {
+  function turned(vector, angle) {
+    var cosine = cleanTrig(Math.cos(angle));
+    var sine = cleanTrig(Math.sin(angle));
+
     return {
-      x: roundedOrCenterOfVision(
-        centerOfVision.x - distance * Math.sin(frame.rotationZ) * frame.radius,
-        centerOfVision.x
-      ),
-      y: roundedOrCenterOfVision(
-        centerOfVision.y + distance * Math.cos(frame.rotationZ) * frame.radius,
-        centerOfVision.y
-      )
+      x: cosine * vector.x - sine * vector.y,
+      y: sine * vector.x + cosine * vector.y
+    };
+  }
+
+  function unit(vector) {
+    var length = Math.sqrt(vector.x * vector.x + vector.y * vector.y);
+
+    return length === 0 ? { x: 0, y: 0 } : { x: vector.x / length, y: vector.y / length };
+  }
+
+  // A point at infinity keeps the ±Infinity coordinates the rest of Gridz
+  // reads (a coordinate the direction does not reach stays the center of
+  // vision's), plus its direction on screen.
+  function pointAtInfinity(direction, centerOfVision) {
+    return {
+      x: Math.abs(direction.x) > INFINITY_Z ? signOf(direction.x) * Infinity : centerOfVision.x,
+      y: Math.abs(direction.y) > INFINITY_Z ? signOf(direction.y) * Infinity : centerOfVision.y,
+      direction: direction
+    };
+  }
+
+  function projected(direction, centerOfVision, frame) {
+    var length = Math.sqrt(direction.x * direction.x + direction.y * direction.y +
+      direction.z * direction.z);
+    var onScreen;
+    if (Math.abs(direction.z) <= INFINITY_Z * length) {
+      return pointAtInfinity(unit(turned(direction, frame.rotationZ)), centerOfVision);
+    }
+
+    onScreen = turned({
+      x: direction.x / direction.z * frame.radius,
+      y: direction.y / direction.z * frame.radius
+    }, frame.rotationZ);
+
+    return {
+      x: Math.round(centerOfVision.x + onScreen.x),
+      y: Math.round(centerOfVision.y + onScreen.y)
     };
   }
 
@@ -243,13 +249,48 @@ Gridz.geometry = (function () {
       rotationZ: camera.rotation.z
     };
     var centerOfVision = camera.centerOfVision;
+    var axes = axisDirections(camera.rotation);
 
     return {
       radius: frame.radius,
       centerOfVision: { x: centerOfVision.x, y: centerOfVision.y },
-      left: alongHorizon(centerOfVision, leftDistance(camera.rotation.y), frame),
-      top: alongVertical(centerOfVision, topDistance(camera.rotation.x), frame),
-      right: alongHorizon(centerOfVision, rightDistance(camera.rotation.y), frame)
+      left: projected(axes.left, centerOfVision, frame),
+      top: projected(axes.top, centerOfVision, frame),
+      right: projected(axes.right, centerOfVision, frame)
+    };
+  }
+
+  function isFinitePoint(point) {
+    return isFinite(point.x) && isFinite(point.y);
+  }
+
+  // The screen direction of a point at infinity: the one it carries, else
+  // the signs of its infinite coordinates.
+  function directionOf(point) {
+    if (point.direction) {
+      return unit(point.direction);
+    }
+
+    return unit({
+      x: isFinite(point.x) ? 0 : signOf(point.x),
+      y: isFinite(point.y) ? 0 : signOf(point.y)
+    });
+  }
+
+  // A vanishing point in the camera frame (origin at the center of vision,
+  // turned back by rz): finite, or ±Infinity along its turned direction.
+  function inCameraFrame(point, centerOfVision, rotationZ) {
+    var direction;
+    if (isFinitePoint(point)) {
+      return turned({ x: point.x - centerOfVision.x, y: point.y - centerOfVision.y }, -rotationZ);
+    }
+
+    direction = turned(directionOf(point), -rotationZ);
+
+    return {
+      x: Math.abs(direction.x) > INFINITY_Z ? signOf(direction.x) * Infinity : 0,
+      y: Math.abs(direction.y) > INFINITY_Z ? signOf(direction.y) * Infinity : 0,
+      direction: direction
     };
   }
 
@@ -268,46 +309,153 @@ Gridz.geometry = (function () {
     return rotationZ;
   }
 
-  // Distances of the three vanishing points to the center of vision, in pixels, in the
-  // camera's frame.
-  function frameDistances(points, rotationZ) {
+  // Of an angle and its half turn, the one nearest the previous rz.
+  function nearestOrientation(angle, previous) {
+    var flipped = wrapToHalfTurn(angle + Math.PI);
+    var kept = wrapToHalfTurn(angle);
+    if (!isFinite(previous)) {
+      return kept;
+    }
+
+    return Math.abs(wrapToHalfTurn(flipped - previous)) <
+      Math.abs(wrapToHalfTurn(kept - previous)) ? flipped : kept;
+  }
+
+  function isAtCenter(point, centerOfVision) {
+    return isFinitePoint(point) && isNearZero(point.x - centerOfVision.x) &&
+      isNearZero(point.y - centerOfVision.y);
+  }
+
+  // rz of a drawn grid: the horizon through the left and right points; else
+  // perpendicular to the vertical (center of vision to the top point, or the
+  // top point's direction at infinity); else the previous one (top point on
+  // the center of vision: the horizon is at infinity).
+  function gridRotationZ(points, previousZ) {
+    var centerOfVision = points.centerOfVision;
+    var vertical;
+    if (isFinitePoint(points.left) && isFinitePoint(points.right) &&
+      !(isNearZero(points.right.x - points.left.x) && isNearZero(points.right.y - points.left.y))) {
+      return nearestOrientation(
+        Math.atan2(points.right.y - points.left.y, points.right.x - points.left.x), previousZ);
+    }
+    if (isAtCenter(points.top, centerOfVision)) {
+      return isFinite(previousZ) ? previousZ : 0;
+    }
+
+    vertical = isFinitePoint(points.top) ?
+      { x: points.top.x - centerOfVision.x, y: points.top.y - centerOfVision.y } :
+      directionOf(points.top);
+
+    return nearestOrientation(Math.atan2(vertical.y, vertical.x) + Math.PI / 2, previousZ);
+  }
+
+  function distanceFromCenter(point, centerOfVision) {
+    return Math.sqrt(Math.pow(point.x - centerOfVision.x, 2) + Math.pow(point.y - centerOfVision.y, 2));
+  }
+
+  // Two vanishing points of perpendicular axes, seen from the center of
+  // vision: (a - c)·(b - c) = -radius². Points are whole pixels, so of the
+  // usable pairs the nearest one is the most precise (a far point's rounding
+  // weighs on the product by the other's distance).
+  // One pair's radius and how far its farther point is, or null.
+  function pairRadius(first, second, centerOfVision) {
+    var product;
+    if (!(first && second && isFinitePoint(first) && isFinitePoint(second)) ||
+      isAtCenter(first, centerOfVision) || isAtCenter(second, centerOfVision)) {
+      return null;
+    }
+
+    product = -((first.x - centerOfVision.x) * (second.x - centerOfVision.x) +
+      (first.y - centerOfVision.y) * (second.y - centerOfVision.y));
+    if (!(product > NEAR_ZERO_EPSILON)) {
+      return null;
+    }
+
     return {
-      left: toCameraFrame(points.left, points.centerOfVision, rotationZ).x,
-      top: toCameraFrame(points.top, points.centerOfVision, rotationZ).y,
-      right: toCameraFrame(points.right, points.centerOfVision, rotationZ).x
+      radius: Math.sqrt(product),
+      reach: Math.max(distanceFromCenter(first, centerOfVision),
+        distanceFromCenter(second, centerOfVision))
     };
   }
 
-  function rotationYFrom(distances, radius) {
-    var rotationY = Math.atan(distances.left / radius) + Math.PI / 2;
-    if (isNaN(rotationY)) {
-      return Math.atan(distances.right / radius);
+  function radiusFromPoints(points) {
+    var pairs = [['left', 'right'], ['left', 'top'], ['top', 'right']];
+    var best = { radius: undefined, reach: Infinity };
+    var pairIndex;
+    var candidate;
+    for (pairIndex = 0; pairIndex < pairs.length; pairIndex++) {
+      candidate = pairRadius(points[pairs[pairIndex][0]], points[pairs[pairIndex][1]],
+        points.centerOfVision);
+      if (candidate !== null && candidate.reach < best.reach) {
+        best = candidate;
+      }
     }
 
-    return rotationY;
+    return best.radius;
   }
 
-  // The camera back from the points of a drawn grid. previous: the camera the
-  // grid was drawn with (field of view when one point is at infinity, rx).
+  // ry from a side point on the horizon (radius / cos rx from the center of
+  // vision along it), or, with rx at ±90° (both side points at infinity),
+  // from their direction; previous keeps the half turn.
+  function rotationYFrom(frame, radius, rotationX, previousY) {
+    var cosX = cleanTrig(Math.cos(rotationX));
+    var sinX = cleanTrig(Math.sin(rotationX));
+    var rotationY;
+    if (Math.abs(cosX) > INFINITY_Z) {
+      // the farther side point: whole pixels hurt a near one most
+      rotationY = Math.abs(frame.left.x) >= Math.abs(frame.right.x) || isNaN(frame.right.x) ?
+        Math.atan(frame.left.x * cosX / radius) + Math.PI / 2 :
+        Math.atan(frame.right.x * cosX / radius);
+    } else if (frame.right.direction) {
+      rotationY = Math.atan2(frame.right.direction.x, frame.right.direction.y * sinX);
+    } else if (frame.left.direction) {
+      rotationY = Math.atan2(frame.left.direction.y * sinX, -frame.left.direction.x);
+    } else {
+      rotationY = previousY;
+    }
+
+    return isFinite(previousY) ? nearestHalfTurn(rotationY, previousY) : rotationY;
+  }
+
+  // rx from the top point (radius / tan rx from the center of vision), or,
+  // when the horizon is farther (top point within a radius), from the
+  // horizon (radius·tan rx): the far one is less hurt by whole pixels.
+  function rotationXFrom(frame, radius) {
+    var side = isFinitePoint(frame.left) ? frame.left : frame.right;
+    if (isFinitePoint(frame.top) && Math.abs(frame.top.y) < radius && isFinitePoint(side)) {
+      return Math.atan(side.y / radius);
+    }
+
+    return Math.atan(frame.top.y / radius) + Math.PI / 2;
+  }
+
+  // The camera back from the points of a drawn grid (or matched vanishing
+  // points with their center of vision). previous: the camera before (its
+  // field of view when fewer than two points are finite, and the half turns).
   function cameraFromGrid(points, canvasUnit, previous) {
-    var slope = (points.right.y - points.left.y) /
-      (points.right.x - points.left.x) || 0;
-    var rotationZ = horizonRotation(points, slope);
-    var distances = frameDistances(points, rotationZ);
-    var radius = Math.sqrt(Math.abs(distances.left * distances.right)) ||
-      (canvasUnit / Math.tan(previous.fovRadians / 2)) || canvasUnit;
+    var previousRotation = previous.rotation || {};
+    var rotationZ = gridRotationZ(points, previousRotation.z);
+    var centerOfVision = points.centerOfVision;
     var safeUnit = isNearZero(canvasUnit) ? 1 : canvasUnit;
+    var radius = radiusFromPoints(points) ||
+      (safeUnit / Math.tan(previous.fovRadians / 2)) || safeUnit;
+    var frame = {
+      left: inCameraFrame(points.left, centerOfVision, rotationZ),
+      top: inCameraFrame(points.top, centerOfVision, rotationZ),
+      right: inCameraFrame(points.right, centerOfVision, rotationZ)
+    };
+    var rotationX = rotationXFrom(frame, radius);
+    if (isFinite(previousRotation.x)) {
+      rotationX = nearestHalfTurn(rotationX, previousRotation.x);
+    }
 
     return {
       canvasUnit: safeUnit,
-      centerOfVision: { x: points.centerOfVision.x, y: points.centerOfVision.y },
-      fovRadians: 2 * Math.atan(1 / (radius / safeUnit)),
+      centerOfVision: { x: centerOfVision.x, y: centerOfVision.y },
+      fovRadians: 2 * Math.atan(safeUnit / radius),
       rotation: {
-        x: nearestHalfTurn(
-          Math.atan(distances.top / radius) + Math.PI / 2,
-          previous.rotation.x || 0
-        ),
-        y: rotationYFrom(distances, radius),
+        x: rotationX,
+        y: rotationYFrom(frame, radius, rotationX, previousRotation.y),
         z: rotationZ
       }
     };
@@ -387,8 +535,10 @@ Gridz.geometry = (function () {
     radiusFor: radiusFor,
     toCameraFrame: toCameraFrame,
     vanishingPoints: vanishingPoints,
+    isFinitePoint: isFinitePoint,
+    directionOf: directionOf,
+    inCameraFrame: inCameraFrame,
     horizonRotation: horizonRotation,
-    frameDistances: frameDistances,
     cameraFromGrid: cameraFromGrid,
     frameChange: frameChange,
     reframedPerspective: reframedPerspective

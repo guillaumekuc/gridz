@@ -170,74 +170,80 @@ Gridz.geometry = (function () {
     };
   }
 
-  // Signed distances from the center of vision along the horizon (left, right) and the
-  // vertical (top), in radii.
-  function leftDistance(rotationY) {
-    if (isAngle(rotationY, 0)) {
-      return -Infinity;
-    }
-    if (isHalfTurn(rotationY)) {
-      return Infinity;
-    }
+  // Camera model: the camera is fixed (center of vision = principal point,
+  // focal distance from the field of view); rx, ry, rz turn the scene's three
+  // axes in front of it. In the camera frame (x right, y down on screen, z
+  // forward), ry turns them about the vertical, then rx about the camera's
+  // horizontal axis; rz turns the image about the center of vision. Each axis
+  // direction projects to its vanishing point; rx moves the horizon off the
+  // center of vision by radius·tan rx (docs/02-vanishing-points.md).
+  // A trig value under this is a rounding left-over (cos 90° is 6e-17).
+  var TRIG_EPSILON = 1e-12;
+  // A direction this flat (z of a unit vector) vanishes at infinity: the
+  // same 0.01° as ANGLE_EPSILON.
+  var INFINITY_Z = Math.sin(ANGLE_EPSILON);
 
-    return Math.tan(rotationY - Math.PI / 2);
+  function cleanTrig(value) {
+    return Math.abs(value) < TRIG_EPSILON ? 0 : value;
   }
 
-  function topDistance(rotationX) {
-    if (isAngle(rotationX, 0)) {
-      return -Infinity;
-    }
-    if (isHalfTurn(rotationX)) {
-      return Infinity;
-    }
+  // The scene's left, top and right axes in the camera frame, before rz.
+  function axisDirections(rotation) {
+    var cosX = cleanTrig(Math.cos(rotation.x));
+    var sinX = cleanTrig(Math.sin(rotation.x));
+    var cosY = cleanTrig(Math.cos(rotation.y));
+    var sinY = cleanTrig(Math.sin(rotation.y));
 
-    return Math.tan(rotationX - Math.PI / 2);
-  }
-
-  function rightDistance(rotationY) {
-    if (isAngle(rotationY, Math.PI / 2)) {
-      return Infinity;
-    }
-    if (isAngle(rotationY, -Math.PI / 2)) {
-      return -Infinity;
-    }
-
-    return Math.tan(rotationY);
-  }
-
-  // A vanishing point at the center of vision (distance 0 × infinite radius) is NaN.
-  function roundedOrCenterOfVision(value, centerOfVisionValue) {
-    var rounded = Math.round(value);
-    if (isNaN(rounded)) {
-      return centerOfVisionValue;
-    }
-
-    return rounded;
-  }
-
-  function alongHorizon(centerOfVision, distance, frame) {
     return {
-      x: roundedOrCenterOfVision(
-        centerOfVision.x + distance * Math.cos(frame.rotationZ) * frame.radius,
-        centerOfVision.x
-      ),
-      y: roundedOrCenterOfVision(
-        centerOfVision.y + distance * Math.sin(frame.rotationZ) * frame.radius,
-        centerOfVision.y
-      )
+      left: { x: -cosY, y: sinY * sinX, z: sinY * cosX },
+      top: { x: 0, y: -cosX, z: sinX },
+      right: { x: sinY, y: cosY * sinX, z: cosY * cosX }
     };
   }
 
-  function alongVertical(centerOfVision, distance, frame) {
+  function turned(vector, angle) {
+    var cosine = cleanTrig(Math.cos(angle));
+    var sine = cleanTrig(Math.sin(angle));
+
     return {
-      x: roundedOrCenterOfVision(
-        centerOfVision.x - distance * Math.sin(frame.rotationZ) * frame.radius,
-        centerOfVision.x
-      ),
-      y: roundedOrCenterOfVision(
-        centerOfVision.y + distance * Math.cos(frame.rotationZ) * frame.radius,
-        centerOfVision.y
-      )
+      x: cosine * vector.x - sine * vector.y,
+      y: sine * vector.x + cosine * vector.y
+    };
+  }
+
+  function unit(vector) {
+    var length = Math.sqrt(vector.x * vector.x + vector.y * vector.y);
+
+    return length === 0 ? { x: 0, y: 0 } : { x: vector.x / length, y: vector.y / length };
+  }
+
+  // A point at infinity keeps the ±Infinity coordinates the rest of Gridz
+  // reads (a coordinate the direction does not reach stays the center of
+  // vision's), plus its direction on screen.
+  function pointAtInfinity(direction, centerOfVision) {
+    return {
+      x: Math.abs(direction.x) > INFINITY_Z ? signOf(direction.x) * Infinity : centerOfVision.x,
+      y: Math.abs(direction.y) > INFINITY_Z ? signOf(direction.y) * Infinity : centerOfVision.y,
+      direction: direction
+    };
+  }
+
+  function projected(direction, centerOfVision, frame) {
+    var length = Math.sqrt(direction.x * direction.x + direction.y * direction.y +
+      direction.z * direction.z);
+    var onScreen;
+    if (Math.abs(direction.z) <= INFINITY_Z * length) {
+      return pointAtInfinity(unit(turned(direction, frame.rotationZ)), centerOfVision);
+    }
+
+    onScreen = turned({
+      x: direction.x / direction.z * frame.radius,
+      y: direction.y / direction.z * frame.radius
+    }, frame.rotationZ);
+
+    return {
+      x: Math.round(centerOfVision.x + onScreen.x),
+      y: Math.round(centerOfVision.y + onScreen.y)
     };
   }
 
@@ -248,13 +254,48 @@ Gridz.geometry = (function () {
       rotationZ: camera.rotation.z
     };
     var centerOfVision = camera.centerOfVision;
+    var axes = axisDirections(camera.rotation);
 
     return {
       radius: frame.radius,
       centerOfVision: { x: centerOfVision.x, y: centerOfVision.y },
-      left: alongHorizon(centerOfVision, leftDistance(camera.rotation.y), frame),
-      top: alongVertical(centerOfVision, topDistance(camera.rotation.x), frame),
-      right: alongHorizon(centerOfVision, rightDistance(camera.rotation.y), frame)
+      left: projected(axes.left, centerOfVision, frame),
+      top: projected(axes.top, centerOfVision, frame),
+      right: projected(axes.right, centerOfVision, frame)
+    };
+  }
+
+  function isFinitePoint(point) {
+    return isFinite(point.x) && isFinite(point.y);
+  }
+
+  // The screen direction of a point at infinity: the one it carries, else
+  // the signs of its infinite coordinates.
+  function directionOf(point) {
+    if (point.direction) {
+      return unit(point.direction);
+    }
+
+    return unit({
+      x: isFinite(point.x) ? 0 : signOf(point.x),
+      y: isFinite(point.y) ? 0 : signOf(point.y)
+    });
+  }
+
+  // A vanishing point in the camera frame (origin at the center of vision,
+  // turned back by rz): finite, or ±Infinity along its turned direction.
+  function inCameraFrame(point, centerOfVision, rotationZ) {
+    var direction;
+    if (isFinitePoint(point)) {
+      return turned({ x: point.x - centerOfVision.x, y: point.y - centerOfVision.y }, -rotationZ);
+    }
+
+    direction = turned(directionOf(point), -rotationZ);
+
+    return {
+      x: Math.abs(direction.x) > INFINITY_Z ? signOf(direction.x) * Infinity : 0,
+      y: Math.abs(direction.y) > INFINITY_Z ? signOf(direction.y) * Infinity : 0,
+      direction: direction
     };
   }
 
@@ -273,46 +314,153 @@ Gridz.geometry = (function () {
     return rotationZ;
   }
 
-  // Distances of the three vanishing points to the center of vision, in pixels, in the
-  // camera's frame.
-  function frameDistances(points, rotationZ) {
+  // Of an angle and its half turn, the one nearest the previous rz.
+  function nearestOrientation(angle, previous) {
+    var flipped = wrapToHalfTurn(angle + Math.PI);
+    var kept = wrapToHalfTurn(angle);
+    if (!isFinite(previous)) {
+      return kept;
+    }
+
+    return Math.abs(wrapToHalfTurn(flipped - previous)) <
+      Math.abs(wrapToHalfTurn(kept - previous)) ? flipped : kept;
+  }
+
+  function isAtCenter(point, centerOfVision) {
+    return isFinitePoint(point) && isNearZero(point.x - centerOfVision.x) &&
+      isNearZero(point.y - centerOfVision.y);
+  }
+
+  // rz of a drawn grid: the horizon through the left and right points; else
+  // perpendicular to the vertical (center of vision to the top point, or the
+  // top point's direction at infinity); else the previous one (top point on
+  // the center of vision: the horizon is at infinity).
+  function gridRotationZ(points, previousZ) {
+    var centerOfVision = points.centerOfVision;
+    var vertical;
+    if (isFinitePoint(points.left) && isFinitePoint(points.right) &&
+      !(isNearZero(points.right.x - points.left.x) && isNearZero(points.right.y - points.left.y))) {
+      return nearestOrientation(
+        Math.atan2(points.right.y - points.left.y, points.right.x - points.left.x), previousZ);
+    }
+    if (isAtCenter(points.top, centerOfVision)) {
+      return isFinite(previousZ) ? previousZ : 0;
+    }
+
+    vertical = isFinitePoint(points.top) ?
+      { x: points.top.x - centerOfVision.x, y: points.top.y - centerOfVision.y } :
+      directionOf(points.top);
+
+    return nearestOrientation(Math.atan2(vertical.y, vertical.x) + Math.PI / 2, previousZ);
+  }
+
+  function distanceFromCenter(point, centerOfVision) {
+    return Math.sqrt(Math.pow(point.x - centerOfVision.x, 2) + Math.pow(point.y - centerOfVision.y, 2));
+  }
+
+  // Two vanishing points of perpendicular axes, seen from the center of
+  // vision: (a - c)·(b - c) = -radius². Points are whole pixels, so of the
+  // usable pairs the nearest one is the most precise (a far point's rounding
+  // weighs on the product by the other's distance).
+  // One pair's radius and how far its farther point is, or null.
+  function pairRadius(first, second, centerOfVision) {
+    var product;
+    if (!(first && second && isFinitePoint(first) && isFinitePoint(second)) ||
+      isAtCenter(first, centerOfVision) || isAtCenter(second, centerOfVision)) {
+      return null;
+    }
+
+    product = -((first.x - centerOfVision.x) * (second.x - centerOfVision.x) +
+      (first.y - centerOfVision.y) * (second.y - centerOfVision.y));
+    if (!(product > NEAR_ZERO_EPSILON)) {
+      return null;
+    }
+
     return {
-      left: toCameraFrame(points.left, points.centerOfVision, rotationZ).x,
-      top: toCameraFrame(points.top, points.centerOfVision, rotationZ).y,
-      right: toCameraFrame(points.right, points.centerOfVision, rotationZ).x
+      radius: Math.sqrt(product),
+      reach: Math.max(distanceFromCenter(first, centerOfVision),
+        distanceFromCenter(second, centerOfVision))
     };
   }
 
-  function rotationYFrom(distances, radius) {
-    var rotationY = Math.atan(distances.left / radius) + Math.PI / 2;
-    if (isNaN(rotationY)) {
-      return Math.atan(distances.right / radius);
+  function radiusFromPoints(points) {
+    var pairs = [['left', 'right'], ['left', 'top'], ['top', 'right']];
+    var best = { radius: undefined, reach: Infinity };
+    var pairIndex;
+    var candidate;
+    for (pairIndex = 0; pairIndex < pairs.length; pairIndex++) {
+      candidate = pairRadius(points[pairs[pairIndex][0]], points[pairs[pairIndex][1]],
+        points.centerOfVision);
+      if (candidate !== null && candidate.reach < best.reach) {
+        best = candidate;
+      }
     }
 
-    return rotationY;
+    return best.radius;
   }
 
-  // The camera back from the points of a drawn grid. previous: the camera the
-  // grid was drawn with (field of view when one point is at infinity, rx).
+  // ry from a side point on the horizon (radius / cos rx from the center of
+  // vision along it), or, with rx at ±90° (both side points at infinity),
+  // from their direction; previous keeps the half turn.
+  function rotationYFrom(frame, radius, rotationX, previousY) {
+    var cosX = cleanTrig(Math.cos(rotationX));
+    var sinX = cleanTrig(Math.sin(rotationX));
+    var rotationY;
+    if (Math.abs(cosX) > INFINITY_Z) {
+      // the farther side point: whole pixels hurt a near one most
+      rotationY = Math.abs(frame.left.x) >= Math.abs(frame.right.x) || isNaN(frame.right.x) ?
+        Math.atan(frame.left.x * cosX / radius) + Math.PI / 2 :
+        Math.atan(frame.right.x * cosX / radius);
+    } else if (frame.right.direction) {
+      rotationY = Math.atan2(frame.right.direction.x, frame.right.direction.y * sinX);
+    } else if (frame.left.direction) {
+      rotationY = Math.atan2(frame.left.direction.y * sinX, -frame.left.direction.x);
+    } else {
+      rotationY = previousY;
+    }
+
+    return isFinite(previousY) ? nearestHalfTurn(rotationY, previousY) : rotationY;
+  }
+
+  // rx from the top point (radius / tan rx from the center of vision), or,
+  // when the horizon is farther (top point within a radius), from the
+  // horizon (radius·tan rx): the far one is less hurt by whole pixels.
+  function rotationXFrom(frame, radius) {
+    var side = isFinitePoint(frame.left) ? frame.left : frame.right;
+    if (isFinitePoint(frame.top) && Math.abs(frame.top.y) < radius && isFinitePoint(side)) {
+      return Math.atan(side.y / radius);
+    }
+
+    return Math.atan(frame.top.y / radius) + Math.PI / 2;
+  }
+
+  // The camera back from the points of a drawn grid (or matched vanishing
+  // points with their center of vision). previous: the camera before (its
+  // field of view when fewer than two points are finite, and the half turns).
   function cameraFromGrid(points, canvasUnit, previous) {
-    var slope = (points.right.y - points.left.y) /
-      (points.right.x - points.left.x) || 0;
-    var rotationZ = horizonRotation(points, slope);
-    var distances = frameDistances(points, rotationZ);
-    var radius = Math.sqrt(Math.abs(distances.left * distances.right)) ||
-      (canvasUnit / Math.tan(previous.fovRadians / 2)) || canvasUnit;
+    var previousRotation = previous.rotation || {};
+    var rotationZ = gridRotationZ(points, previousRotation.z);
+    var centerOfVision = points.centerOfVision;
     var safeUnit = isNearZero(canvasUnit) ? 1 : canvasUnit;
+    var radius = radiusFromPoints(points) ||
+      (safeUnit / Math.tan(previous.fovRadians / 2)) || safeUnit;
+    var frame = {
+      left: inCameraFrame(points.left, centerOfVision, rotationZ),
+      top: inCameraFrame(points.top, centerOfVision, rotationZ),
+      right: inCameraFrame(points.right, centerOfVision, rotationZ)
+    };
+    var rotationX = rotationXFrom(frame, radius);
+    if (isFinite(previousRotation.x)) {
+      rotationX = nearestHalfTurn(rotationX, previousRotation.x);
+    }
 
     return {
       canvasUnit: safeUnit,
-      centerOfVision: { x: points.centerOfVision.x, y: points.centerOfVision.y },
-      fovRadians: 2 * Math.atan(1 / (radius / safeUnit)),
+      centerOfVision: { x: centerOfVision.x, y: centerOfVision.y },
+      fovRadians: 2 * Math.atan(safeUnit / radius),
       rotation: {
-        x: nearestHalfTurn(
-          Math.atan(distances.top / radius) + Math.PI / 2,
-          previous.rotation.x || 0
-        ),
-        y: rotationYFrom(distances, radius),
+        x: rotationX,
+        y: rotationYFrom(frame, radius, rotationX, previousRotation.y),
         z: rotationZ
       }
     };
@@ -392,8 +540,10 @@ Gridz.geometry = (function () {
     radiusFor: radiusFor,
     toCameraFrame: toCameraFrame,
     vanishingPoints: vanishingPoints,
+    isFinitePoint: isFinitePoint,
+    directionOf: directionOf,
+    inCameraFrame: inCameraFrame,
     horizonRotation: horizonRotation,
-    frameDistances: frameDistances,
     cameraFromGrid: cameraFromGrid,
     frameChange: frameChange,
     reframedPerspective: reframedPerspective
@@ -692,6 +842,10 @@ Gridz.solve = (function () {
       'vanishing points have same x-coordinate',
     parallel: 'Unable to match user perspective guides: Lines are parallel',
     outside: 'Unable to match user perspective guides',
+    notCamera: 'These three vanishing points cannot come from one camera: ' +
+      'their triangle needs every angle under 90°',
+    outsideCircle: 'The center of vision must see the two vanishing points ' +
+      'at a right angle or more: move it between them, nearer their line',
     twoMoved: 'Grab one point at a time'
   };
 
@@ -744,73 +898,60 @@ Gridz.solve = (function () {
     };
   }
 
-  // The center of vision is where the horizon (left to right point) meets its
-  // perpendicular through the top point.
-  function centerOfVisionFromAxes(points) {
-    var deltaX = points.right.x - points.left.x;
-    var horizon = {
-      slope: (points.right.y - points.left.y) / deltaX,
-      offset: (points.right.x * points.left.y - points.left.x * points.right.y) /
-        deltaX
-    };
-    var verticalSlope = Math.tan(Math.atan(horizon.slope) + Math.PI / 2);
-    var verticalOffset = points.top.y - verticalSlope * points.top.x;
-    if (geometry.isNearZero(verticalSlope - horizon.slope)) {
-      return { error: ERRORS.parallel };
+  // Camera model: with three vanishing points the center of vision is their
+  // orthocentre (where the triangle's altitudes meet: each axis is
+  // perpendicular to the other two). It exists for an acute triangle only.
+  function orthocentre(points) {
+    var left = points.left;
+    var top = points.top;
+    var right = points.right;
+    // (h - top)·(right - left) = 0 and (h - left)·(right - top) = 0
+    var first = { x: right.x - left.x, y: right.y - left.y };
+    var second = { x: right.x - top.x, y: right.y - top.y };
+    var firstValue = top.x * first.x + top.y * first.y;
+    var secondValue = left.x * second.x + left.y * second.y;
+    var determinant = first.x * second.y - first.y * second.x;
+    if (geometry.isNearZero(determinant)) {
+      return null;
     }
 
     return {
-      slope: horizon.slope,
-      x: Math.round((horizon.offset - verticalOffset) / (verticalSlope - horizon.slope)),
-      y: Math.round(
-        (verticalOffset * horizon.slope - horizon.offset * verticalSlope) /
-        (horizon.slope - verticalSlope)
-      )
+      x: (firstValue * second.y - first.y * secondValue) / determinant,
+      y: (first.x * secondValue - firstValue * second.x) / determinant
     };
   }
 
-  // Left and right on the same side of the center of vision would make both of them
-  // left (or right) points.
-  function isBetweenSides(centerOfVision, points) {
-    return centerOfVision.x <= Math.max(points.left.x, points.right.x) &&
-      centerOfVision.x >= Math.min(points.left.x, points.right.x) &&
-      centerOfVision.y <= Math.max(points.left.y, points.right.y) &&
-      centerOfVision.y >= Math.min(points.left.y, points.right.y);
+  function squaredRadius(first, second, centerOfVision) {
+    return -((first.x - centerOfVision.x) * (second.x - centerOfVision.x) +
+      (first.y - centerOfVision.y) * (second.y - centerOfVision.y));
   }
 
-  function matchedCamera(points, canvasUnit) {
-    var distances = geometry.frameDistances(points, points.rotationZ);
-    var radius = Math.sqrt(Math.abs(distances.left * distances.right));
-    var safeUnit = geometry.isNearZero(canvasUnit) ? 1 : canvasUnit;
-
-    return {
-      canvasUnit: safeUnit,
-      centerOfVision: points.centerOfVision,
-      fovRadians: 2 * Math.atan(1 / (radius / safeUnit)),
-      rotation: {
-        x: Math.atan(distances.top / radius) + Math.PI / 2,
-        y: Math.atan(distances.left / radius) + Math.PI / 2,
-        z: points.rotationZ
-      }
-    };
-  }
-
-  // Perspective Match, first half: the center of vision. points: { left, top, right }.
+  // Perspective Match, first half: the center of vision (the orthocentre),
+  // with the horizon's slope. points: { left, top, right }.
   function matchCenterOfVision(points) {
     var centerOfVision;
     if (geometry.isNearZero(points.right.x - points.left.x)) {
       return { error: ERRORS.sameX };
     }
 
-    centerOfVision = centerOfVisionFromAxes(points);
-    if (centerOfVision.error) {
-      return centerOfVision;
+    centerOfVision = orthocentre(points);
+    if (centerOfVision === null) {
+      return { error: ERRORS.parallel };
     }
-    if (!isBetweenSides(centerOfVision, points)) {
-      return { error: ERRORS.outside };
+    if (!(squaredRadius(points.left, points.right, centerOfVision) > 0 &&
+      squaredRadius(points.left, points.top, centerOfVision) > 0)) {
+      return { error: ERRORS.notCamera };
     }
 
-    return centerOfVision;
+    return {
+      slope: (points.right.y - points.left.y) / (points.right.x - points.left.x),
+      x: Math.round(centerOfVision.x),
+      y: Math.round(centerOfVision.y)
+    };
+  }
+
+  function safeUnitOf(canvasUnit) {
+    return geometry.isNearZero(canvasUnit) ? 1 : canvasUnit;
   }
 
   // Perspective Match, second half: the camera, once the canvas is known.
@@ -821,65 +962,85 @@ Gridz.solve = (function () {
       top: points.top,
       right: points.right
     };
-    withCenterOfVision.rotationZ = geometry.horizonRotation(withCenterOfVision, centerOfVision.slope);
+    var rotationZ = geometry.horizonRotation(withCenterOfVision, centerOfVision.slope);
 
-    return matchedCamera(withCenterOfVision, canvasUnit);
+    return geometry.cameraFromGrid(withCenterOfVision, safeUnitOf(canvasUnit),
+      { rotation: { x: 0, z: rotationZ } });
   }
 
-  // Perspective Match with two vanishing points (left and right): a level
-  // camera, verticals parallel (rx 0). Two points give the horizon, not where
-  // on it the center of vision is: guess is the user's center of vision, and
-  // the center of vision is the horizon point nearest it.
+  // Perspective Match with two vanishing points (left and right): two
+  // points do not say where the center of vision is, so it is the guess (the
+  // user's center of vision, the canvas center by default). It must see the
+  // two points at a right angle or more (inside the circle through them);
+  // the horizon's distance from it gives the tilt (rx), and the top point
+  // follows.
   function matchTwoPoints(points, guess, canvasUnit) {
-    var along = { x: points.right.x - points.left.x, y: points.right.y - points.left.y };
-    var fraction;
-    var centerOfVision;
+    var centerOfVision = { x: Math.round(guess.x), y: Math.round(guess.y) };
+    var withCenterOfVision;
+    var radiusSquared;
     var rotationZ;
-    var distances;
+    var horizon;
     var radius;
-    var safeUnit = geometry.isNearZero(canvasUnit) ? 1 : canvasUnit;
-    if (geometry.isNearZero(along.x)) {
+    var rotationX;
+    if (geometry.isNearZero(points.right.x - points.left.x)) {
       return { error: ERRORS.sameX };
     }
 
-    fraction = ((guess.x - points.left.x) * along.x + (guess.y - points.left.y) * along.y) /
-      (along.x * along.x + along.y * along.y);
-    if (!(fraction > 0 && fraction < 1)) {
-      return { error: ERRORS.outside };
+    radiusSquared = squaredRadius(points.left, points.right, centerOfVision);
+    if (!(radiusSquared > geometry.NEAR_ZERO_EPSILON)) {
+      return { error: ERRORS.outsideCircle };
     }
 
-    centerOfVision = {
-      x: Math.round(points.left.x + fraction * along.x),
-      y: Math.round(points.left.y + fraction * along.y)
+    radius = Math.sqrt(radiusSquared);
+    withCenterOfVision = { centerOfVision: centerOfVision, left: points.left, right: points.right };
+    rotationZ = geometry.horizonRotation(withCenterOfVision,
+      (points.right.y - points.left.y) / (points.right.x - points.left.x));
+    horizon = {
+      left: geometry.inCameraFrame(points.left, centerOfVision, rotationZ),
+      right: geometry.inCameraFrame(points.right, centerOfVision, rotationZ)
     };
-    rotationZ = geometry.horizonRotation({ centerOfVision: centerOfVision, right: points.right },
-      along.y / along.x);
-    distances = {
-      left: geometry.toCameraFrame(points.left, centerOfVision, rotationZ).x,
-      right: geometry.toCameraFrame(points.right, centerOfVision, rotationZ).x
-    };
-    radius = Math.sqrt(Math.abs(distances.left * distances.right));
-    if (geometry.isNearZero(radius)) {
-      return { error: ERRORS.outside };
-    }
+    rotationX = Math.atan((horizon.left.y + horizon.right.y) / 2 / radius);
 
     return {
-      canvasUnit: safeUnit,
+      canvasUnit: safeUnitOf(canvasUnit),
       centerOfVision: centerOfVision,
-      fovRadians: 2 * Math.atan(safeUnit / radius),
-      rotation: { x: 0, y: Math.atan(distances.left / radius) + Math.PI / 2, z: rotationZ }
+      fovRadians: 2 * Math.atan(safeUnitOf(canvasUnit) / radius),
+      rotation: {
+        x: rotationX,
+        y: Math.atan(horizon.left.x * Math.cos(rotationX) / radius) + Math.PI / 2,
+        z: rotationZ
+      }
     };
   }
 
-  // Perspective Match with one vanishing point: one-point perspective, the
-  // point is the center of vision (the "left" family converges there, the
-  // others stay parallel). Field of view and rz: previous's (the panel's).
+  // Perspective Match with one vanishing point (the "left" family): the
+  // camera stays (center of vision, field of view and rz: previous's, the
+  // panel's); the point's height off the center of vision gives rx (it is on
+  // the horizon) and its distance along it ry. On the center of vision: a
+  // one-point view (rx 0, ry 90).
   function matchOnePoint(point, previous, canvasUnit) {
+    var safeUnit = safeUnitOf(canvasUnit);
+    var radius = geometry.radiusFor(previous.fovRadians, safeUnit);
+    var rotationZ = previous.rotation.z || 0;
+    var centerOfVision = previous.centerOfVision;
+    var inFrame;
+    var rotationX;
+    if (!centerOfVision || !geometry.isFinitePoint(centerOfVision)) {
+      centerOfVision = { x: Math.round(point.x), y: Math.round(point.y) };
+    }
+
+    inFrame = geometry.inCameraFrame(point, centerOfVision, rotationZ);
+    rotationX = Math.atan(inFrame.y / radius);
+
     return {
-      canvasUnit: geometry.isNearZero(canvasUnit) ? 1 : canvasUnit,
-      centerOfVision: { x: Math.round(point.x), y: Math.round(point.y) },
+      canvasUnit: safeUnit,
+      centerOfVision: { x: centerOfVision.x, y: centerOfVision.y },
       fovRadians: previous.fovRadians,
-      rotation: { x: 0, y: Math.PI / 2, z: previous.rotation.z }
+      rotation: {
+        x: rotationX,
+        y: Math.atan(inFrame.x * Math.cos(rotationX) / radius) + Math.PI / 2,
+        z: rotationZ
+      }
     };
   }
 
@@ -907,11 +1068,6 @@ Gridz.solve = (function () {
       Math.sqrt(Math.pow(inFrame.x, 2) + Math.pow(inFrame.y, 2));
   }
 
-  // asin covers ±90°, enough for a side point.
-  function sideTurn(inFrame) {
-    return Math.asin(inFrame.y / signedLength(inFrame, inFrame.x));
-  }
-
   // acos gives 0 to 180°: the sign of x picks the side. Past ±90° the top
   // point flips into a bottom point, so the sign flips too.
   function topTurn(inFrame) {
@@ -923,13 +1079,27 @@ Gridz.solve = (function () {
     return -geometry.signOf(inFrame.x) * turn;
   }
 
+  // A side point is on the horizon, radius·tan rx below the center of vision
+  // in the camera frame; rx stays, so the point's distance to the center of
+  // vision gives its place along the horizon (ry) and its angle the turn
+  // (rz). Nearer than the horizon: the nearest place on it.
   function grabbedSide(camera, inFrame, isLeft) {
-    var radii = signedLength(inFrame, inFrame.x) / camera.radius;
-    var rotationY = isLeft ? Math.atan(radii) + Math.PI / 2 : Math.atan(radii);
+    var cosX = Math.cos(camera.rotation.x);
+    var offset = camera.radius * Math.tan(camera.rotation.x);
+    var length = Math.sqrt(inFrame.x * inFrame.x + inFrame.y * inFrame.y);
+    var along;
+    var rotationY;
+    if (Math.abs(cosX) < Math.sin(geometry.ANGLE_EPSILON)) {
+      return camera.rotation;
+    }
+
+    along = geometry.signOf(inFrame.x) * Math.sqrt(Math.max(0, length * length - offset * offset));
+    rotationY = Math.atan(along * cosX / camera.radius);
 
     return {
-      z: geometry.wrapToHalfTurn(camera.rotation.z + sideTurn(inFrame)),
-      y: geometry.nearestHalfTurn(rotationY, camera.rotation.y),
+      z: geometry.wrapToHalfTurn(camera.rotation.z +
+        Math.atan2(inFrame.y, inFrame.x) - Math.atan2(offset, along)),
+      y: geometry.nearestHalfTurn(isLeft ? rotationY + Math.PI / 2 : rotationY, camera.rotation.y),
       x: camera.rotation.x
     };
   }
@@ -997,16 +1167,19 @@ Gridz.photoshop = (function () {
   var PATH_NAMES = {
     grid: GRID_NAME,
     grab: 'grab [' + GRID_NAME + ']',
+    // Left over from older versions (pen-drawn match slots, VP cycles):
+    // deleted, never drawn.
     lVP: 'lVP [' + GRID_NAME + ']',
     tVP: 'tVP [' + GRID_NAME + ']',
     rVP: 'rVP [' + GRID_NAME + ']',
-    // Left over from older versions (VP cycles): deleted, never drawn.
     bVP: 'bVP [' + GRID_NAME + ']',
     // Perspective Match guides, by vanishing point count: the count is in
     // the name, so it survives a panel reload.
     guides1: 'guides 1VP [' + GRID_NAME + ']',
     guides2: 'guides 2VP [' + GRID_NAME + ']',
-    guides3: 'guides 3VP [' + GRID_NAME + ']'
+    guides3: 'guides 3VP [' + GRID_NAME + ']',
+    // The grid solved from the guides, a path of its own beside them.
+    preview: 'preview [' + GRID_NAME + ']'
   };
   var HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
   var PRINT_LAYER_OPACITY = 30;
@@ -1146,32 +1319,8 @@ Gridz.photoshop = (function () {
     return { x: anchor[0], y: anchor[1] };
   }
 
-  // A Perspective Match path: one point, or two lines of two points each.
-  function readMatchPath(name) {
-    var subPaths;
-    try {
-      subPaths = documentPaths().getByName(name).subPathItems;
-    } catch (missing) {
-      return null;
-    }
-    if (subPaths.length === 1 && subPaths[0].pathPoints.length === 1) {
-      return { point: anchorAt(subPaths[0], 0) };
-    }
-    if (subPaths.length !== 2 || subPaths[0].pathPoints.length !== 2 ||
-      subPaths[1].pathPoints.length !== 2) {
-      return null;
-    }
-
-    return {
-      lines: [
-        [anchorAt(subPaths[0], 0), anchorAt(subPaths[0], 1)],
-        [anchorAt(subPaths[1], 0), anchorAt(subPaths[1], 1)]
-      ]
-    };
-  }
-
-  // The first count sub paths, each as its list of anchors ({x, y}), or
-  // null when the path is missing or shorter.
+  // The first count sub paths (all without count), each as its list of
+  // anchors ({x, y}), or null when the path is missing or shorter.
   function readSubPaths(name, count) {
     var subPaths;
     var lists = [];
@@ -1182,6 +1331,9 @@ Gridz.photoshop = (function () {
       subPaths = documentPaths().getByName(name).subPathItems;
     } catch (missing) {
       return null;
+    }
+    if (count === undefined) {
+      count = subPaths.length;
     }
     if (subPaths.length < count) {
       return null;
@@ -1223,15 +1375,6 @@ Gridz.photoshop = (function () {
 
   function deselectPath(name) {
     documentPaths().getByName(name).deselect();
-  }
-
-  function selectOrCreatePath(name) {
-    if (!hasPath(name)) {
-      documentPaths().add(name, []);
-      return;
-    }
-
-    selectPath(name);
   }
 
   // The panel listens for these (Observer, through CEP's event bus).
@@ -1582,14 +1725,12 @@ Gridz.photoshop = (function () {
     drawPath: drawPath,
     handleLists: handleLists,
     readHandles: readHandles,
-    readMatchPath: readMatchPath,
     readSubPaths: readSubPaths,
     hasPath: hasPath,
     removePath: removePath,
     removePathIfAny: removePathIfAny,
     selectPath: selectPath,
     deselectPath: deselectPath,
-    selectOrCreatePath: selectOrCreatePath,
     dispatch: dispatch,
     canvasSize: canvasSize,
     setResolution: setResolution,
@@ -1608,7 +1749,6 @@ Gridz.photoshop = (function () {
   var PATH_NAMES = photoshop.PATH_NAMES;
   var TARGET_DPI = 72;
   var DRAFT_RAY_COUNT = 16;
-  var MATCH_SIDES = ['lVP', 'tVP', 'rVP'];
   var state = {
     rayCount: 72,
     storedTool: false,
@@ -1616,6 +1756,8 @@ Gridz.photoshop = (function () {
     canvasUnit: undefined,
     grabStart: null,
     guidesSignature: '',
+    centerMode: 'orthocenter',
+    matchView: 'guides',
     liveMark: null,
     camera: {
       centerOfVision: { x: undefined, y: undefined },
@@ -1717,46 +1859,21 @@ Gridz.photoshop = (function () {
     return geometry.vanishingPoints(coreCamera(), state.canvasUnit);
   }
 
-  // Strategy per vanishing point: at infinity it draws parallel lines.
-  function rayStrategies(points) {
-    var rotation = coreCamera().rotation;
-    var isLeftAtInfinity = geometry.isAngle(rotation.y, 0) ||
-      geometry.isHalfTurn(rotation.y);
-    var isTopAtInfinity = geometry.isAngle(rotation.x, 0) ||
-      geometry.isHalfTurn(rotation.x);
-    var isRightAtInfinity = geometry.isAngle(rotation.y, Math.PI / 2) ||
-      geometry.isAngle(rotation.y, -Math.PI / 2);
-
-    return [
-      rays.forPoint(points.top, isTopAtInfinity, rotation.z + Math.PI / 2),
-      rays.forPoint(points.left, isLeftAtInfinity, rotation.z),
-      rays.forPoint(points.right, isRightAtInfinity, rotation.z)
-    ];
-  }
-
-  // A vanishing point at infinity gets its direction: along the horizon (left,
-  // right) or the vertical (top), on the side its infinite coordinates are.
-  function setDirection(point, centerOfVision, axis) {
-    var side;
-    if (isFinite(point.x) && isFinite(point.y)) {
-      return;
+  // Strategy per vanishing point: at infinity it draws parallel lines along
+  // the direction the core gives it.
+  function rayStrategy(point) {
+    var direction;
+    if (geometry.isFinitePoint(point)) {
+      return rays.forPoint(point, false);
     }
 
-    side = Math.abs(axis.x) >= Math.abs(axis.y) ?
-      (point.x > centerOfVision.x ? 1 : -1) * (axis.x > 0 ? 1 : -1) :
-      (point.y > centerOfVision.y ? 1 : -1) * (axis.y > 0 ? 1 : -1);
-    point.direction = { x: side * axis.x, y: side * axis.y };
+    direction = geometry.directionOf(point);
+
+    return rays.forPoint(point, true, Math.atan2(direction.y, direction.x));
   }
 
-  function withDirections(points) {
-    var rotationZ = coreCamera().rotation.z;
-    var horizon = { x: Math.cos(rotationZ), y: Math.sin(rotationZ) };
-    var vertical = { x: -Math.sin(rotationZ), y: Math.cos(rotationZ) };
-    setDirection(points.left, points.centerOfVision, horizon);
-    setDirection(points.right, points.centerOfVision, horizon);
-    setDirection(points.top, points.centerOfVision, vertical);
-
-    return points;
+  function rayStrategies(points) {
+    return [rayStrategy(points.top), rayStrategy(points.left), rayStrategy(points.right)];
   }
 
   // The grid path: the four handles (center of vision, left, top, right; the panel and
@@ -1764,7 +1881,7 @@ Gridz.photoshop = (function () {
   function gridPointLists() {
     var points = vanishingPoints();
     var strategies = rayStrategies(points);
-    var lists = photoshop.handleLists(withDirections(points));
+    var lists = photoshop.handleLists(points);
     var strategyIndex;
     for (strategyIndex = 0; strategyIndex < strategies.length; strategyIndex++) {
       lists = lists.concat(
@@ -1984,14 +2101,17 @@ Gridz.photoshop = (function () {
     return cameraValues().join(',');
   }
 
-  // Perspective Match takes 1, 2 or 3 vanishing points: the sides each
-  // count uses (one point: the left family, converging at the center of vision).
-  var MATCH_SIDES_BY_COUNT = { 1: ['left'], 2: ['left', 'right'], 3: ['left', 'top', 'right'] };
-  var SLOT_BY_SIDE = { left: 'lVP', top: 'tVP', right: 'rVP' };
+  // Perspective Match: one pair of guide lines per vanishing point, numbered
+  // VP 1, VP 2, VP 3 (the left, right and top families). The guides path
+  // holds the pairs in that order, so changing the count keeps the first
+  // ones. The preview (a draft grid) is a path of its own.
+  var MATCH_SIDES_BY_COUNT = { 1: ['left'], 2: ['left', 'right'], 3: ['left', 'right', 'top'] };
+  // Where the center of vision is: the orthocentre of 3 vanishing points,
+  // the canvas midpoint, or the panel's own (manual, the Settings fields).
+  var CENTER_MODES = { orthocenter: true, canvas: true, manual: true };
   var ERRORS = {
-    slots: 'Fill one slot, left and right (2 vanishing points), or all three',
-    guides: 'The guides path has lost a guide line: delete the guides and press Guides again',
-    parallel: 'Two guide lines are parallel: they meet at no vanishing point'
+    lost: 'a guide line was lost: reset it',
+    parallel: 'its two lines are parallel, they meet nowhere'
   };
   // Guides seeded around the canvas center, as fractions of its short side:
   // each pair's distance from the center, the gap between its two lines,
@@ -2011,36 +2131,6 @@ Gridz.photoshop = (function () {
       null : crossing;
   }
 
-  // Each side: a point the user drew, or where their two lines cross; the
-  // count is how many slots are filled (left and right for two, any one).
-  function slotPoints() {
-    var points = {};
-    var sides = [];
-    var sideNames = ['left', 'top', 'right'];
-    var sideIndex;
-    var drawn;
-    var point;
-    for (sideIndex = 0; sideIndex < sideNames.length; sideIndex++) {
-      drawn = photoshop.readMatchPath(PATH_NAMES[SLOT_BY_SIDE[sideNames[sideIndex]]]);
-      point = drawn === null ? undefined : drawn.point || crossingOf(drawn.lines);
-      if (point === null) {
-        return { error: ERRORS.parallel };
-      }
-      if (point !== undefined) {
-        points[sideNames[sideIndex]] = point;
-        sides.push(sideNames[sideIndex]);
-      }
-    }
-    if (sides.length === 1) {
-      return { count: 1, points: { left: points[sides[0]] } };
-    }
-    if (sides.length === 3 || (sides.length === 2 && points.top === undefined)) {
-      return { count: sides.length, points: points };
-    }
-
-    return { error: ERRORS.slots };
-  }
-
   // The guides path there is, as { name, count }, or null.
   function guidesPath() {
     var count;
@@ -2053,51 +2143,109 @@ Gridz.photoshop = (function () {
     return null;
   }
 
-  // The guide lines (two per vanishing point: left, top, right) and where
-  // each pair crosses.
-  function readGuides(guides) {
-    var sides = MATCH_SIDES_BY_COUNT[guides.count];
-    var lists = photoshop.readSubPaths(guides.name, 2 * sides.length);
-    var points = {};
-    var sideIndex;
-    var listIndex;
-    if (lists === null) {
-      return { error: ERRORS.guides };
-    }
-    for (listIndex = 0; listIndex < lists.length; listIndex++) {
-      if (lists[listIndex].length !== 2) {
-        return { error: ERRORS.guides };
-      }
-    }
-    for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
-      points[sides[sideIndex]] = crossingOf([lists[2 * sideIndex], lists[2 * sideIndex + 1]]);
-      if (points[sides[sideIndex]] === null) {
-        return { error: ERRORS.parallel };
-      }
-    }
-
-    return { count: guides.count, points: points, lines: lists };
+  // Every sub path of a path, each as its list of anchors; [] when missing.
+  function allSubPaths(name) {
+    return photoshop.readSubPaths(name) || [];
   }
 
-  // The camera from 1, 2 or 3 vanishing points, or { error }. Two points
-  // need a guess of the center of vision: the panel's, else the canvas center.
+  // The guide lines (two per vanishing point, VP 1 first), where each pair
+  // crosses, and each pair's state: 'ok', 'lost' (a line is gone or has
+  // more points) or 'parallel'.
+  function readGuides(guides) {
+    var sides = MATCH_SIDES_BY_COUNT[guides.count];
+    var lists = allSubPaths(guides.name);
+    var points = {};
+    var states = [];
+    var pair;
+    var sideIndex;
+    for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
+      pair = [lists[2 * sideIndex], lists[2 * sideIndex + 1]];
+      if (!pair[0] || !pair[1] || pair[0].length !== 2 || pair[1].length !== 2) {
+        states.push('lost');
+      } else {
+        points[sides[sideIndex]] = crossingOf(pair);
+        states.push(points[sides[sideIndex]] === null ? 'parallel' : 'ok');
+      }
+    }
+
+    return { count: guides.count, points: points, lines: lists.slice(0, 2 * sides.length), states: states };
+  }
+
+  // The center of vision for 1 or 2 vanishing points: the canvas midpoint,
+  // or the panel's (manual).
+  function centerGuess() {
+    var guess = state.camera.centerOfVision;
+    if (state.centerMode === 'canvas' || !guess || !isFinitePoint(guess)) {
+      return { x: state.canvas.width / 2, y: state.canvas.height / 2 };
+    }
+
+    return guess;
+  }
+
+  // Only 3 vanishing points have an orthocentre.
+  function usesOrthocenter(count) {
+    return count === 3 && state.centerMode === 'orthocenter';
+  }
+
+  // The camera from 1, 2 or 3 vanishing points, or { error }. With the center
+  // of vision set (canvas or manual), VP 1 and VP 2 give the camera and VP 3
+  // follows.
   function solvedMatch(source) {
     var points = source.points;
     var centerOfVision;
-    var guess = state.camera.centerOfVision;
-    if (source.count === 3) {
+    var camera;
+    if (usesOrthocenter(source.count)) {
       centerOfVision = solve.matchCenterOfVision(points);
       return centerOfVision.error ? centerOfVision :
         solve.matchCamera(points, centerOfVision, state.canvasUnit);
     }
-    if (!guess || !isFinitePoint(guess)) {
-      guess = { x: state.canvas.width / 2, y: state.canvas.height / 2 };
-    }
-    if (source.count === 2) {
-      return solve.matchTwoPoints(points, guess, state.canvasUnit);
+    if (source.count > 1) {
+      return solve.matchTwoPoints(points, centerGuess(), state.canvasUnit);
     }
 
-    return solve.matchOnePoint(points.left, coreCamera(), state.canvasUnit);
+    camera = coreCamera();
+    camera.centerOfVision = centerGuess();
+
+    return solve.matchOnePoint(points.left, camera, state.canvasUnit);
+  }
+
+  // Points that fit no camera together: every valid one of 2 or 3 marked.
+  function markedWrong(states, count) {
+    var sideIndex;
+    for (sideIndex = 0; sideIndex < states.length && count > 1; sideIndex++) {
+      if (states[sideIndex] === 'ok') {
+        states[sideIndex] = 'wrong';
+      }
+    }
+
+    return states;
+  }
+
+  // The guides read and solved: { states, message, solved }. A state per
+  // vanishing point: 'ok', 'lost', 'parallel', 'wrong' (they fit no camera
+  // together) or 'unused' (VP 3 while the center of vision is set).
+  function solveGuides(guides) {
+    var read = readGuides(guides);
+    var states = read.states;
+    var sideIndex;
+    var solved;
+    if (read.count === 3 && !usesOrthocenter(3)) {
+      states[2] = 'unused';
+    }
+    for (sideIndex = 0; sideIndex < states.length; sideIndex++) {
+      if (ERRORS[states[sideIndex]]) {
+        return { read: read, states: states, message: 'VP ' + (sideIndex + 1) + ': ' + ERRORS[states[sideIndex]] };
+      }
+    }
+
+    state.canvas = photoshop.canvasSize();
+    refreshCanvasUnit();
+    solved = solvedMatch(read);
+    if (solved.error) {
+      return { read: read, states: markedWrong(states, read.count), message: solved.error };
+    }
+
+    return { read: read, states: states, message: '', solved: solved };
   }
 
   function segmentLists(lines) {
@@ -2122,25 +2270,23 @@ Gridz.photoshop = (function () {
     }
   }
 
-  function drawGuides(name, lines, rays) {
+  function drawLines(name, lists) {
     photoshop.removePathIfAny(name);
     photoshop.withPixelUnits(function () {
-      photoshop.drawPath(name, segmentLists(lines).concat(rays || []));
+      photoshop.drawPath(name, lists);
     });
   }
 
   function guidesSignature(guides) {
-    var lists = photoshop.readSubPaths(guides.name, 2 * MATCH_SIDES_BY_COUNT[guides.count].length);
-    var parts = [guides.count];
+    var lists = allSubPaths(guides.name);
+    var parts = [guides.count, state.centerMode];
     var listIndex;
     var pointIndex;
-    if (lists === null) {
-      return 'broken';
-    }
     for (listIndex = 0; listIndex < lists.length; listIndex++) {
       for (pointIndex = 0; pointIndex < lists[listIndex].length; pointIndex++) {
         parts.push(Math.round(lists[listIndex][pointIndex].x), Math.round(lists[listIndex][pointIndex].y));
       }
+      parts.push('|');
     }
 
     return parts.join(',');
@@ -2158,7 +2304,7 @@ Gridz.photoshop = (function () {
 
   // Two short lines converging at point, around the canvas center on its
   // side (below the point when it is near the center): each pair in its own
-  // area, so left, top and right guides never cross.
+  // area, so the pairs never cross.
   function guidePair(point, canvas) {
     var shortSide = Math.min(canvas.width, canvas.height);
     var center = { x: canvas.width / 2, y: canvas.height / 2 };
@@ -2193,6 +2339,17 @@ Gridz.photoshop = (function () {
       Math.abs(point.y - canvas.height / 2) < SEED_MAX_DIAGONALS * diagonal;
   }
 
+  function areSeedable(points, sides, canvas) {
+    var sideIndex;
+    for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
+      if (!isSeedable(points[sides[sideIndex]], canvas)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   // The camera the guides are seeded from: the current one (the grid's, or
   // the panel's values), with a default turn for a vanishing point at
   // infinity or too far to converge visibly.
@@ -2207,51 +2364,25 @@ Gridz.photoshop = (function () {
       };
     }
     points = geometry.vanishingPoints(camera, state.canvasUnit);
-    if (count > 1 && !(isSeedable(points.left, canvas) && isSeedable(points.right, canvas))) {
-      camera.rotation.y = geometry.toRadians(SEED_DEGREES.y);
-    }
-    if (count === 3 && !isSeedable(points.top, canvas)) {
-      camera.rotation.x = geometry.toRadians(SEED_DEGREES.x);
+    if (count > 1 && !areSeedable(points, MATCH_SIDES_BY_COUNT[count], canvas)) {
+      camera.rotation = {
+        x: count === 3 ? geometry.toRadians(SEED_DEGREES.x) : 0,
+        y: geometry.toRadians(SEED_DEGREES.y),
+        z: camera.rotation.z
+      };
     }
 
     return camera;
   }
 
-  function removeGuidesPaths() {
-    var count;
-    for (count = 1; count <= 3; count++) {
-      photoshop.removePathIfAny(PATH_NAMES['guides' + count]);
-    }
-  }
-
-  // The user's tool is kept for restoreTool, unless it is already Direct
-  // Selection (Guides pressed again).
-  function showGuidesPath(name) {
-    var tool = photoshop.currentTool();
-    photoshop.selectPath(name);
-    if (tool === 'directSelectTool') {
-      return;
-    }
-
-    state.storedTool = state.storedTool || tool;
-    photoshop.selectTool('directSelectTool');
-  }
-
-  // New guides for count vanishing points, seeded from the current grid (a
-  // default view where it cannot be), in one "guides NVP [Gridz]" path that
-  // replaces any other; shown, with Direct Selection to drag their anchors.
-  function seedGuides(count) {
+  // Seeded guide lines for count vanishing points, VP 1 first.
+  function seededLines(count) {
     var sides = MATCH_SIDES_BY_COUNT[count];
-    var canvas;
+    var canvas = photoshop.canvasSize();
     var camera;
     var points;
     var lines = [];
     var sideIndex;
-    if (!sides || app.documents.length == 0) {
-      return;
-    }
-
-    canvas = photoshop.canvasSize();
     state.canvas = canvas;
     refreshCanvasUnit();
     if (!state.canvasUnit) {
@@ -2265,40 +2396,156 @@ Gridz.photoshop = (function () {
     for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
       lines = lines.concat(guidePair(points[sides[sideIndex]], canvas));
     }
+
+    return lines;
+  }
+
+  // The guides and the preview (and the pen-drawn slots of older versions).
+  function removeMatchPaths() {
+    var count;
+    photoshop.removePathIfAny(PATH_NAMES.lVP);
+    photoshop.removePathIfAny(PATH_NAMES.tVP);
+    photoshop.removePathIfAny(PATH_NAMES.rVP);
+    photoshop.removePathIfAny(PATH_NAMES.bVP);
+    for (count = 1; count <= 3; count++) {
+      photoshop.removePathIfAny(PATH_NAMES['guides' + count]);
+    }
+    photoshop.removePathIfAny(PATH_NAMES.preview);
+  }
+
+  // The user's tool is kept for restoreTool, unless it is already Direct
+  // Selection (the guides shown again).
+  function selectWithDirectSelection(name) {
+    var tool = photoshop.currentTool();
+    photoshop.selectPath(name);
+    if (tool === 'directSelectTool') {
+      return;
+    }
+
+    state.storedTool = state.storedTool || tool;
+    photoshop.selectTool('directSelectTool');
+  }
+
+  // The path the user is looking at: the guides, or the preview once drawn.
+  function showMatchView() {
+    var guides = guidesPath();
+    if (state.matchView === 'preview' && photoshop.hasPath(PATH_NAMES.preview)) {
+      photoshop.selectPath(PATH_NAMES.preview);
+      return;
+    }
+    if (guides !== null) {
+      selectWithDirectSelection(guides.name);
+    }
+  }
+
+  // New guides for count vanishing points in one "guides NVP [Gridz]" path,
+  // replacing any other: the pairs kept from lines (a list of guide lines,
+  // VP 1 first), the others seeded from the current grid (a default view
+  // where it cannot be). The preview is dropped: it was for the old guides.
+  function writeGuides(count, kept) {
+    var lines = seededLines(count);
+    var lineIndex;
+    for (lineIndex = 0; lineIndex < kept.length && lineIndex < lines.length; lineIndex++) {
+      if (kept[lineIndex]) {
+        lines[lineIndex] = kept[lineIndex];
+      }
+    }
     photoshop.inHistoryStep(STEPS.guides, function () {
-      removeGuidesPaths();
-      drawGuides(PATH_NAMES['guides' + count], lines);
+      removeMatchPaths();
+      drawLines(PATH_NAMES['guides' + count], segmentLists(lines));
     });
     state.guidesSignature = '';
-    showGuidesPath(PATH_NAMES['guides' + count]);
-    // New guides during Live: the old ones are gone, so Match folds from here.
+    state.matchView = 'guides';
+    showMatchView();
+    // New guides while previewing: the old ones are gone, so Match folds from here.
     if (state.liveMark !== null) {
       liveStart();
     }
   }
 
-  // Guides button: the guides there are for count vanishing points, shown,
-  // or new ones.
-  function showGuides(count) {
+  // Lines of the guides there are, two per vanishing point, VP 1 first
+  // (a lost line is undefined).
+  function currentLines() {
     var guides = guidesPath();
+    var lists = guides === null ? [] : allSubPaths(guides.name);
+    var lines = [];
+    var listIndex;
+    for (listIndex = 0; listIndex < lists.length; listIndex++) {
+      lines.push(lists[listIndex].length === 2 ? lists[listIndex] : undefined);
+    }
+
+    return lines;
+  }
+
+  function setCenterMode(mode) {
+    if (CENTER_MODES[mode]) {
+      state.centerMode = mode;
+    }
+  }
+
+  // Persp. Match opened, or the count changed: the guides for count
+  // vanishing points, shown (the pairs there are kept, missing ones seeded).
+  function showGuides(count, centerMode) {
+    var guides = guidesPath();
+    setCenterMode(centerMode);
+    state.matchView = 'guides';
+    // Solved again on the next preview: the panel's values may have changed.
+    state.guidesSignature = '';
     if (guides === null || guides.count !== count) {
-      seedGuides(count);
+      writeGuides(count, currentLines());
       return;
     }
 
-    showGuidesPath(guides.name);
+    showMatchView();
   }
 
+  // The reset button of one vanishing point (index 0 for VP 1): its pair
+  // seeded again, the others kept.
+  function resetGuide(index) {
+    var guides = guidesPath();
+    var lines = currentLines();
+    if (guides === null) {
+      return;
+    }
+
+    lines[2 * index] = undefined;
+    lines[2 * index + 1] = undefined;
+    writeGuides(guides.count, lines);
+  }
+
+  // Preview button: the preview path shown ('preview') or the guides again
+  // ('guides').
+  function showMatchPath(view) {
+    state.matchView = view === 'preview' ? 'preview' : 'guides';
+    showMatchView();
+  }
+
+  // Leaving Persp. Match: its paths hidden, kept for next time.
   function hideGuides() {
     var guides = guidesPath();
     if (guides !== null) {
       photoshop.deselectPath(guides.name);
     }
+    if (photoshop.hasPath(PATH_NAMES.preview)) {
+      photoshop.deselectPath(PATH_NAMES.preview);
+    }
   }
 
-  // Tools that only move the guides or the view: while Live keeps one of
-  // them, the history after Live started holds Gridz previews and path edits
-  // only, and Match folds it all into one step.
+  // Cancel: the guides and the preview deleted, the history fold forgotten.
+  function cancelMatch() {
+    liveStop();
+    if (app.documents.length == 0) {
+      return;
+    }
+
+    removeMatchPaths();
+    state.guidesSignature = '';
+    state.matchView = 'guides';
+  }
+
+  // Tools that only move the guides or the view: while one of them is kept,
+  // the history since Persp. Match opened holds Gridz previews and path
+  // edits only, and Match folds it all into one step.
   var LIVE_TOOLS = {
     directSelectTool: true,
     pathComponentSelectTool: true,
@@ -2312,10 +2559,9 @@ Gridz.photoshop = (function () {
     zoomTool: true,
     rotateTool: true
   };
-  var LIVE_STOPPED = 'stopped:Live off: another tool was picked, ' +
-    'the previews stay in the history';
+  var FOLD_DROPPED = 'Another tool was picked: the previews stay in the history';
 
-  // Live on (after the guides are shown): the history from here on folds
+  // Persp. Match opened (the guides shown): the history from here on folds
   // into Match's one step.
   function liveStart() {
     state.liveMark = app.documents.length == 0 ? null : photoshop.historyMark();
@@ -2325,91 +2571,89 @@ Gridz.photoshop = (function () {
     state.liveMark = null;
   }
 
-  // Live: the panel calls it every few hundred ms. Guides moved since the
-  // last call (Photoshop updates them at mouse release): the camera is
-  // solved and the guides path redrawn with draft rays, as a preview step
-  // the next preview or Match replaces. Returns '' when nothing moved,
-  // 'error:message', or the camera values for the panel.
-  function matchPreview() {
+  // The panel's answer: "states|message|camera|note", states one per
+  // vanishing point (see solveGuides), camera the panel's values or ''.
+  function matchAnswer(result, note) {
+    return [result.states.join(','), result.message,
+      result.solved ? cameraValues().join(',') : '', note || ''].join('|');
+  }
+
+  // The panel calls it every few hundred ms while Persp. Match is open.
+  // Guides moved since the last call (Photoshop updates them at mouse
+  // release) or a new center of vision mode: the camera is solved and the
+  // preview path redrawn with draft rays, as a preview step the next preview
+  // or Match replaces. Returns '' when nothing changed, else matchAnswer.
+  function matchPreview(centerMode) {
     var guides;
     var signature;
-    var read;
-    var solved;
+    var result;
+    var note = '';
     if (app.documents.length == 0) {
       return '';
     }
 
+    setCenterMode(centerMode);
     if (state.liveMark !== null && !LIVE_TOOLS[photoshop.currentTool()]) {
       liveStop();
-      return LIVE_STOPPED;
+      note = FOLD_DROPPED;
     }
     guides = guidesPath();
     if (guides === null) {
-      return '';
+      return note ? '|||' + note : '';
     }
     signature = guidesSignature(guides);
     if (signature === state.guidesSignature) {
-      return '';
+      return note ? '|||' + note : '';
     }
 
     state.guidesSignature = signature;
-    read = readGuides(guides);
-    if (read.error) {
-      return 'error:' + read.error;
-    }
-    state.canvas = photoshop.canvasSize();
-    refreshCanvasUnit();
-    solved = solvedMatch(read);
-    if (solved.error) {
-      return 'error:' + solved.error;
+    result = solveGuides(guides);
+    if (!result.solved) {
+      return matchAnswer(result, note);
     }
 
-    applySolvedCamera(solved);
+    applySolvedCamera(result.solved);
     photoshop.inHistoryStep(STEPS.matchPreview, function () {
-      drawGuides(guides.name, read.lines, rayLists(DRAFT_RAY_COUNT));
+      drawLines(PATH_NAMES.preview, rayLists(DRAFT_RAY_COUNT));
     }, STEPS.matchPreview);
-    showGuidesPath(guides.name);
-    state.guidesSignature = guidesSignature(guides);
+    showMatchView();
 
-    return cameraValues().join(',');
+    return matchAnswer(result, note);
   }
 
-  // Match: from the guides if there are some, else from the slots drawn
-  // with the pen. The grid is drawn and the guides kept (lines only,
-  // hidden, for later edits) in one step. After Live, that step replaces
-  // everything since Live started (previews and guide drags); else the last
-  // live preview.
-  function perspectiveMatch() {
+  // Match: the grid drawn from the guides, the guides kept (hidden, for
+  // later edits) and the preview deleted, in one step. While the fold holds,
+  // that step replaces everything since Persp. Match opened (previews and
+  // guide drags); else the last preview.
+  function perspectiveMatch(centerMode) {
     var guides = guidesPath();
-    var source = guides === null ? slotPoints() : readGuides(guides);
     var mark = state.liveMark;
-    var solved;
+    var result;
     liveStop();
-    if (source.error) {
-      alert(source.error);
-      return;
+    setCenterMode(centerMode);
+    if (guides === null) {
+      return '';
+    }
+
+    result = solveGuides(guides);
+    if (!result.solved) {
+      return matchAnswer(result);
     }
 
     getCanvas();
     refreshCanvasUnit();
-    solved = solvedMatch(source);
-    if (solved.error) {
-      alert(solved.error);
-      return;
-    }
-
-    applySolvedCamera(solved);
+    applySolvedCamera(result.solved);
     sendCamera();
     photoshop.inHistoryStep(STEPS.match, function () {
-      if (guides !== null) {
-        drawGuides(guides.name, source.lines);
-      }
+      drawLines(guides.name, segmentLists(result.read.lines));
+      photoshop.removePathIfAny(PATH_NAMES.preview);
       construct();
     }, STEPS.matchPreview, mark);
-    if (guides !== null) {
-      state.guidesSignature = guidesSignature(guides);
-      photoshop.deselectPath(guides.name);
-    }
+    state.guidesSignature = guidesSignature(guides);
+    state.matchView = 'guides';
+    photoshop.deselectPath(guides.name);
+
+    return matchAnswer(result);
   }
 
   function grabInit() {
@@ -2481,14 +2725,6 @@ Gridz.photoshop = (function () {
     photoshop.removePath(PATH_NAMES.grid);
   }
 
-  function deleteVPs() {
-    photoshop.removePathIfAny(PATH_NAMES.lVP);
-    photoshop.removePathIfAny(PATH_NAMES.tVP);
-    photoshop.removePathIfAny(PATH_NAMES.rVP);
-    photoshop.removePathIfAny(PATH_NAMES.bVP);
-    removeGuidesPaths();
-  }
-
   // Grids of one camera share a group: "Perspective [cvx, cvy, fov, axis]".
   function perspectiveGroupName() {
     var camera = state.camera;
@@ -2510,43 +2746,6 @@ Gridz.photoshop = (function () {
 
   function revealGrid() {
     photoshop.selectPath(PATH_NAMES.grid);
-  }
-
-  // side: 'lVP', 'tVP' or 'rVP'.
-  function selectMatchPath(side) {
-    photoshop.selectOrCreatePath(PATH_NAMES[side]);
-  }
-
-  function deselectMatchPaths() {
-    photoshop.deselectPath(PATH_NAMES.lVP);
-    photoshop.deselectPath(PATH_NAMES.rVP);
-    photoshop.deselectPath(PATH_NAMES.tVP);
-  }
-
-  // The Perspective Match slots holding a usable path (a point or two
-  // lines), as "lVP,rVP": the panel ticks them and enables Match on all three.
-  function filledMatchSlots() {
-    var filled = [];
-    var sideIndex;
-    for (sideIndex = 0; sideIndex < MATCH_SIDES.length; sideIndex++) {
-      if (photoshop.readMatchPath(PATH_NAMES[MATCH_SIDES[sideIndex]]) !== null) {
-        filled.push(MATCH_SIDES[sideIndex]);
-      }
-    }
-    if (guidesPath() !== null) {
-      filled.push('guides');
-    }
-
-    return filled.join(',');
-  }
-
-  function clearMatchPath(side) {
-    if (!photoshop.hasPath(PATH_NAMES[side])) {
-      return;
-    }
-
-    photoshop.removePath(PATH_NAMES[side]);
-    photoshop.drawPath(PATH_NAMES[side], []);
   }
 
   // The user's tool, kept while Grab or Perspective Match use the pen.
@@ -2573,9 +2772,11 @@ Gridz.photoshop = (function () {
   api.frameEventIds = frameEventIds;
   api.reframe = reframe;
   api.perspectiveMatch = perspectiveMatch;
-  api.seedGuides = seedGuides;
   api.showGuides = showGuides;
+  api.resetGuide = resetGuide;
+  api.showMatchPath = showMatchPath;
   api.hideGuides = hideGuides;
+  api.cancelMatch = cancelMatch;
   api.matchPreview = matchPreview;
   api.liveStart = liveStart;
   api.liveStop = liveStop;
@@ -2585,14 +2786,9 @@ Gridz.photoshop = (function () {
   api.sendDocId = sendDocId;
   api.setResolution = setResolution;
   api.deleteGrid = deleteGrid;
-  api.deleteVPs = deleteVPs;
   api.printGrid = printGrid;
   api.hideGrid = hideGrid;
   api.revealGrid = revealGrid;
-  api.selectMatchPath = selectMatchPath;
-  api.deselectMatchPaths = deselectMatchPaths;
-  api.clearMatchPath = clearMatchPath;
-  api.filledMatchSlots = filledMatchSlots;
   api.storeTool = storeTool;
   api.selectTool = photoshop.selectTool;
   api.restoreTool = restoreTool;

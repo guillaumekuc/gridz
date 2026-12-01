@@ -74,12 +74,78 @@ test('given a camera past 90°, when read back, then it draws the same grid', ()
   assertSamePoint(redrawn.top, points.top, 'top');
 });
 
-test('given ry = 0, when the points are computed, then left is at infinity and right at the center of vision', () => {
-  const points = geometry.vanishingPoints(camera({ fov: 90, rx: 90, ry: 0, rz: 0 }), 960);
+test('given rx = 0 and ry = 0, when the points are computed, then left is at infinity and right at the center of vision', () => {
+  const points = geometry.vanishingPoints(camera({ fov: 90, rx: 0, ry: 0, rz: 0 }), 960);
 
   assert.strictEqual(points.left.x, -Infinity);
   assert.strictEqual(points.right.x, 960);
   assert.strictEqual(points.right.y, 540);
+});
+
+// Camera model: the scene turns by rx in front of a fixed camera.
+test('given rx, when the points are computed, then the horizon leaves the center of vision and the top point is on the other side', () => {
+  const tilt = geometry.toRadians(20);
+  const turn = geometry.toRadians(30);
+  const points = geometry.vanishingPoints(camera({ fov: 90, rx: 20, ry: 30, rz: 0 }), 960);
+
+  assert.ok(Math.abs(points.left.y - (540 + 960 * Math.tan(tilt))) <= 1, `left y ${points.left.y}`);
+  assert.ok(Math.abs(points.right.y - points.left.y) <= 1, 'left and right on one horizon');
+  assert.ok(Math.abs(points.top.y - (540 - 960 / Math.tan(tilt))) <= 1, `top y ${points.top.y}`);
+  assert.ok(Math.abs(points.right.x - (960 + 960 * Math.tan(turn) / Math.cos(tilt))) <= 1, `right x ${points.right.x}`);
+});
+
+test('given three finite points, when the center of vision is asked, then it is their orthocentre', () => {
+  const points = geometry.vanishingPoints(camera({ fov: 70, rx: 25, ry: 40, rz: 10 }), 960);
+  const toLeft = { x: points.left.x - 960, y: points.left.y - 540 };
+  const toRight = { x: points.right.x - 960, y: points.right.y - 540 };
+  const toTop = { x: points.top.x - 960, y: points.top.y - 540 };
+  const perpendicular = (first, second) =>
+    Math.abs(first.x * second.x + first.y * second.y) / (Math.hypot(first.x, first.y) * Math.hypot(second.x, second.y));
+
+  // the center of vision to one point is perpendicular to the line through the other two
+  assert.ok(perpendicular(toTop, { x: toRight.x - toLeft.x, y: toRight.y - toLeft.y }) < 0.002, 'top altitude');
+  assert.ok(perpendicular(toLeft, { x: toRight.x - toTop.x, y: toRight.y - toTop.y }) < 0.002, 'left altitude');
+});
+
+test('given rx = 90, when the points are computed, then the top point is on the center of vision and the sides at infinity', () => {
+  const points = geometry.vanishingPoints(camera({ fov: 60, rx: 90, ry: 30, rz: 0 }), 960);
+
+  assert.deepStrictEqual([points.top.x, points.top.y], [960, 540]);
+  assert.ok(!Number.isFinite(points.left.x) && points.left.direction, 'left at infinity, with a direction');
+  assert.ok(!Number.isFinite(points.right.y) && points.right.direction, 'right at infinity, with a direction');
+});
+
+function seededRandom(seed) {
+  let state = seed;
+
+  return () => {
+    state = (state * 16807) % 2147483647;
+
+    return state / 2147483647;
+  };
+}
+
+function assertRedrawn(points, redrawn, label) {
+  for (const name of ['left', 'top', 'right']) {
+    if (Number.isFinite(points[name].x) && Number.isFinite(points[name].y)) {
+      const reach = Math.max(1, Math.hypot(points[name].x - 960, points[name].y - 540));
+      const gap = Math.hypot(redrawn[name].x - points[name].x, redrawn[name].y - points[name].y);
+      assert.ok(gap <= 2 || gap / reach < 0.01, `${name} of ${label}: ${gap} px off`);
+    }
+  }
+}
+
+test('given random cameras, when drawn and read back, then they draw the same points', () => {
+  const random = seededRandom(7);
+  for (let index = 0; index < 500; index++) {
+    // away from the views within a few degrees of rx ±90 (top on the center of vision)
+    const tilt = (random() * 160 - 80) + (random() < 0.5 ? 0 : 180);
+    const drawn = camera({ fov: 30 + random() * 100, rx: tilt, ry: random() * 360 - 180, rz: random() * 360 - 180 });
+    const points = geometry.vanishingPoints(drawn, 960);
+    const back = geometry.cameraFromGrid(points, 960, { fovRadians: 1, rotation: {} });
+
+    assertRedrawn(points, geometry.vanishingPoints(back, 960), JSON.stringify(drawn.rotation));
+  }
 });
 
 test('given rx = 180 and ry = 90, when read back, then rx is 180, not NaN', () => {

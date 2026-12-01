@@ -30,7 +30,7 @@ const grabMoves = [
   { handles: [], offset: [0, 0] },
   { handles: ['left', 'right'], offset: [10, 10] },
 ];
-const matchInputs = ['points', 'lines', 'missingTop', 'sameSide'];
+const matchInputs = ['threePoints', 'twoPoints', 'onePoint', 'sameSide'];
 
 function toRadians(degrees) {
   return (degrees * Math.PI) / 180;

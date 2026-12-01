@@ -1,7 +1,7 @@
 // Panel entry point: the bridge to Photoshop, debug settings, and what each
 // button and host event does. Three ways to change the grid: panel values
-// (update), Grab (move one handle with the pen), Perspective Match (draw the
-// three vanishing points).
+// (update), Grab (move one handle with the pen), Perspective Match (drag
+// guide lines toward 1, 2 or 3 vanishing points).
 /* exported GridzPanel */
 var GridzPanel = GridzPanel || {};
 
@@ -38,22 +38,18 @@ var GridzPanel = GridzPanel || {};
     item.addEventListener('fire', model.update);
   });
   listen('#match', 'click', model.perspMatch);
-  listen('#vpCount', 'click', model.cycleMatchCount);
-  listen('#guides', 'click', model.showGuides);
-  listen('#live', 'click', model.toggleLive);
-  // Slots are drawn with the pen in Photoshop: their state is read again
-  // when the Persp. Match tab opens and when the mouse comes back to the panel.
-  listen('#perspMatchBtn', 'click', model.showFilledMatchSlots);
-  document.documentElement.addEventListener('mouseenter', () => {
-    if (!document.querySelector('#perspMatch').classList.contains('hidden')) {
-      model.showFilledMatchSlots();
-    }
-  });
+  // Persp. Match: the guides are the only input, shown as the tab opens.
+  listen('#perspMatchBtn', 'click', model.openMatch);
+  listen('#settingsBtn', 'click', model.closeMatch);
+  listen('#vpCount', 'click', model.setMatchCount);
+  listen('#centerMode', 'click', model.setCenterMode);
+  listen('#vpRows', 'click', model.resetGuide);
+  listen('#preview', 'click', model.togglePreview);
+  listen('#cancelMatch', 'click', model.cancelMatch);
   listen('#grabBtn', 'click', model.grab);
 
   listen('#visibility', 'click', model.hideRevealGrid);
   listen('#delete', 'click', model.del);
-  listen('#deleteVPs', 'click', model.delVPs);
   listen('.print', 'click', model.print);
 
   // Sent by the [Gridz] menu scripts, which the user can bind to shortcuts.

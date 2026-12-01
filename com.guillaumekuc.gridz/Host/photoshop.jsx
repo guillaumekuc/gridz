@@ -9,16 +9,19 @@ Gridz.photoshop = (function () {
   var PATH_NAMES = {
     grid: GRID_NAME,
     grab: 'grab [' + GRID_NAME + ']',
+    // Left over from older versions (pen-drawn match slots, VP cycles):
+    // deleted, never drawn.
     lVP: 'lVP [' + GRID_NAME + ']',
     tVP: 'tVP [' + GRID_NAME + ']',
     rVP: 'rVP [' + GRID_NAME + ']',
-    // Left over from older versions (VP cycles): deleted, never drawn.
     bVP: 'bVP [' + GRID_NAME + ']',
     // Perspective Match guides, by vanishing point count: the count is in
     // the name, so it survives a panel reload.
     guides1: 'guides 1VP [' + GRID_NAME + ']',
     guides2: 'guides 2VP [' + GRID_NAME + ']',
-    guides3: 'guides 3VP [' + GRID_NAME + ']'
+    guides3: 'guides 3VP [' + GRID_NAME + ']',
+    // The grid solved from the guides, a path of its own beside them.
+    preview: 'preview [' + GRID_NAME + ']'
   };
   var HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
   var PRINT_LAYER_OPACITY = 30;
@@ -158,32 +161,8 @@ Gridz.photoshop = (function () {
     return { x: anchor[0], y: anchor[1] };
   }
 
-  // A Perspective Match path: one point, or two lines of two points each.
-  function readMatchPath(name) {
-    var subPaths;
-    try {
-      subPaths = documentPaths().getByName(name).subPathItems;
-    } catch (missing) {
-      return null;
-    }
-    if (subPaths.length === 1 && subPaths[0].pathPoints.length === 1) {
-      return { point: anchorAt(subPaths[0], 0) };
-    }
-    if (subPaths.length !== 2 || subPaths[0].pathPoints.length !== 2 ||
-      subPaths[1].pathPoints.length !== 2) {
-      return null;
-    }
-
-    return {
-      lines: [
-        [anchorAt(subPaths[0], 0), anchorAt(subPaths[0], 1)],
-        [anchorAt(subPaths[1], 0), anchorAt(subPaths[1], 1)]
-      ]
-    };
-  }
-
-  // The first count sub paths, each as its list of anchors ({x, y}), or
-  // null when the path is missing or shorter.
+  // The first count sub paths (all without count), each as its list of
+  // anchors ({x, y}), or null when the path is missing or shorter.
   function readSubPaths(name, count) {
     var subPaths;
     var lists = [];
@@ -194,6 +173,9 @@ Gridz.photoshop = (function () {
       subPaths = documentPaths().getByName(name).subPathItems;
     } catch (missing) {
       return null;
+    }
+    if (count === undefined) {
+      count = subPaths.length;
     }
     if (subPaths.length < count) {
       return null;
@@ -235,15 +217,6 @@ Gridz.photoshop = (function () {
 
   function deselectPath(name) {
     documentPaths().getByName(name).deselect();
-  }
-
-  function selectOrCreatePath(name) {
-    if (!hasPath(name)) {
-      documentPaths().add(name, []);
-      return;
-    }
-
-    selectPath(name);
   }
 
   // The panel listens for these (Observer, through CEP's event bus).
@@ -594,14 +567,12 @@ Gridz.photoshop = (function () {
     drawPath: drawPath,
     handleLists: handleLists,
     readHandles: readHandles,
-    readMatchPath: readMatchPath,
     readSubPaths: readSubPaths,
     hasPath: hasPath,
     removePath: removePath,
     removePathIfAny: removePathIfAny,
     selectPath: selectPath,
     deselectPath: deselectPath,
-    selectOrCreatePath: selectOrCreatePath,
     dispatch: dispatch,
     canvasSize: canvasSize,
     setResolution: setResolution,

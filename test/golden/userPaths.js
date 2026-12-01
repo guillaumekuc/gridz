@@ -1,13 +1,8 @@
-// What the user does with the pen tool: move a Grab handle, or draw the
-// vanishing points (or pairs of lines through them) for Perspective Match;
-// and a crop, which moves the paths with the document.
+// What the user does with the pen tool: move a Grab handle, or drag the
+// guide pairs of Perspective Match; and a crop, which moves the paths with
+// the document.
 const GRID_PATH = 'Gridz';
 const GRAB_PATH = 'grab [Gridz]';
-const MATCH_PATHS = {
-  left: 'lVP [Gridz]',
-  top: 'tVP [Gridz]',
-  right: 'rVP [Gridz]',
-};
 const HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
 
 function handlePoint(pathItem, handle) {
@@ -35,10 +30,6 @@ function between(start, end, fraction) {
   ];
 }
 
-function pointPath(anchor) {
-  return [{ entireSubPath: [{ anchor }] }];
-}
-
 function segment(start, end) {
   return { entireSubPath: [{ anchor: start }, { anchor: end }] };
 }
@@ -64,34 +55,23 @@ function gridAnchors(app) {
   return anchors;
 }
 
-function matchInputPaths(input, anchors) {
-  const asPoints = {
-    left: pointPath(anchors.left),
-    top: pointPath(anchors.top),
-    right: pointPath(anchors.right),
-  };
+// The guide pairs the user dragged, VP 1 (left), VP 2 (right), VP 3 (top).
+function matchInputPairs(input, anchors) {
+  const pair = (anchor) => linesPath(anchor, anchors.centerOfVision);
   const byInput = {
-    points: () => asPoints,
-    lines: () => ({
-      left: linesPath(anchors.left, anchors.centerOfVision),
-      top: linesPath(anchors.top, anchors.centerOfVision),
-      right: linesPath(anchors.right, anchors.centerOfVision),
-    }),
-    missingTop: () => ({ left: asPoints.left, right: asPoints.right }),
-    sameSide: () => ({
-      ...asPoints,
-      right: pointPath(between(anchors.left, anchors.centerOfVision, 0.5)),
-    }),
+    threePoints: () => [pair(anchors.left), pair(anchors.right), pair(anchors.top)],
+    twoPoints: () => [pair(anchors.left), pair(anchors.right)],
+    onePoint: () => [pair(anchors.left)],
+    sameSide: () => [pair(anchors.left), pair(between(anchors.left, anchors.centerOfVision, 0.5)),
+      pair(anchors.top)],
   };
 
   return byInput[input]();
 }
 
 function addMatchPaths(app, input) {
-  const paths = matchInputPaths(input, gridAnchors(app));
-  for (const [side, subPaths] of Object.entries(paths)) {
-    app.activeDocument.pathItems.add(MATCH_PATHS[side], subPaths);
-  }
+  const pairs = matchInputPairs(input, gridAnchors(app));
+  app.activeDocument.pathItems.add(`guides ${pairs.length}VP [Gridz]`, pairs.flat());
 }
 
 // Photoshop moves every path point (and bezier handle) by an affine transform:

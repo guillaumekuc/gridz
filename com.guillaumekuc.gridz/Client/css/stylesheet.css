@@ -310,32 +310,46 @@ button.submitSwitch {
   border-radius: 5px;
 }
 
-button.submitSwitch.vpMatch {
-  width : 145px;
-}
+/* Persp. Match rows: label, field */
+.pmLabel { grid-column: 2; }
+.pmField { grid-column: 3; }
+.pmWide { grid-column: 2/4; }
+.pmRows { grid-column: 2/4; display: grid; grid-template-columns: max-content 90px max-content; justify-content: center; align-items: center; row-gap: 3px; }
+.pmWide .segmented { justify-content: center; padding-top : 3px; }
 
-/* One colour per vanishing point, on its slot and in the status line */
-button.vpMatch.side-left { border-left : 4px solid #e0614a; }
-button.vpMatch.side-top { border-left : 4px solid #5bb85b; }
-button.vpMatch.side-right { border-left : 4px solid #4a90e0; }
-button.vpMatch.unused { opacity : 0.4; }
-.side-left-text { color : #e0614a; }
-.side-top-text { color : #5bb85b; }
-.side-right-text { color : #4a90e0; }
+.groupTitle { padding-bottom : 2px; text-align : center; }
+#perspMatch button.submit { padding : 0 7px; margin : 0 1px; }
 
-#vpCount { width : 52px; }
+/* One choice among a few buttons in a row */
+.segmented { display : flex; }
+.segmented button { border-radius : 0; margin-left : -1px; padding : 0 6px; font-size : 1.1em; }
+.segmented button:first-child { border-radius : 5px 0 0 5px; margin-left : 0; }
+.segmented button:last-child { border-radius : 0 5px 5px 0; }
+.segmented button:disabled { opacity : 0.35; }
+
+/* One row per vanishing point: its name with its colour, its state, reset */
+.vpName { padding : 0 8px 0 6px; }
+.vpName.vp1 { border-left : 4px solid #e0614a; }
+.vpName.vp2 { border-left : 4px solid #4a90e0; }
+.vpName.vp3 { border-left : 4px solid #5bb85b; }
+.vpState { padding : 0 6px; border-radius : 3px; justify-self : start; }
+.vpState.invalid { background-color : #c62828; color : #ffffff; }
+.vpState.unused { opacity : 0.5; }
 
 .matchStatus {
   display : block;
   min-height : 1.2em;
-  max-width : 220px;
-  padding : 4px 0;
+  max-width : 190px;
+  padding : 3px 0;
   text-align : center;
 }
 
-/* A slot holding a usable path (a point or two lines) */
-button.vpMatch.filled::after {
-  content : " \2713";
+.reset {
+  font-size : 13px;
+  padding : 0;
+  width:18px;
+  height:18px;
+  line-height : 14px;
 }
 
 button.submit:disabled {
@@ -354,16 +368,6 @@ button.submit:disabled {
 .lock:before {content : "\e907";}
 .lock.active:before {content : "\e906";}
 
-
-.clear {
-  float:left;
-  font-family: 'gridzIcons' !important;
-  padding : 0;
-  font-size : 10px;
-  width:18px;
-  height:18px;
-}
-.clear:before { content : "\e90d"; }
 
 .fovAxis {
   font-family: 'gridzIcons' !important;
