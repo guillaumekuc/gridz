@@ -95,7 +95,7 @@ The extension generates perspective grids using mathematical calculations based 
 - **Preview** on its own line, then **Validate** (✓) and **Cancel** (✕) side by side: Validate draws the grid, keeps the guides (hidden) for later edits, deletes the preview (greyed out until the guides solve); Cancel deletes guides and preview and goes back to Settings
 
 #### Method 3: Grab Mode
-- **Drag grab** (round cyan button, under test; the old Grab button is hidden meanwhile): press it and drag; sideways turns Y, up and down turns X (along and across the horizon when rz is set), Shift finer, locked fields kept; drafts while dragging, one history step at release. The ring around it rolls: drag around it and rz turns with the mouse. Maths: `docs/06-grab-drag.md`
+- **Drag grab** (round button, under test; the old Grab button is hidden meanwhile): press it and drag; sideways turns Y, up and down turns X (along and across the horizon when rz is set), Shift finer, locked fields kept; drafts while dragging, one history step at release. The ring around it rolls: drag around it and rz turns with the mouse. Maths: `docs/06-grab-drag.md`
 - User clicks "Grab" button to enter grab mode
 - Grid displays only vanishing point handles
 - User moves one point at a time with pen tool

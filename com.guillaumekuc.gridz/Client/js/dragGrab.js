@@ -1,4 +1,4 @@
-// Drag grab (the round cyan button): press it and drag. The mouse delta,
+// Drag grab (the round button): press it and drag. The mouse delta,
 // read along and across the horizon (turned by rz), turns ry and rx at a
 // constant rate. The ring around it rolls: the angle the mouse turns around
 // the ring's center turns rz. Previewed as drafts, committed at release.
