@@ -204,9 +204,29 @@ function checkScrubHistory(source) {
   console.log('golden: one history step per scrub, user steps kept');
 }
 
+// The host's answer to a preview or a Match: "states|message|camera|note".
+function matchAnswer(text) {
+  const [states, message, camera, note] = String(text).split('|');
+
+  return { states: states ? states.split(',') : [], message, camera: camera ? camera.split(',') : [], note };
+}
+
+function guidesOf(app, count) {
+  return app.activeDocument.pathItems.getByName(`guides ${count}VP [Gridz]`);
+}
+
+function hasPath(app, name) {
+  try {
+    app.activeDocument.pathItems.getByName(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Guides seeded from a grid give that grid back on Match, with 3, 2 or 1
-// vanishing points. Live: a preview only when a guide moved, each preview
-// replacing the last, and Match replacing the last preview.
+// vanishing points. Preview: only when a guide moved, in its own path, each
+// preview replacing the last, and Match replacing the last preview.
 function checkGuides(source) {
   const scenario = scenarios.buildScenarios().find((candidate) => candidate.kind === 'match');
   const expectedByCount = {
@@ -214,6 +234,7 @@ function checkGuides(source) {
     2: [400, 600, 60, 60, 30, 15],
     1: [400, 600, 60, 0, 90, 15],
   };
+  const modeByCount = { 3: 'orthocenter', 2: 'canvas', 1: 'canvas' };
   for (const count of [3, 2, 1]) {
     const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
     const context = virtualMachine.createContext(stub.globals);
@@ -221,28 +242,76 @@ function checkGuides(source) {
     virtualMachine.runInContext(source, context);
     drawGrid(scenario, context);
     const history = addHistory(app, context);
-    virtualMachine.runInContext(`Gridz.showGuides(${count})`, context);
-    const guides = app.activeDocument.pathItems.getByName(`guides ${count}VP [Gridz]`);
-    assert.strictEqual(guides.subPathItems.length, 2 * count);
-    const live = () => virtualMachine.runInContext('Gridz.matchPreview()', context);
-    const values = live().split(',').slice(0, 6).map(Number);
-    assert.deepStrictEqual(values, expectedByCount[count], `${count} VP: the seeded guides give the grid back`);
+    virtualMachine.runInContext(`Gridz.showGuides(${count}, '${modeByCount[count]}')`, context);
+    assert.strictEqual(guidesOf(app, count).subPathItems.length, 2 * count);
+    const live = () => virtualMachine.runInContext(`Gridz.matchPreview('${modeByCount[count]}')`, context);
+    const first = matchAnswer(live());
+    assert.deepStrictEqual(first.states, Array(count).fill('ok'), `${count} VP: every pair valid`);
+    assert.deepStrictEqual(first.camera.slice(0, 6).map(Number), expectedByCount[count],
+      `${count} VP: the seeded guides give the grid back`);
+    assert.ok(hasPath(app, 'preview [Gridz]'), 'the preview is a path of its own');
+    assert.strictEqual(guidesOf(app, count).subPathItems.length, 2 * count, 'the guides path holds the guides only');
     assert.strictEqual(live(), '', 'no preview while the guides stay');
-    const end = app.activeDocument.pathItems.getByName(`guides ${count}VP [Gridz]`).subPathItems[0].pathPoints[1];
+    const end = guidesOf(app, count).subPathItems[0].pathPoints[1];
     end.anchor = [end.anchor[0] + 6, end.anchor[1] - 9];
     assert.notStrictEqual(live(), '', 'a moved guide is previewed');
-    virtualMachine.runInContext(hostCalls.perspectiveMatch, context);
+    virtualMachine.runInContext(`Gridz.perspectiveMatch('${modeByCount[count]}')`, context);
     assert.deepStrictEqual(history(), ['Open', 'Gridz: guides', 'Gridz: match'], `${count} VP history`);
-    assert.strictEqual(app.activeDocument.pathItems.getByName(`guides ${count}VP [Gridz]`).subPathItems.length,
-      2 * count, 'Match keeps the guide lines only');
+    assert.strictEqual(guidesOf(app, count).subPathItems.length, 2 * count, 'Match keeps the guide lines');
+    assert.ok(!hasPath(app, 'preview [Gridz]'), 'Match deletes the preview');
     assert.ok(!stub.recorded.events.some((event) => event.type === 'alert'), `${count} VP: no alert`);
   }
   console.log('golden: guides seeded, previewed and matched with 3, 2 and 1 vanishing points');
 }
 
-// Live then Match: the previews and the user's guide drags since Live
-// started fold into the one "Gridz: match" step. Another tool picked during
-// Live stops it, and then nothing is folded (a brush stroke may be there).
+// The count changed: the pairs there are kept (VP 1 first), missing ones
+// seeded. Reset seeds one pair again. Parallel lines mark their VP, a set
+// center of vision leaves VP 3 unused. Cancel deletes the guides and the
+// preview.
+function checkGuideEdits(source) {
+  const scenario = scenarios.buildScenarios().find((candidate) => candidate.kind === 'match');
+  const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
+  const context = virtualMachine.createContext(stub.globals);
+  const app = stub.globals.app;
+  const run = (code) => virtualMachine.runInContext(code, context);
+  const anchors = (count) => guidesOf(app, count).subPathItems
+    .map((subPath) => subPath.pathPoints.map((point) => [...point.anchor]));
+  run(source);
+  drawGrid(scenario, context);
+  run("Gridz.showGuides(3, 'orthocenter')");
+  const three = anchors(3);
+  run("Gridz.showGuides(2, 'canvas')");
+  assert.ok(!hasPath(app, 'guides 3VP [Gridz]'));
+  assert.deepStrictEqual(anchors(2), three.slice(0, 4), '3 to 2 keeps VP 1 and VP 2');
+  run("Gridz.showGuides(3, 'orthocenter')");
+  assert.deepStrictEqual(anchors(3).slice(0, 4), three.slice(0, 4), '2 to 3 keeps them and seeds VP 3');
+
+  const moved = guidesOf(app, 3).subPathItems[2].pathPoints[1];
+  moved.anchor = [moved.anchor[0] + 40, moved.anchor[1] + 40];
+  run('Gridz.resetGuide(1)');
+  assert.deepStrictEqual(anchors(3), three, 'reset seeds VP 2 again, the others kept');
+
+  const second = guidesOf(app, 3).subPathItems[3];
+  const [start, stop] = guidesOf(app, 3).subPathItems[2].pathPoints.map((point) => point.anchor);
+  second.pathPoints[0].anchor = [start[0], start[1] + 50];
+  second.pathPoints[1].anchor = [stop[0], stop[1] + 50];
+  const parallel = matchAnswer(run("Gridz.matchPreview('orthocenter')"));
+  assert.deepStrictEqual(parallel.states, ['ok', 'parallel', 'ok']);
+  assert.strictEqual(parallel.message.indexOf('VP 2: '), 0);
+  assert.deepStrictEqual(parallel.camera, []);
+  run('Gridz.resetGuide(1)');
+  const unused = matchAnswer(run("Gridz.matchPreview('canvas')"));
+  assert.deepStrictEqual(unused.states, ['ok', 'ok', 'unused'], 'a set center of vision leaves VP 3 unused');
+  assert.strictEqual(unused.camera.length, 9);
+
+  run('Gridz.cancelMatch()');
+  assert.ok(!hasPath(app, 'guides 3VP [Gridz]') && !hasPath(app, 'preview [Gridz]'), 'Cancel deletes both paths');
+  console.log('golden: count change keeps pairs, reset, invalid pairs, cancel');
+}
+
+// Persp. Match open then Match: the previews and the user's guide drags
+// since it opened fold into the one "Gridz: match" step. Another tool picked
+// meanwhile drops the fold (a brush stroke may be there).
 function checkLiveFold(source) {
   const scenario = scenarios.buildScenarios().find((candidate) => candidate.kind === 'match');
   const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
@@ -253,31 +322,31 @@ function checkLiveFold(source) {
   drawGrid(scenario, context);
   const history = addHistory(app, context);
   const dragGuide = (offset) => {
-    const end = app.activeDocument.pathItems.getByName('guides 3VP [Gridz]').subPathItems[0].pathPoints[1];
+    const end = guidesOf(app, 3).subPathItems[0].pathPoints[1];
     end.anchor = [end.anchor[0] + offset, end.anchor[1] - offset];
     app.activeDocument.addUserStep('Drag Anchor');
   };
-  run('Gridz.showGuides(3)');
+  run("Gridz.showGuides(3, 'orthocenter')");
   run('Gridz.liveStart()');
-  run('Gridz.matchPreview()');
+  run("Gridz.matchPreview('orthocenter')");
   dragGuide(6);
-  assert.notStrictEqual(run('Gridz.matchPreview()'), '');
+  assert.notStrictEqual(run("Gridz.matchPreview('orthocenter')"), '');
   dragGuide(4);
-  assert.notStrictEqual(run('Gridz.matchPreview()'), '');
-  run(hostCalls.perspectiveMatch);
-  assert.deepStrictEqual(history(), ['Open', 'Gridz: guides', 'Gridz: match'], 'Live folded into Match');
+  assert.notStrictEqual(run("Gridz.matchPreview('orthocenter')"), '');
+  run("Gridz.perspectiveMatch('orthocenter')");
+  assert.deepStrictEqual(history(), ['Open', 'Gridz: guides', 'Gridz: match'], 'previews folded into Match');
 
-  run('Gridz.showGuides(3)');
+  run("Gridz.showGuides(3, 'orthocenter')");
   run('Gridz.liveStart()');
   dragGuide(3);
-  run('Gridz.matchPreview()');
+  run("Gridz.matchPreview('orthocenter')");
   run("Gridz.selectTool('paintbrushTool')");
-  assert.strictEqual(run('Gridz.matchPreview()').indexOf('stopped:'), 0, 'another tool stops Live');
+  assert.ok(matchAnswer(run("Gridz.matchPreview('orthocenter')")).note, 'another tool drops the fold');
   app.activeDocument.addUserStep('Brush Tool');
-  run(hostCalls.perspectiveMatch);
+  run("Gridz.perspectiveMatch('orthocenter')");
   assert.deepStrictEqual(history(), ['Open', 'Gridz: guides', 'Gridz: match', 'Drag Anchor',
     'Gridz: match preview', 'Brush Tool', 'Gridz: match'], 'nothing folded over a brush stroke');
-  console.log('golden: Live folds into Match, stops on another tool');
+  console.log('golden: previews fold into Match, another tool drops the fold');
 }
 
 function main() {
@@ -295,6 +364,7 @@ function main() {
   checkReframe(hostSource.readHostSource());
   checkScrubHistory(hostSource.readHostSource());
   checkGuides(hostSource.readHostSource());
+  checkGuideEdits(hostSource.readHostSource());
   checkLiveFold(hostSource.readHostSource());
 }
 
