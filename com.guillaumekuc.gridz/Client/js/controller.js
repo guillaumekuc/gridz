@@ -50,6 +50,7 @@ var GridzPanel = GridzPanel || {};
   listen('#preview', 'click', model.togglePreview);
   listen('#cancelMatch', 'click', model.cancelMatch);
   listen('#grabBtn', 'click', model.grab);
+  GridzPanel.dragGrab.init();
 
   listen('#visibility', 'click', model.hideRevealGrid);
   listen('#delete', 'click', model.del);
