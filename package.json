@@ -14,7 +14,8 @@
     "check:style:summary": "node style/summary.js",
     "check": "npm run check:build && npm test && npm run check:style",
     "hooks": "git config core.hooksPath hooks",
-    "test:panel-uxp": "node test/panel-uxp/smoke.js"
+    "test:panel-uxp": "node test/panel-uxp/smoke.js",
+    "test:krita": "node test/krita/run.js"
   },
   "devDependencies": {
     "eslint": "^9.39.5",
