@@ -14,6 +14,9 @@
   var PATH_NAMES = photoshop.PATH_NAMES;
   var TARGET_DPI = 72;
   var DRAFT_RAY_COUNT = 16;
+  // Rays per vanishing point: even (half of them cover 180°), capped so a
+  // dense grid never slows Photoshop down.
+  var RAY_COUNT_RANGE = { min: 8, max: 180 };
   var state = {
     rayCount: 72,
     storedTool: false,
@@ -110,7 +113,12 @@
   }
 
   function setRayCount(rayCount) {
-    state.rayCount = rayCount;
+    var count = 2 * Math.round(Number(rayCount) / 2);
+    if (!isFinite(count)) {
+      return;
+    }
+
+    state.rayCount = Math.max(RAY_COUNT_RANGE.min, Math.min(RAY_COUNT_RANGE.max, count));
   }
 
   function getCanvas() {
@@ -204,6 +212,16 @@
     } finally {
       state.rayCount = rayCount;
     }
+  }
+
+  // While the density is scrubbed: the grid at that density, as a preview
+  // step the next one (or the update at release) replaces.
+  function draftDensity() {
+    if (!photoshop.hasPath(PATH_NAMES.grid)) {
+      return;
+    }
+
+    photoshop.inHistoryStep(STEPS.preview, construct, STEPS.preview);
   }
 
   function fetchFromPath() {
@@ -1082,6 +1100,7 @@
   api.construct = construct;
   api.update = update;
   api.draft = draft;
+  api.draftDensity = draftDensity;
   api.fetchFromPath = fetchFromPath;
   api.frameEventIds = frameEventIds;
   api.reframe = reframe;

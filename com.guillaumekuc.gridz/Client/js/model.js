@@ -43,6 +43,9 @@ GridzPanel.model = (function () {
   const CANVAS_FIELDS = ['width', 'height'];
   const FULL_REDRAW = 'Gridz.update()';
   const DRAFT_REDRAW = 'Gridz.draft()';
+  const DENSITY_DRAFT = 'Gridz.draftDensity()';
+  // The density is the panel's, for every document: kept between sessions.
+  const DENSITY_KEY = 'gridz.density';
   // The manifest's Extension Id (this CSInterface.js has no getExtensionID).
   const EXTENSION_ID = 'com.guillaumekuc.gridz.panel';
   const state = GridzPanel.state;
@@ -551,6 +554,51 @@ GridzPanel.model = (function () {
     redraw(DRAFT_REDRAW);
   }
 
+  function densityValue() {
+    return parseInt(element('#density').value);
+  }
+
+  // Sent before every redraw, so the host always draws at the shown density.
+  function sendDensity() {
+    evalHost('Gridz.setRayCount(' + densityValue() + ')');
+  }
+
+  // The stored density shown and sent (72 when none or unreadable).
+  function initDensity() {
+    let stored = null;
+    try {
+      stored = window.localStorage.getItem(DENSITY_KEY);
+    } catch (unavailable) {
+      stored = null;
+    }
+    const field = element('#density');
+    if (stored !== null && !isNaN(parseInt(stored))) {
+      field.value = parseInt(stored) + field.getAttribute('unit');
+      field.dispatchEvent(new Event('change'));
+    }
+    sendDensity();
+  }
+
+  function storeDensity() {
+    try {
+      window.localStorage.setItem(DENSITY_KEY, String(densityValue()));
+    } catch (unavailable) {
+      // Kept for this session only.
+    }
+  }
+
+  // Scrubbing the density: the grid at each count, as previews.
+  function draftDensity() {
+    sendDensity();
+    redraw(DENSITY_DRAFT);
+  }
+
+  function updateDensity() {
+    sendDensity();
+    storeDensity();
+    redraw(FULL_REDRAW);
+  }
+
   function print() {
     if (state.isInGrabMode) {
       return;
@@ -939,6 +987,9 @@ GridzPanel.model = (function () {
     generate,
     update,
     draft,
+    initDensity,
+    draftDensity,
+    updateDensity,
     perspMatch,
     openMatch,
     closeMatch,
