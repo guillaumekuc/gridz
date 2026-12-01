@@ -21,6 +21,7 @@ Changes to the Photoshop CEP panel (`com.guillaumekuc.gridz`, host script and `c
 ### Settings tab
 - **Density** is a lockable slider in Settings, 24 to 180 rays per vanishing point (even), previewed while sliding, kept between sessions; the density menu entries are gone (`ef68eb0`, `75e8eee`).
 - **Drag grab** (cyan button beside Grab, under test): press and drag; sideways turns Y, up and down turns X, Shift finer, locked fields kept, live drafts, one history step at release (`a8df51a`). Maths: `docs/06-grab-drag.md`.
+- Rotation **X, Y, Z** labels say what they turn in a tooltip: Pitch, Yaw, Roll (`42a0e0c`).
 - **Live grid while scrubbing** a value: a 16-ray draft follows the drag, the full grid comes back at release; redraws are coalesced, the last value is never dropped (`48602d7`, `60b7647`). Drafts now show while the mouse keeps moving, not only when it pauses (`dc97747`).
 - **One history step per scrub** (`0032077`, `266767c`).
 - **Double-click a label** to reset its fields; locked fields are kept (`79ac51d`).
