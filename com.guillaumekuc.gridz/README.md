@@ -86,11 +86,11 @@ The extension generates perspective grids using mathematical calculations based 
 - Real-time updates as values change
 
 #### Method 2: Perspective Match (Persp. Match Tab)
-- **Guides** are the only input: opening the tab shows them (seeded from the grid, or kept from last time) in one "guides 3VP [Gridz]" path (or 2VP, 1VP), two lines per vanishing point, VP 1, VP 2, VP 3 in that order, dragged with Direct Selection
-- **Number of vanishing points** 1, 2 or 3: rows past it hidden, the pairs already there kept; each row shows its VP's state (red when its lines are lost, parallel or fit no camera) and resets its pair
+- **Guides** are the only input: opening the tab shows them (seeded from the grid, or kept from last time) in one "guides 3VP [Gridz]" path (or 2VP, 1VP), two lines per vanishing point, Left, Right, Vertical (VP 1, VP 2, VP 3) in that order, dragged with Direct Selection
+- **Number of vanishing points** 1, 2 or 3: rows past it hidden, the pairs already there kept; each row shows ✓ or a red "⚠ Invalid" (its lines are lost or parallel: no point) and resets its pair; the status line below says why ("⚠ Invalid · …"), also when the points fit no camera together
 - **Center of vision**: Orthocenter (the only choice with 3 VPs: a set center would over-determine the camera), Midpoint (canvas center, the default for 1 and 2) or Manual (1 or 2: a lone point added to the guides path, dragged with Direct Selection like the guides)
 - Each guide move re-solves the grid (polled every 400 ms) into a "preview [Gridz]" path and the fields; **Preview** shows that path, then **Guides** the guides again
-- **Match** draws the grid, keeps the guides (hidden) for later edits, deletes the preview; **Cancel** deletes guides and preview and goes back to Settings
+- **Preview** on its own line, then **Validate** (✓) and **Cancel** (✕) side by side: Validate draws the grid, keeps the guides (hidden) for later edits, deletes the preview (greyed out until the guides solve); Cancel deletes guides and preview and goes back to Settings
 
 #### Method 3: Grab Mode
 - **Drag grab** (cyan button beside Grab, under test): press it and drag; sideways turns Y, up and down turns X (along and across the horizon when rz is set), Shift finer, locked fields kept; drafts while dragging, one history step at release. Maths: `docs/06-grab-drag.md`
@@ -292,9 +292,9 @@ CEP extension manifest defining:
 ### Perspective Match Workflow
 
 1. Switch to "Persp. Match" tab
-2. The guides appear, Direct Selection active: two lines per vanishing point (VP 1 left of the center, VP 2 right, VP 3 above); pick 1, 2 or 3 vanishing points and the center of vision
-3. Drag the line ends onto edges of the photo; the rows turn red when a pair cannot be used, **Preview** shows the solved grid
-4. Click "Match" to generate grid; the same guides come back next time. **Cancel** deletes them
+2. The guides appear, Direct Selection active: two lines per vanishing point (Left, Right, Vertical); pick 1, 2 or 3 vanishing points and the center of vision
+3. Drag the line ends onto edges of the photo; a row reads "⚠ Invalid" when its pair gives no point, **Preview** shows the solved grid
+4. Click Validate (✓) to generate grid; the same guides come back next time. **Cancel** deletes them
 
 ### Grab Mode Workflow
 
