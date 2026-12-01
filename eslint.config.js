@@ -118,6 +118,24 @@ module.exports = [
     rules: glueRules,
   },
   {
+    // The UXP panel: the CEP panel's scripts, CSInterface replaced by host.js.
+    files: ['com.guillaumekuc.gridz-uxp/js/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'script',
+      globals: { ...globals.browser, require: 'readonly', GridzPanel: 'writable' },
+    },
+    plugins: { style: stylePlugin },
+    rules: glueRules,
+  },
+  {
+    // Run in Chrome by test/panel-uxp/smoke.js, before the panel's scripts.
+    files: ['test/panel-uxp/requireShim.js'],
+    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: globals.browser },
+    plugins: { style: stylePlugin },
+    rules: qualityRules,
+  },
+  {
     // The UXP fork of the host (Host/gridz.jsx): the facade keeps CEP's long
     // functions for now, so it gets the glue rules.
     files: ['com.guillaumekuc.gridz-uxp/host/**/*.js'],
@@ -127,6 +145,7 @@ module.exports = [
   },
   {
     files: ['test/**/*.js', 'build/**/*.js'],
+    ignores: ['test/panel-uxp/requireShim.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: globals.node },
     plugins: { style: stylePlugin },
     rules: qualityRules,
