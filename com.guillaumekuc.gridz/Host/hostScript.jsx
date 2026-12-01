@@ -2129,6 +2129,8 @@ Gridz.photoshop = (function () {
   // canvas midpoint, or manual (1 or 2 points): a one-point sub path after
   // the guide pairs, dragged with them.
   var CENTER_MODES = { orthocenter: true, canvas: true, manual: true };
+  // The panel's names for VP 1, VP 2 and VP 3, in messages.
+  var VP_NAMES = ['Left', 'Right', 'Vertical'];
   var ERRORS = {
     lost: 'a guide line was lost: reset it',
     parallel: 'its two lines are parallel, they meet nowhere'
@@ -2240,21 +2242,9 @@ Gridz.photoshop = (function () {
     return solve.matchOnePoint(points.left, camera, state.canvasUnit);
   }
 
-  // Points that fit no camera together: every valid one of 2 or 3 marked.
-  function markedWrong(states, count) {
-    var sideIndex;
-    for (sideIndex = 0; sideIndex < states.length && count > 1; sideIndex++) {
-      if (states[sideIndex] === 'ok') {
-        states[sideIndex] = 'wrong';
-      }
-    }
-
-    return states;
-  }
-
   // The guides read and solved: { states, message, solved }. A state per
-  // vanishing point: 'ok', 'lost', 'parallel' or 'wrong' (they fit no
-  // camera together).
+  // vanishing point, only whether its guides give a point: 'ok', 'lost' or
+  // 'parallel'. Points that fit no camera together: no solved, a message.
   function solveGuides(guides) {
     var read = readGuides(guides);
     var states = read.states;
@@ -2262,7 +2252,7 @@ Gridz.photoshop = (function () {
     var solved;
     for (sideIndex = 0; sideIndex < states.length; sideIndex++) {
       if (ERRORS[states[sideIndex]]) {
-        return { read: read, states: states, message: 'VP ' + (sideIndex + 1) + ': ' + ERRORS[states[sideIndex]] };
+        return { read: read, states: states, message: VP_NAMES[sideIndex] + ': ' + ERRORS[states[sideIndex]] };
       }
     }
 
@@ -2270,7 +2260,7 @@ Gridz.photoshop = (function () {
     refreshCanvasUnit();
     solved = solvedMatch(read);
     if (solved.error) {
-      return { read: read, states: markedWrong(states, read.count), message: solved.error };
+      return { read: read, states: states, message: solved.error };
     }
 
     return { read: read, states: states, message: '', solved: solved };
