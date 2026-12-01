@@ -618,8 +618,20 @@ GridzPanel.model = (function () {
     evalHost('Gridz.printGrid()');
   }
 
-  function showMatchStatus(text) {
-    element('#matchStatus').textContent = text;
+  // The status line: the problem first, in the alert colours, then the note.
+  function showMatchStatus(text, problem) {
+    const status = element('#matchStatus');
+    status.textContent = '';
+    if (problem) {
+      const alert = document.createElement('span');
+      alert.className = 'matchAlert';
+      alert.textContent = problem;
+      status.appendChild(alert);
+      if (text) {
+        status.appendChild(document.createTextNode(' '));
+      }
+    }
+    status.appendChild(document.createTextNode(text || ''));
   }
 
 
@@ -678,7 +690,7 @@ GridzPanel.model = (function () {
     }
     if (answer.states || answer.note) {
       const problem = answer.message ? INVALID_TEXT + ' \u00b7 ' + answer.message : '';
-      showMatchStatus([problem, answer.note].filter(Boolean).join(' \u00b7 '));
+      showMatchStatus(answer.note || '', problem);
     }
     if (answer.camera) {
       displayCamera(answer.camera);
