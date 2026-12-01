@@ -63,6 +63,8 @@ module.exports = [
       '**/CSInterface.js',
       // Built from Host/gridz.jsx, Host/photoshop.jsx and core/.
       'com.guillaumekuc.gridz/Host/hostScript.jsx',
+      // Built from core/.
+      'com.guillaumekuc.gridz-uxp/host/core.js',
     ],
   },
   {
@@ -112,6 +114,14 @@ module.exports = [
         SaveOptions: 'readonly', GRIDZ_TEST: 'readonly',
       },
     },
+    plugins: { style: stylePlugin },
+    rules: glueRules,
+  },
+  {
+    // The UXP fork of the host (Host/gridz.jsx): the facade keeps CEP's long
+    // functions for now, so it gets the glue rules.
+    files: ['com.guillaumekuc.gridz-uxp/host/**/*.js'],
+    languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: { ...globals.node } },
     plugins: { style: stylePlugin },
     rules: glueRules,
   },
