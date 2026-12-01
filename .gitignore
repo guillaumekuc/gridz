@@ -3,3 +3,4 @@ test/photoshop/out/
 test/panel/out/
 # Dev only: opens the panel to remote debugging (test/panel/run.js); never released.
 com.guillaumekuc.gridz/.debug
+test/panel-uxp/out/
