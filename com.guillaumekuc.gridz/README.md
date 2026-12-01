@@ -107,7 +107,7 @@ The grid is created by emitting rays from vanishing points:
 
 - **Finite Vanishing Points:** Rays emitted in all directions from the point
 - **Infinite Vanishing Points:** Parallel lines drawn at calculated angles
-- **Density:** Settings slider, 24 to 180 rays per vanishing point (even, capped for speed, no number shown), previewed while sliding, lockable, kept between sessions
+- **Subdivisions:** Settings slider (internally the density), 24 to 180 rays per vanishing point (even, capped for speed, no number shown), previewed while sliding, lockable, kept between sessions
 
 ### 4. **Data Persistence**
 
@@ -135,7 +135,7 @@ The grid is created by emitting rays from vanishing points:
 3. **Advanced Controls**
    - Lock buttons to disable specific inputs
    - FoV axis selection (horizontal, vertical, or diagonal)
-   - Density slider (24-180 rays) and its lock
+   - Subdivisions slider (24-180 rays) and its lock
 
 4. **Utilities**
    - Print grid to new layer (with opacity and auto-naming)
@@ -408,7 +408,7 @@ New parameter: input in `index.html` → `storeVars()`/`sendVars()` in `model.js
 ### Known Limitations
 
 - Requires 72 DPI resolution (auto-set on init)
-- Density capped at 180 rays per vanishing point
+- Subdivisions capped at 180 rays per vanishing point
 - Camera model: the center of vision is the principal point, rx tilts the scene and moves the horizon off it (docs/02); perspective match with 3 vanishing points puts it at their orthocentre
 - Photoshop shows one path at a time: the guides and the preview are two paths, one shown at a time (Preview / Guides), and Photoshop gives no event for an anchor drag (the panel polls every 400 ms)
 - Grab mode only allows moving one point at a time
