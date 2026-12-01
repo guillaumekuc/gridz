@@ -10,15 +10,17 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 | [04 · Inverse problems](04-inverse-problems.md) | Grab, perspective match, reading a grid back from its path; Gridz camera vs a real camera |
 | [05 · Curvilinear perspective](05-curvilinear-perspective.md) | beyond Gridz today: the view sphere, r = R·g(θ) from straight (k = 1) to stereographic (½) and fisheye (0), five/six VPs, compass rules, porting notes |
 | [06 · Drag grab](06-grab-drag.md) | mouse delta → rx, ry: the horizon frame, turntable (the panel's), exact follow, arcball |
+| [07 · Camera model](07-camera-model.md) | what changed from the artist model and why; the orthocentre logic; 3, 2 and 1 VP match and Grab, with worked examples |
+| [legacy/](legacy/) | 02 and 04 as they were under the artist model (not used since 2026-11-30) |
 
 **Interactive** (open in a browser, no install, same formulas ported to [`gridz-math.js`](interactive/gridz-math.js)):
 
-- [Grid explorer](interactive/grid-explorer.html): sliders for FoV, rx, ry, rz; drag f and the VPs as in Grab mode; shows R and the eye points.
-- [Perspective match](interactive/perspective-match.html): drag guide lines, watch f, FoV and angles being recovered.
+- [Grid explorer](interactive/grid-explorer.html) (legacy artist model): sliders for FoV, rx, ry, rz; drag f and the VPs as in Grab mode; shows R and the eye points.
+- [Perspective match](interactive/perspective-match.html) (legacy artist model): drag guide lines, watch f, FoV and angles being recovered.
 - [Drag grab](interactive/grab-drag.html): press the Drag button and move: the delta along and across the horizon turns ry and rx (turntable or exact follow, locks, rz).
 - [Curved grid](interactive/curved-grid.html): the same camera with a curvature dial k (linear → stereographic → fisheye), drag to turn the camera; formulas in [`curved-math.js`](interactive/curved-math.js).
 
-**GeoGebra models**, one geometric problem each (rays and clipping left out; 08–12 walk through doc 05 step by step): all on [one page](geogebra/index.html), or open the `.ggb` in GeoGebra Classic. Generated from [`constructions.js`](geogebra/constructions.js) by [`build.js`](geogebra/build.js).
+**GeoGebra models**, one geometric problem each (rays and clipping left out; 02–07 draw the legacy artist model; 08–12 walk through doc 05 step by step): all on [one page](geogebra/index.html), or open the `.ggb` in GeoGebra Classic. Generated from [`constructions.js`](geogebra/constructions.js) by [`build.js`](geogebra/build.js).
 
 | Model | Shows |
 |---|---|
@@ -40,7 +42,7 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 1. Work in document pixels, origin top-left, **y down**. Angles in degrees in the panel, radians in the maths.
 2. **R = canvasUnit / tan(FoV/2)** is the eye's distance to the picture plane, in px.
 3. The scene's three axes, turned by **rx**, **ry** and **rz** in front of a fixed camera (f, R), project to lVP, tVP, rVP; f is their orthocentre.
-4. Each pair is two directions at right angles in 3D: **rVP = R·tan(ry)**, **lVP = −R·cot(ry)** from f, so **dl·dr = −R²**. Same for bVP/tVP with rx.
+4. Each pair is two directions at right angles in 3D: **(Vi − f)·(Vj − f) = −R²** for every pair; level (rx = 0) that is **rVP = R·tan(ry)**, **lVP = −R·cot(ry)** from f. rx moves the horizon off f by **R·tan(rx)** ([07](07-camera-model.md)).
 5. Three VPs are drawn, always tVP, lVP, rVP (bVP never), each as a fan of lines, or as parallels when it is at infinity.
 
 ## Quirks found while documenting
