@@ -337,11 +337,11 @@ button.submitSwitch {
 }
 
 /* Persp. Match rows: label, field */
-.pmLabel { grid-column: 2; }
-.pmField { grid-column: 3; }
+.pmLabel { grid-column: 2; text-align : left; }
+.pmField { grid-column: 3; justify-self : end; }
 .pmWide { grid-column: 2/4; }
 .pmRows { grid-column: 2/4; display: grid; grid-template-columns: max-content 90px max-content; justify-content: center; align-items: center; row-gap: 3px; }
-.pmWide .dropdown { display : block; margin : 3px auto 0; }
+.pmField .dropdown { margin : 2px 0; }
 
 .groupTitle { padding-bottom : 2px; text-align : left; }
 #perspMatch button.submit { padding : 0 7px; margin : 0 1px; }
@@ -355,14 +355,15 @@ button.submitSwitch {
 /* One row per vanishing point: its name, its state, reset */
 .vpName { padding : 0 8px 0 0; }
 .vpState { padding : 0 6px; border-radius : 3px; justify-self : start; }
-.vpState.invalid { background-color : #c62828; color : #ffffff; }
+.vpState.invalid, .matchAlert { background-color : #c62828; color : #ffffff; }
+.matchAlert { padding : 0 4px; border-radius : 3px; }
 
 .matchStatus {
   display : block;
   min-height : 1.2em;
   max-width : 190px;
   padding : 3px 0;
-  text-align : center;
+  text-align : left;
 }
 
 .reset {
