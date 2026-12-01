@@ -140,6 +140,62 @@ def run_match_and_print(scenario):
     return result
 
 
+def run_panel(scenario):
+    """The docker's panel driven like a user: defaults, Generate, a typed
+    and a dragged value, Print, Hide, Persp. Match, a crop followed, Delete."""
+    from PyQt5.QtWidgets import QMessageBox
+    from gridz import panel as panel_module
+    document = new_document(scenario["canvas"], 150.0)
+    result = {}
+    panel = panel_module.GridzPanel()
+    panel.frame_timer.stop()
+    panel.engine.native.document = lambda: document
+    native = panel.engine.native
+    fields = panel.fields
+    panel.init_gridz()
+    result["defaults"] = [fields[name].text() for name in ["cvx", "cvy", "fov", "fLength", "rx", "density"]]
+    panel.generate()
+    result["afterGenerate"] = [native.hasPath("Gridz"), panel.is_grid, panel.generate_button.isHidden()]
+    fields["ry"].setText("30")
+    fields["ry"].fired.emit()
+    fields["rx"].setText("0.2 rad")
+    fields["rx"].fired.emit()
+    panel.redraw_timer.stop()
+    panel.send_pending()
+    result["typed"] = [fields["rx"].text(), fields["ry"].text()]
+    panel.drag_grab.turned.emit(None, None, 12.0)
+    panel.redraw_timer.stop()
+    panel.send_pending()
+    panel.drag_grab.released.emit()
+    panel.redraw_timer.stop()
+    panel.send_pending()
+    _answer, events = panel.call("fetchFromPath")
+    result["readBack"] = events_named(events, "varArray")
+    panel.print_grid()
+    result["printed"] = [node.name() for node in document.rootNode().childNodes()]
+    panel.toggle_visibility()
+    result["shownAgain"] = [panel.visibility_button.text(), native.path_layer("Gridz").visible()]
+    panel.open_match()
+    result["guides"] = native.hasPath("guides 3VP [Gridz]")
+    result["guidesShownAlone"] = [layer.name() for layer in native.path_layers() if layer.visible()]
+    panel.poll_guides()
+    result["vpStates"] = [row[1].text() for row in panel.vp_rows]
+    panel.perspective_match()
+    result["afterMatch"] = [panel.is_match_open, panel.pages.currentIndex(),
+                            [fields[name].text() for name in ["rx", "ry", "rz"]]]
+    old = dict(panel.canvas)
+    document.crop(100, 50, scenario["canvas"]["width"] - 200, scenario["canvas"]["height"] - 100)
+    document.waitForDone()
+    settle()
+    panel.watch_document()
+    panel.watch_document()
+    result["afterCrop"] = [old, dict(panel.canvas), fields["cvx"].text(), fields["cvy"].text()]
+    panel_module.QMessageBox.question = staticmethod(lambda *args: QMessageBox.Yes)
+    panel.delete_grid()
+    result["afterDelete"] = [native.hasPath("Gridz"), panel.is_grid, fields["rx"].text()]
+    return result
+
+
 def save(output):
     """Written after each stage: a crash of Krita leaves what was done."""
     with open(os.environ["GRIDZ_LIVE_OUT"], "w", encoding="utf-8") as target:
@@ -148,15 +204,19 @@ def save(output):
 
 def __main__(args):
     """GRIDZ_LIVE_STAGE: "reframe" (crop and rotation, alone in its process:
-    Krita crashes running the event loop after a document was closed), or
-    "rest" (Persp. Match and Print, then the grids)."""
+    Krita crashes running the event loop after a document was closed),
+    "panel" (the docker, same reason), or "rest" (Persp. Match and Print,
+    then the grids)."""
     with open(os.environ["GRIDZ_LIVE_IN"], encoding="utf-8") as source:
         task = json.load(source)
-    output = {"stage": "reframe" if os.environ.get("GRIDZ_LIVE_STAGE") == "reframe" else "match"}
+    stage = os.environ.get("GRIDZ_LIVE_STAGE")
+    output = {"stage": stage if stage in ("reframe", "panel") else "match"}
     save(output)
     try:
         if output["stage"] == "reframe":
             output["reframe"] = run_reframe(task["reframe"], lambda step: save(dict(output, step=step)))
+        elif output["stage"] == "panel":
+            output["panel"] = run_panel(task["match"])
         else:
             output["match"] = run_match_and_print(task["match"])
             output["stage"] = "grids"

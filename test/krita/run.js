@@ -16,8 +16,8 @@ const scenarios = require('../golden/scenarios.js');
 // coordinate is within this fraction of its size, plus a floor.
 const READ_TOLERANCE = { relative: 2e-5, floorPx: 1e-3 };
 const DEFAULT_RUNNER = 'C:\\Program Files\\Krita (x64)\\bin\\kritarunner.com';
-const STAGE_TIMEOUT_MS = { reframe: 60000, rest: 600000 };
-const STAGE_ATTEMPTS = { reframe: 5, rest: 1 };
+const STAGE_TIMEOUT_MS = { reframe: 60000, panel: 120000, rest: 600000 };
+const STAGE_ATTEMPTS = { reframe: 5, panel: 1, rest: 1 };
 const rootFolder = path.join(__dirname, '..', '..');
 const expected = JSON.parse(fileSystem.readFileSync(path.join(rootFolder, 'test', 'golden', 'expected.json'), 'utf8'));
 
@@ -168,9 +168,27 @@ function checkMatchAndPrint(match) {
   console.log('krita: Persp. Match gives the grid back, Print numbers its layers in one group, Delete');
 }
 
+// The docker driven like a user (live.py run_panel), on the match scenario's
+// 800 x 1200 canvas.
+function checkPanel(panel) {
+  assert.deepStrictEqual(panel.defaults, ['0 %', '0 %', '90°', '12 mm', '0°', '64']);
+  assert.deepStrictEqual(panel.afterGenerate, [true, true, true], 'Generate draws the grid, its buttons shown');
+  assert.deepStrictEqual(panel.typed, ['11°', '30°'], '0.2 rad read as 11°');
+  assert.deepStrictEqual(panel.readBack, [[400, 600, 90, 11, 30, 12, 'h', 1200, 800]], 'typed and rolled values drawn');
+  assert.deepStrictEqual(panel.printed, ['Background', 'Perspective [0, 0, 90, h]', 'Gridz']);
+  assert.deepStrictEqual(panel.shownAgain, ['Hide', true], 'Print hides the grid, the button shows it again');
+  assert.ok(panel.guides && panel.guidesShownAlone.join() === 'guides 3VP [Gridz]', 'guides shown alone');
+  assert.deepStrictEqual(panel.vpStates, ['✓', '✓', '✓']);
+  assert.deepStrictEqual(panel.afterMatch, [false, 0, ['11°', '30°', '12°']], 'Match gives the grid back, Settings shown');
+  assert.deepStrictEqual(panel.afterCrop.slice(1), [{ width: 600, height: 1100 }, '0 %', '0 %'], 'crop followed');
+  assert.deepStrictEqual(panel.afterDelete, [false, false, '0°'], 'Delete, defaults back');
+  console.log('krita: docker panel: Generate, typed and dragged values, Print, Show, Persp. Match, crop, Delete');
+}
+
 function main() {
   const { gridIndexes, task } = buildTask();
   checkReframe(runKrita(task, 'reframe').reframe);
+  checkPanel(runKrita(task, 'panel').panel);
   const rest = runKrita(task, 'rest');
   checkMatchAndPrint(rest.match);
   checkGrids(rest, gridIndexes);
