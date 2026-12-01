@@ -574,7 +574,7 @@ GridzPanel.model = (function () {
     evalHost('Gridz.setRayCount(' + densityValue() + ')');
   }
 
-  // The stored density shown and sent (72 when none or unreadable).
+  // The stored density shown and sent (64 when none or unreadable).
   function initDensity() {
     let stored = null;
     try {
@@ -582,9 +582,11 @@ GridzPanel.model = (function () {
     } catch (unavailable) {
       stored = null;
     }
-    // The slider snaps a stored count into its range (24 to 180, even).
+    // A stored count is snapped into the field's range (24 to 180, even).
     if (stored !== null && !isNaN(parseInt(stored))) {
-      element('#density').value = parseInt(stored);
+      const field = element('#density');
+      const count = Math.max(parseInt(field.min), Math.min(parseInt(field.max), parseInt(stored)));
+      field.value = 2 * Math.round(count / 2) + field.unit;
     }
     sendDensity();
   }
@@ -597,7 +599,7 @@ GridzPanel.model = (function () {
     }
   }
 
-  // Sliding the density: the grid at each count, as previews.
+  // Scrubbing the subdivisions: the grid at each count, as previews.
   function draftDensity() {
     sendDensity();
     redraw(DENSITY_DRAFT);

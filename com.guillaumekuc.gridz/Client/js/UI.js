@@ -6,7 +6,7 @@ var GridzPanel = GridzPanel || {};
 
 GridzPanel.ui = (function () {
   const DEFAULT_FOV_DEG = 90;
-  const DEFAULT_RAY_COUNT = 72;
+  const DEFAULT_RAY_COUNT = 64;
   const MORE_PRODUCTS_URL = 'https://gumroad.com/guillaumekuc';
   const VP_ROW_COUNT = 3;
   // The rows in the guides' order: the left, right and vertical families.
@@ -153,7 +153,7 @@ GridzPanel.ui = (function () {
     }
 
     if (input.id === 'density') {
-      input.value = DEFAULT_RAY_COUNT;
+      input.value = DEFAULT_RAY_COUNT + input.unit;
       return;
     }
 
