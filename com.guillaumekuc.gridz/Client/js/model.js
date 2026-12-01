@@ -622,13 +622,6 @@ GridzPanel.model = (function () {
     element('#matchStatus').textContent = text;
   }
 
-  // The button of a segmented choice whose data attribute has this value
-  // shown active, the others not.
-  function showSegment(selector, attribute, value) {
-    document.querySelectorAll(selector + ' button').forEach((button) => {
-      button.classList.toggle('active', button.getAttribute(attribute) === String(value));
-    });
-  }
 
   // Rows past the count hidden. 3 vanishing points: Orthocenter only (a set
   // center would over-determine the camera); 1 or 2: Midpoint or Manual.
@@ -638,12 +631,11 @@ GridzPanel.model = (function () {
         element(prefix + number).classList.toggle('hidden', number > matchCount);
       });
     }
-    showSegment('#vpCount', 'data-count', matchCount);
-    document.querySelectorAll('#centerMode button').forEach((button) => {
-      const isOrthocenter = button.getAttribute('data-mode') === 'orthocenter';
-      button.disabled = isOrthocenter !== (matchCount === 3);
+    element('#vpCount').value = String(matchCount);
+    document.querySelectorAll('#centerMode option').forEach((option) => {
+      option.disabled = (option.value === 'orthocenter') !== (matchCount === 3);
     });
-    showSegment('#centerMode', 'data-mode', centerMode);
+    element('#centerMode').value = centerMode;
   }
 
   // One state per vanishing point, as the host names it ('' before the
@@ -778,9 +770,9 @@ GridzPanel.model = (function () {
   }
 
   function setMatchCount(event) {
-    const button = event.target.closest('button');
-    const count = button ? parseInt(button.getAttribute('data-count')) : matchCount;
+    const count = parseInt(event.target.value);
     if (count === matchCount || !isMatchOpen) {
+      showMatchChoices();
       return;
     }
 
@@ -797,12 +789,13 @@ GridzPanel.model = (function () {
   // Manual adds the center of vision point to the guides, the others
   // remove it.
   function setCenterMode(event) {
-    const button = event.target.closest('button');
-    if (!button || button.disabled || !isMatchOpen) {
+    const option = event.target.selectedOptions[0];
+    if (!option || option.disabled || !isMatchOpen) {
+      showMatchChoices();
       return;
     }
 
-    centerMode = button.getAttribute('data-mode');
+    centerMode = option.value;
     showMatchChoices();
     showMatchStatus(centerMode === 'manual' ? MANUAL_HINT : GUIDES_HINT);
     evalHost("Gridz.setMatchCenter('" + centerMode + "')", pollGuides);

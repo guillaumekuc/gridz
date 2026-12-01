@@ -341,19 +341,16 @@ button.submitSwitch {
 .pmField { grid-column: 3; }
 .pmWide { grid-column: 2/4; }
 .pmRows { grid-column: 2/4; display: grid; grid-template-columns: max-content 90px max-content; justify-content: center; align-items: center; row-gap: 3px; }
-.pmWide .segmented { justify-content: center; padding-top : 3px; }
+.pmWide .dropdown { display : block; margin : 3px auto 0; }
 
 .groupTitle { padding-bottom : 2px; text-align : left; }
 #perspMatch button.submit { padding : 0 7px; margin : 0 1px; }
 .pmActions { padding-top : 4px; }
 #perspMatch button.iconBtn { font-size : 1.3em; min-width : 34px; }
 
-/* One choice among a few buttons in a row */
-.segmented { display : flex; }
-.segmented button { border-radius : 0; margin-left : -1px; padding : 0 6px; font-size : 1.1em; }
-.segmented button:first-child { border-radius : 5px 0 0 5px; margin-left : 0; }
-.segmented button:last-child { border-radius : 0 5px 5px 0; }
-.segmented button:disabled { opacity : 0.35; }
+/* One choice among a few, in a dropdown (theme colours: the theme files) */
+.dropdown { border : 1px solid; border-radius : 3px; padding : 1px 4px; font-size : 1em; outline : none; }
+.dropdown option:disabled { color : #878787; }
 
 /* One row per vanishing point: its name, its state, reset */
 .vpName { padding : 0 8px 0 0; }

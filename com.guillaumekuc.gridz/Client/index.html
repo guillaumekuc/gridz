@@ -249,9 +249,9 @@ TAB #2 : PERSP. MATCH
 		<!-- NUMBER OF VANISHING POINTS -->
 			<div class="label pmLabel">Number of vanishing points</div>
 			<div class="pmField tltooltip">
-				<div id="vpCount" class="segmented">
-					<button class="submitSwitch" data-count="1">1</button><button class="submitSwitch" data-count="2">2</button><button class="submitSwitch active" data-count="3">3</button>
-				</div>
+				<select id="vpCount" class="dropdown">
+					<option value="1">1</option><option value="2">2</option><option value="3" selected>3</option>
+				</select>
 				<span class="tooltiptext">How many vanishing points the guides match. Each one is a pair of guide lines: drag their ends with Direct Selection.</span>
 			</div>
 
@@ -266,9 +266,9 @@ TAB #2 : PERSP. MATCH
 		<!-- CENTER OF VISION -->
 			<div class="pmWide groupTitle">Center of vision</div>
 			<div class="pmWide tooltip">
-				<div id="centerMode" class="segmented">
-					<button class="submitSwitch active" data-mode="orthocenter">Orthocenter</button><button class="submitSwitch" data-mode="canvas">Midpoint</button><button class="submitSwitch" data-mode="manual">Manual</button>
-				</div>
+				<select id="centerMode" class="dropdown">
+					<option value="orthocenter" selected>Orthocenter</option><option value="canvas">Midpoint</option><option value="manual">Manual</option>
+				</select>
 				<span class="tooltiptext">
 					Orthocenter: where the altitudes of the 3 vanishing points meet; the only choice with 3.<br>
 					Midpoint: the canvas center (1 or 2).<br>
