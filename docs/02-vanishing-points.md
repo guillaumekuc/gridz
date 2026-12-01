@@ -26,7 +26,7 @@ So rx does three things at once, as tilting a real camera does: the **horizon** 
 
 $$(V_i - f)\cdot(V_j - f) = -R^2$$
 
-That is what lets Perspective match find f and R from the three points ([04](04-inverse-problems.md)).
+That is what lets Perspective match find f and R from the three points ([04](04-inverse-problems.md)). Why f is the orthocentre, with worked examples and what changed from the artist model: [07](07-camera-model.md); the old version of this doc: [legacy/02](legacy/02-vanishing-points-artist-model.md).
 
 ## Why tan: the station-point construction
 
