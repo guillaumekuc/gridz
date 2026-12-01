@@ -396,11 +396,14 @@ button.submit:disabled {
 
 .visibility.active:before { content: "\e905"; }
 
-#grabBtn {
+#grabBtn, #dragGrabBtn {
   width : 34px;
   height : 34px;
   font-size:1em;
 }
+/* Drag grab, tested beside Grab: told apart by its colour */
+#dragGrabBtn { border-color : #3bc9db; color : #3bc9db; margin-left : 4px; cursor : grab; }
+#dragGrabBtn.active { background-color : #3bc9db; color : #1d1d20; cursor : grabbing; }
 .ico-grab {
   font-family: 'gridzIcons' !important;
   padding : 0;

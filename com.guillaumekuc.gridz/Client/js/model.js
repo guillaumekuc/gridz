@@ -921,7 +921,7 @@ GridzPanel.model = (function () {
       item.classList.add('active');
       item.disabled = true;
     });
-    ['#fovAxis', '#visibility', '#print', '#delete', '#perspMatchBtn'].forEach((selector) => {
+    ['#fovAxis', '#visibility', '#print', '#delete', '#perspMatchBtn', '#dragGrabBtn'].forEach((selector) => {
       element(selector).disabled = true;
     });
     evalHost('Gridz.storeTool()');
