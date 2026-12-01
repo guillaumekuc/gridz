@@ -233,7 +233,8 @@
   }
 
   // The frame events the panel listens to, by kind. 'history' (undo, redo,
-  // a history state clicked) follows the frame only when the canvas size changed.
+  // a history state clicked) follows the frame when the canvas size changed,
+  // else the grid path (an undone redraw brings its values back).
   var FRAME_EVENTS = {
     crop: 'crop',
     canvasSize: 'canvasSize',
@@ -329,6 +330,42 @@
     }));
   }
 
+  // The camera a solved one would draw, rounded past what a redraw changes:
+  // a grid read back from the path it drew compares equal.
+  function cameraKey(camera) {
+    function rounded(value, scale) {
+      return Math.round(value * scale);
+    }
+
+    return [
+      rounded(camera.centerOfVision.x, 100), rounded(camera.centerOfVision.y, 100),
+      rounded(camera.fovRadians, 1e6), rounded(camera.rotation.x, 1e6),
+      rounded(camera.rotation.y, 1e6), rounded(camera.rotation.z, 1e6)
+    ].join(',');
+  }
+
+  // A history step that kept the canvas (undo or redo of a redraw, a state
+  // clicked): the grid path may now hold another camera than the panel's,
+  // read back as it is. '' when it draws the camera already there (Gridz's
+  // own steps while scrubbing or dragging) or cannot be read.
+  function followGridHistory() {
+    var handles = photoshop.readHandles(PATH_NAMES.grid);
+    var solved;
+    if (!hasReadableHandles(handles)) {
+      return '';
+    }
+
+    solved = geometry.cameraFromGrid(handles, state.canvasUnit, coreCamera());
+    if (!solved || !solved.centerOfVision || !isFinitePoint(solved.centerOfVision) ||
+      !(solved.fovRadians > 0) || cameraKey(solved) === cameraKey(coreCamera())) {
+      return '';
+    }
+
+    applySolvedCamera(solved);
+
+    return cameraValues().join(',');
+  }
+
   // The document's frame changed (kind: one of FRAME_EVENTS; angleDegrees:
   // the event's turn, clockwise, for a rotation or a straightened crop).
   // Photoshop moved the grid path with it (and turns the ±Infinity points of
@@ -351,7 +388,10 @@
     // resolution, like Gridz's own 72 dpi on each document switch), so no
     // redraw and no layer walk.
     newCanvas = photoshop.canvasSize();
-    if (isSameCanvas(oldCanvas, newCanvas) && (kind === 'history' || kind === 'trim' ||
+    if (isSameCanvas(oldCanvas, newCanvas) && kind === 'history') {
+      return followGridHistory();
+    }
+    if (isSameCanvas(oldCanvas, newCanvas) && (kind === 'trim' ||
       kind === 'revealAll' || kind === 'imageSize')) {
       return '';
     }

@@ -154,6 +154,32 @@ function checkReframe(source) {
   console.log('golden: crop and rotation followed (rotations kept, grid redrawn, printed group)');
 }
 
+// An undone redraw: Photoshop brings the previous grid path back, the
+// canvas unchanged. A history select reads it back, so the panel gets the
+// previous values; once read, the same path answers ''.
+function checkUndoneRedraw(source) {
+  const scenario = scenarios.buildScenarios()[0];
+  const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
+  const context = virtualMachine.createContext(stub.globals);
+  const app = stub.globals.app;
+  virtualMachine.runInContext(source, context);
+  drawGrid(scenario, context);
+  const { cvx, cvy, fovDeg, rxDeg, ryDeg, rzDeg } = scenario.vars;
+  const previousGrid = app.activeDocument.pathItems.getByName(GRID_PATH).subPathItems;
+  const turned = { ...scenario.vars, ryDeg: scenario.vars.ryDeg + 20,
+    ryRad: scenario.vars.ryRad + (20 * Math.PI) / 180, cvx: scenario.vars.cvx + 50 };
+  virtualMachine.runInContext(hostCalls.receiveVars(turned), context);
+  virtualMachine.runInContext(hostCalls.update, context);
+  assert.strictEqual(virtualMachine.runInContext("Gridz.reframe('history')", context), '',
+    'the redraw itself (path = panel values) sends nothing');
+  app.activeDocument.pathItems.getByName(GRID_PATH).subPathItems = previousGrid;
+  const undone = virtualMachine.runInContext("Gridz.reframe('history')", context).split(',').slice(0, 6).map(Number);
+  assert.deepStrictEqual(undone.map(Math.round), [cvx, cvy, fovDeg, rxDeg, ryDeg, rzDeg].map(Math.round),
+    'undo: the previous values come back');
+  assert.strictEqual(virtualMachine.runInContext("Gridz.reframe('history')", context), '');
+  console.log('golden: an undone redraw brings its values back');
+}
+
 // Photoshop's history, just enough for inHistoryStep: suspendHistory adds a
 // state (dropping the undone ones after the shown state), and showing an
 // older state undoes to it.
@@ -402,6 +428,7 @@ function main() {
   console.log(`golden: ${actual.length} scenarios match`);
   checkDrafts(expected);
   checkReframe(hostSource.readHostSource());
+  checkUndoneRedraw(hostSource.readHostSource());
   checkScrubHistory(hostSource.readHostSource());
   checkGuides(hostSource.readHostSource());
   checkGuideEdits(hostSource.readHostSource());

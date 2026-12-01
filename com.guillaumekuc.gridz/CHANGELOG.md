@@ -39,6 +39,7 @@ Changes to the Photoshop CEP panel (`com.guillaumekuc.gridz`, host script and `c
 - Generate replaces an existing grid; values changed before Generate draw nothing (`ae5e163`, `57c3d74`).
 
 ### Fixed
+- **Undo of a redraw** (Ctrl+Z, or a history state clicked) brings the previous values back in the panel, not only the previous grid: the host reads the grid path back.
 - **Photoshop froze** when a Gridz path was stroked (Enter with a painting tool): a point at infinity is now stored as a direction, not a ±Infinity point (`cb9dee6`).
 - Enter in a panel field no longer reaches Photoshop (`df24e91`).
 - Slow Print (layers walked once, not once per number) and needless redraws after a resolution-only Image Size (`ca9aba7`, `d71cc52`).
