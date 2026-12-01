@@ -411,7 +411,7 @@ function checkLiveFold(source) {
   console.log('golden: previews fold into Match, another tool drops the fold');
 }
 
-// Density: the ray count is kept even and between 24 and 180, whatever the
+// Density: the ray count is kept even and between 32 and 128, whatever the
 // panel sends; a denser grid has more sub paths, a capped one no more.
 function checkDensity(source) {
   const scenario = scenarios.buildScenarios().find((candidate) => candidate.kind === 'grid');
@@ -424,10 +424,10 @@ function checkDensity(source) {
     return stub.globals.app.activeDocument.pathItems.getByName('Gridz').subPathItems.length;
   };
   assert.ok(subPathsAt(100) > subPathsAt(40), 'a denser grid has more rays');
-  assert.strictEqual(subPathsAt(5000), subPathsAt(180), 'capped at 180');
-  assert.strictEqual(subPathsAt(1), subPathsAt(24), 'at least 24');
+  assert.strictEqual(subPathsAt(5000), subPathsAt(128), 'capped at 128');
+  assert.strictEqual(subPathsAt(1), subPathsAt(32), 'at least 32');
   assert.strictEqual(subPathsAt(51), subPathsAt(52), 'kept even');
-  console.log('golden: density kept even, between 24 and 180');
+  console.log('golden: density kept even, between 32 and 128');
 }
 
 function main() {

@@ -1800,7 +1800,7 @@ Gridz.photoshop = (function () {
   var DRAFT_RAY_COUNT = 16;
   // Rays per vanishing point: even (half of them cover 180°), capped so a
   // dense grid never slows Photoshop down.
-  var RAY_COUNT_RANGE = { min: 24, max: 180 };
+  var RAY_COUNT_RANGE = { min: 32, max: 128 };
   var state = {
     rayCount: 64,
     storedTool: false,
