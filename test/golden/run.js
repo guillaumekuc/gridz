@@ -297,7 +297,7 @@ function checkGuideEdits(source) {
   second.pathPoints[1].anchor = [stop[0], stop[1] + 50];
   const parallel = matchAnswer(run("Gridz.matchPreview('orthocenter')"));
   assert.deepStrictEqual(parallel.states, ['ok', 'parallel', 'ok']);
-  assert.strictEqual(parallel.message.indexOf('VP 2: '), 0);
+  assert.strictEqual(parallel.message.indexOf('Right: '), 0);
   assert.deepStrictEqual(parallel.camera, []);
   run('Gridz.resetGuide(1)');
   const threeAnswer = matchAnswer(run("Gridz.matchPreview('canvas')"));
