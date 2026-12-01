@@ -8,6 +8,8 @@
 **Author:** Guillaume Kuc  
 **Contact:** guillaume@guillaumekuc.com
 
+Changes since 1.0: [CHANGELOG.md](CHANGELOG.md).
+
 ## Table of Contents
 
 - [Architecture](#architecture)
