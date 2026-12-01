@@ -1,0 +1,64 @@
+# Gridz for Krita
+
+Perspective grids with 1, 2 or 3 vanishing points, drawn as editable vector paths in a docker. Same maths and same answers as the Photoshop panel: Krita runs `core/` and the CEP facade (`com.guillaumekuc.gridz/Host/gridz.jsx`) unchanged.
+
+Krita 5.2+ (tested on 5.3.2, Windows). Linux and macOS untested, no platform code.
+
+## Install
+
+1. Copy `gridz.desktop` and the `gridz/` folder into Krita's `pykrita` folder (Settings > Manage Resources > Open Resource Folder, then `pykrita/`; on Windows `%APPDATA%\krita\pykrita\`).
+2. Settings > Configure Krita > Python Plugin Manager: tick **Gridz**, restart Krita.
+3. Settings > Dockers > **Gridz**.
+
+Shortcuts: Settings > Configure Krita > Keyboard Shortcuts, search "Gridz" (Show/Hide grid, Print grid).
+
+## Use
+
+- **Settings**: center of vision (centered %, or type `px`), field of view or focal length (35 mm equivalent) and its axis (W/H/D), rotations X/Y/Z, subdivisions. Drag a field sideways to scrub, double-click a label to reset it, lock a row. Generate draws the grid.
+- **Drag grab**: press the round button and drag (sideways turns Y, up and down X); drag around the ring to roll (Z). Shift: finer.
+- **Print** copies the grid to a faint layer `Gridz N [rx,ry,rz]` in a `Perspective [cvx, cvy, fov, axis]` group. **Hide/Show**, **Delete**.
+- **Persp. Match**: guide pairs for 1, 2 or 3 vanishing points; drag their ends with the **Edit Shapes** tool (Gridz switches to it and back). The preview follows each move; ✓ draws the grid, ✕ cancels.
+- Crop, canvas size, image size and image rotation: the grid and the values follow.
+
+## How it works
+
+```
+gridz-krita/
+  gridz.desktop      Krita plugin entry
+  gridz/
+    __init__.py      registers the plugin (plugin.py)
+    plugin.py        docker factory, the two actions
+    panel.py         the docker (js/model.js and index.html of the panel, in Qt)
+    widgets.py       scrub fields, Drag grab ring
+    engine.py        QJSEngine running host.js; call(name, *args) -> (answer, events)
+    native.py        Krita's side, `kritaNative` in JS: paths as layers, px <-> pt, Print
+    paths.py         Gridz point lists <-> SVG
+    host.js          built by `npm run build` (never edit)
+  src/
+    app.js           `app` and `alert`, the ExtendScript globals the facade reads
+    krita.js         the Krita adapter, in the place of Host/photoshop.jsx
+```
+
+- Each Gridz path (`Gridz`, `guides NVP [Gridz]`, `preview [Gridz]`, `grab [Gridz]`) is a vector layer of its own in a `Gridz` group, replaced whole on each redraw: Krita crashes removing a shape once the image was cropped, never a layer. One path is shown at a time, as in Photoshop.
+- Coordinates cross in pixels; Krita keeps points, so they are scaled by the document's resolution (the document is never resized to 72 dpi).
+- A handle at infinity is a one-node sub path with an outgoing control point, the direction (the Photoshop bezier handle).
+- Frame follow: Krita has no signal for crop, resize or rotation. The docker polls the canvas size; the turn and scale come from the grid shape's absolute transform, where Krita bakes them.
+- History: scripted layer and shape edits stay out of Krita's undo stack (checked headless: the document stays unmodified), so a redraw is never a history step; Ctrl+Z on the grid is still to check in the window.
+
+## Tests
+
+- `npm test` runs the golden checks on the Krita host too (`test/golden/runKrita.js`): host.js on a stub of `kritaNative`, same `expected.json` as CEP and UXP. The history checks are skipped (no history steps here).
+- `npm run test:krita`: the plugin in headless Krita (`kritarunner`, no window), on real documents at 72, 150 and 300 dpi. 42 grids against `expected.json`, crop and rotation followed, Match, Print, and the docker driven like a user. `KRITA_RUNNER` points to `kritarunner` elsewhere than the Windows install.
+  - Headless `rotateImage` often hangs, with or without Gridz: that stage is retried up to 5 times.
+
+## Not checked yet (needs Krita's window)
+
+- Dragging guide nodes with Edit Shapes, and switching back to the user's tool and layer.
+- Ctrl+Z after editing guide nodes by hand, then Match: the guides layer is replaced, and Krita's undo may still point to the old shapes.
+- The tool currently active, read from the toolbox buttons (no API).
+- Drafts repainting while scrubbing; the docker's look in Krita's themes.
+
+## Not in the port
+
+- Krita's own perspective assistants (brush snapping): later, no Python API.
+- The pen Grab (hidden in the CEP panel too).
