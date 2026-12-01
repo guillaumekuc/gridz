@@ -248,12 +248,14 @@ TAB #2 : PERSP. MATCH
 	<div id="perspMatch" class="hidden tab">
 
 		<!-- NUMBER OF VANISHING POINTS -->
+			<div class="pmRow">
 			<div class="label pmLabel">Number of vanishing points</div>
 			<div class="pmField tltooltip">
 				<select id="vpCount" class="dropdown">
 					<option value="1">1</option><option value="2">2</option><option value="3" selected>3</option>
 				</select>
 				<span class="tooltiptext">How many vanishing points the guides match. Each one is a pair of guide lines: drag their ends with Direct Selection.</span>
+			</div>
 			</div>
 
 		<div class="separator"></div>
@@ -265,6 +267,7 @@ TAB #2 : PERSP. MATCH
 		<div class="separator"></div>
 
 		<!-- CENTER OF VISION -->
+			<div class="pmRow">
 			<div class="label pmLabel">Center of vision</div>
 			<div class="pmField tltooltip">
 				<select id="centerMode" class="dropdown">
@@ -275,6 +278,7 @@ TAB #2 : PERSP. MATCH
 					Midpoint: the canvas center (1 or 2).<br>
 					Manual: a point added to the guides, dragged like them (1 or 2).
 				</span>
+			</div>
 			</div>
 
 			<div class="pmWide"><span id="matchStatus" class="matchStatus"></span></div>

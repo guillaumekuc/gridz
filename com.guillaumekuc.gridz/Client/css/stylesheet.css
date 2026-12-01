@@ -100,10 +100,12 @@ html, body {
   align-self : center;
 }
 
+/* Persp. Match: one column, at most 250px wide, an 8px gutter each side at
+   any width; in a row the label wraps before anything overflows. */
 #perspMatch {
   flex: 1;
   display: grid;
-  grid-template-columns:1fr max-content max-content 1fr;
+  grid-template-columns:minmax(8px,1fr) minmax(0,250px) minmax(8px,1fr);
   grid-gap: 0px;
   grid-template-rows: auto;
   align-items: center;
@@ -310,12 +312,13 @@ button.submitSwitch {
   border-radius: 5px;
 }
 
-/* Persp. Match rows: label, field */
-.pmLabel { grid-column: 2; text-align : left; }
-.pmField { grid-column: 3; justify-self : end; }
-.pmWide { grid-column: 2/4; }
-.pmRows { grid-column: 2/4; display: grid; grid-template-columns: max-content 90px max-content; justify-content: center; align-items: center; row-gap: 3px; }
-.pmField .dropdown { margin : 2px 0; }
+/* Persp. Match rows: label left, field right; dropdowns one width */
+.pmRow { grid-column: 2; display : flex; align-items : center; justify-content : space-between; column-gap : 8px; }
+.pmLabel { flex : 1 1 auto; min-width : 0; text-align : left; }
+.pmField { flex : 0 0 auto; }
+.pmWide { grid-column: 2; min-width : 0; }
+.pmRows { grid-column: 2; display: grid; grid-template-columns: max-content minmax(0,1fr) max-content; align-items: center; row-gap: 3px; padding-left : 8px; }
+.pmField .dropdown { min-width : 8.5em; margin : 2px 0; }
 
 .groupTitle { padding-bottom : 2px; text-align : left; }
 #perspMatch button.submit { padding : 0 7px; margin : 0 1px; }
@@ -330,13 +333,13 @@ button.submitSwitch {
 .vpName { padding : 0 8px 0 0; }
 .vpState { padding : 0 6px; border-radius : 3px; justify-self : start; }
 .vpState.invalid, .matchAlert { background-color : #c62828; color : #ffffff; }
-.matchAlert { padding : 0 4px; border-radius : 3px; }
+.matchAlert { padding : 0 4px; border-radius : 3px; -webkit-box-decoration-break : clone; box-decoration-break : clone; }
 
 .matchStatus {
   display : block;
   min-height : 1.2em;
-  max-width : 190px;
   padding : 3px 0;
+  overflow-wrap : anywhere;
   text-align : left;
 }
 
