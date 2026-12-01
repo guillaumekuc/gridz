@@ -18,8 +18,12 @@ GridzPanel.numInput = (function () {
   const MILLIMETRE_VALUE = /^[-\+]*[0-9]*,?[0-9]*[ ]?mm?$/;
   const DECIMAL_DEGREE_VALUE = /^[-\+]*[0-9]*\.?[0-9]*[ ]?°?$/;
   const DEFAULT_FOV_DEG = 90;
+  const DEFAULT_RAY_COUNT = 64;
 
   function allowedChars(item) {
+    if (item.id === 'density') {
+      return COUNT_INPUT_CHARS;
+    }
     if (item.unit === ' %') {
       return CENTER_INPUT_CHARS;
     }
@@ -28,9 +32,6 @@ GridzPanel.numInput = (function () {
     }
     if (item.unit === ' mm') {
       return MILLIMETRE_INPUT_CHARS;
-    }
-    if (item.unit === ' rays') {
-      return COUNT_INPUT_CHARS;
     }
 
     return undefined;
@@ -108,6 +109,14 @@ GridzPanel.numInput = (function () {
     item.value = 0 + item.unit;
   }
 
+  // Subdivisions (#density): an even count within the field's range, 64 when
+  // unreadable.
+  function interpretDensity(item) {
+    const count = parseInt(item.value);
+    const even = 2 * Math.round(clampIntoRange(item, isNaN(count) ? DEFAULT_RAY_COUNT : count) / 2);
+    item.value = even + item.unit;
+  }
+
   // Strategy per input: how a typed value reads.
   const interpreters = {
     cvx: (item) => interpretCenterOfVision(item, GridzPanel.state.canvas.w, false),
@@ -117,10 +126,11 @@ GridzPanel.numInput = (function () {
     rx: interpretRotation,
     ry: interpretRotation,
     rz: interpretRotation,
+    density: interpretDensity,
   };
 
   function interpretValue(item) {
-    if (DIGITS_ONLY.test(item.value)) {
+    if (DIGITS_ONLY.test(item.value) && item.id !== 'density') {
       item.value = parseInt(item.value) + item.unit;
     } else if (interpreters[item.id]) {
       interpreters[item.id](item);
@@ -204,11 +214,12 @@ GridzPanel.numInput = (function () {
     item.isEnterDown = false;
     item.mouseDownX = 0;
     item.mouseDownValue = 0;
-    item.step = 1;
+    // A step attribute scrubs by that much per pixel (2 keeps a count even).
+    item.step = parseInt(item.getAttribute('step')) || 1;
     item.min = item.getAttribute('min') || {};
     item.max = item.getAttribute('max') || {};
     item.range = parseInt(item.max) - parseInt(item.min);
-    item.unit = item.getAttribute('unit') || {};
+    item.unit = item.getAttribute('unit') || '';
     item.value = item.value + item.unit;
   }
 

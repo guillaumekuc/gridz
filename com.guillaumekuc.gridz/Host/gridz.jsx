@@ -18,7 +18,7 @@
   // dense grid never slows Photoshop down.
   var RAY_COUNT_RANGE = { min: 24, max: 180 };
   var state = {
-    rayCount: 72,
+    rayCount: 64,
     storedTool: false,
     canvas: { width: undefined, height: undefined },
     canvasUnit: undefined,

@@ -33,13 +33,12 @@ var GridzPanel = GridzPanel || {};
   listen('#fovAxis', 'click', model.fovAxisHandler);
 
   listen('#generate', 'click', model.generate);
-  document.querySelectorAll('.numInput').forEach((item) => {
+  document.querySelectorAll('.numInput:not(#density)').forEach((item) => {
     item.addEventListener('scrub', model.draft);
     item.addEventListener('fire', model.update);
   });
   model.initDensity();
-  listen('#density', 'input', model.draftDensity);
-  listen('#density', 'change', model.updateDensity);
+  listen('#density', 'scrub', model.draftDensity);
   listen('#density', 'fire', model.updateDensity);
   listen('#match', 'click', model.perspMatch);
   // Persp. Match: the guides are the only input, shown as the tab opens.
