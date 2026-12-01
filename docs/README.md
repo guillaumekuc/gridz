@@ -9,11 +9,13 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 | [03 · Rays and clipping](03-rays-and-clipping.md) | fans, parallel families, clipping to the canvas, the fixed VP set |
 | [04 · Inverse problems](04-inverse-problems.md) | Grab, perspective match, reading a grid back from its path; Gridz camera vs a real camera |
 | [05 · Curvilinear perspective](05-curvilinear-perspective.md) | beyond Gridz today: the view sphere, r = R·g(θ) from straight (k = 1) to stereographic (½) and fisheye (0), five/six VPs, compass rules, porting notes |
+| [06 · Drag grab](06-grab-drag.md) | mouse delta → rx, ry: the horizon frame, turntable (the panel's), exact follow, arcball |
 
 **Interactive** (open in a browser, no install, same formulas ported to [`gridz-math.js`](interactive/gridz-math.js)):
 
 - [Grid explorer](interactive/grid-explorer.html): sliders for FoV, rx, ry, rz; drag f and the VPs as in Grab mode; shows R and the eye points.
 - [Perspective match](interactive/perspective-match.html): drag guide lines, watch f, FoV and angles being recovered.
+- [Drag grab](interactive/grab-drag.html): press the Drag button and move: the delta along and across the horizon turns ry and rx (turntable or exact follow, locks, rz).
 - [Curved grid](interactive/curved-grid.html): the same camera with a curvature dial k (linear → stereographic → fisheye), drag to turn the camera; formulas in [`curved-math.js`](interactive/curved-math.js).
 
 **GeoGebra models**, one geometric problem each (rays and clipping left out; 08–12 walk through doc 05 step by step): all on [one page](geogebra/index.html), or open the `.ggb` in GeoGebra Classic. Generated from [`constructions.js`](geogebra/constructions.js) by [`build.js`](geogebra/build.js).

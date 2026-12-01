@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gridz Drag Grab</title>
+<style>
+  :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1f; --mute:#6b6b70; --line:#d8d8dc; --canvas:#ffffff;
+    --l:#d9480f; --r:#1971c2; --t:#2f9e44; --f:#111; --drag:#0b7285; --ray:#9aa0a6; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#141416; --panel:#1d1d20; --ink:#ececf0;
+    --mute:#9a9aa2; --line:#34343a; --canvas:#232327; --l:#ff8a50; --r:#5aa9ff; --t:#5fd47a; --f:#f2f2f2;
+    --drag:#3bc9db; --ray:#5c5f66; } }
+  :root[data-theme="dark"] { --bg:#141416; --panel:#1d1d20; --ink:#ececf0; --mute:#9a9aa2; --line:#34343a;
+    --canvas:#232327; --l:#ff8a50; --r:#5aa9ff; --t:#5fd47a; --f:#f2f2f2; --drag:#3bc9db; --ray:#5c5f66; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding:20px 16px 4px; max-width:1280px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; } header p { margin:0; color:var(--mute); }
+  main { display:grid; grid-template-columns: 280px 1fr; gap:16px; padding:16px; max-width:1280px; margin:0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric: tabular-nums; }
+  td { padding:3px 4px; border-top:1px solid var(--line); } td:last-child { text-align:right; }
+  svg { width:100%; height:auto; display:block; border-radius:10px; }
+  .hint { color:var(--mute); font-size:13px; }
+  .row { display:flex; gap:8px; align-items:center; margin:8px 0; flex-wrap:wrap; font-size:14px; }
+  label { display:flex; gap:6px; align-items:center; }
+  input[type=range] { width:100%; }
+  #drag { width:100%; padding:14px; font-size:16px; border-radius:8px; border:2px solid var(--drag); color:var(--drag);
+    background:transparent; cursor:grab; touch-action:none; user-select:none; }
+  #drag.active { background:var(--drag); color:var(--panel); cursor:grabbing; }
+  button { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 10px; cursor:pointer; }
+  article { max-width:860px; margin:0 auto; padding:0 16px 40px; } article h2 { font-size:18px; margin-top:28px; }
+  .m, code { font-family: ui-monospace, Consolas, monospace; font-size:13px; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gridz drag grab</h1>
+  <p>Press the Drag button and move the mouse: the delta, read along and across the horizon, becomes new ry and rx.</p>
+</header>
+<main>
+  <section class="panel" aria-label="Controls">
+    <button id="drag">Drag</button>
+    <p class="hint">Hold and move, anywhere on the page. Shift: finer.</p>
+    <div class="row">
+      <label><input type="radio" name="mode" value="turntable" checked> Turntable</label>
+      <label><input type="radio" name="mode" value="exact"> Exact follow</label>
+    </div>
+    <div class="row"><label><input type="checkbox" id="lockX"> Lock rx</label><label><input type="checkbox" id="lockY"> Lock ry</label></div>
+    <label for="rz">rz (typed, not dragged): <span id="rzOut"></span></label>
+    <input id="rz" type="range" min="-45" max="45" value="0">
+    <label for="fov">FoV: <span id="fovOut"></span></label>
+    <input id="fov" type="range" min="30" max="120" value="70">
+    <table id="read"></table>
+    <p><button id="reset">Reset</button></p>
+  </section>
+  <section aria-label="Grid">
+    <svg id="svg" role="img" aria-label="Perspective grid with its horizon frame and the mouse delta"></svg>
+  </section>
+</main>
+<article>
+  <h2>What you see</h2>
+  <p>The arrow from the press point is the mouse delta <span class="m">d</span>. Its two components, along the horizon (<span class="m">d·u</span>) and across it (<span class="m">d·n</span>), are drawn dashed: the first turns ry (lVP and rVP slide along the horizon), the second turns rx (the horizon moves across itself, tVP the other way). Type an rz: the frame turns, and a drag along the tilted horizon still only changes ry.</p>
+  <p><b>Turntable</b> (the panel's button): <span class="m">ry = ry₀ + k·d·u</span>, <span class="m">rx = rx₀ + k·d·n</span>, k = 0.25°/px. The same speed everywhere.</p>
+  <p><b>Exact follow</b>: the horizon stays under the cursor (<span class="m">rx = atan((h₀ + d·n)/R)</span>) and the nearer side VP moves with it (<span class="m">ry = atan(a·cos rx / R)</span>). Needs the canvas zoom in the real panel; note how it slows when a VP is far, and stops at infinity.</p>
+  <p>Formulas and the choices behind them: <code>docs/06-grab-drag.md</code>.</p>
+</article>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg', svg = $('svg');
+  var W = 1600, H = 1000, RAYS = 24, K_DEG = 0.25, FINE = 0.2, FAR = 1e5;
+  var deg = Math.PI / 180;
+  var cam, press = null;
+
+  function reset() { cam = { fx: 800, fy: 500, rx: 20, ry: 40 }; draw(); }
+  function radius() { return (W / 2) / Math.tan(+$('fov').value * deg / 2); }
+  function rz() { return +$('rz').value * deg; }
+
+  // The camera model in the horizon frame (x' along, y' across, down), then turned by rz.
+  function points(rx, ry) {
+    var R = radius(), h = R * Math.tan(rx), c = Math.cos(rx);
+    return { h: h, r: { x: R * Math.tan(ry) / c, y: h }, l: { x: -R / (Math.tan(ry) * c), y: h }, t: { x: 0, y: -R / Math.tan(rx) } };
+  }
+  function toScreen(p) {
+    var a = rz();
+    return { x: cam.fx + p.x * Math.cos(a) - p.y * Math.sin(a), y: cam.fy + p.x * Math.sin(a) + p.y * Math.cos(a) };
+  }
+  function frameDelta(d) {
+    var a = rz();
+    return { u: d.x * Math.cos(a) + d.y * Math.sin(a), n: -d.x * Math.sin(a) + d.y * Math.cos(a) };
+  }
+
+  function rotationAfterDrag(start, d, isFine, mode) {
+    var k = K_DEG * deg * (isFine ? FINE : 1), q = frameDelta(d), rx = start.rx, ry = start.ry, R = radius(), p, a;
+    if (mode === 'turntable') {
+      if (!$('lockX').checked) rx = start.rx + k * q.n;
+      if (!$('lockY').checked) ry = start.ry + k * q.u;
+      return { rx: rx, ry: ry };
+    }
+    p = points(start.rx, start.ry);
+    if (!$('lockX').checked) rx = Math.atan((p.h + q.n * (isFine ? FINE : 1)) / R);
+    if (!$('lockY').checked) {
+      var useRight = Math.abs(p.r.x - start.cursorAlong) <= Math.abs(p.l.x - start.cursorAlong);
+      a = (useRight ? p.r.x : p.l.x) + q.u * (isFine ? FINE : 1);
+      ry = useRight ? Math.atan(a * Math.cos(rx) / R) : Math.atan(-R / (a * Math.cos(rx)));
+      if (!useRight && ry < 0) ry += Math.PI;
+    }
+    return { rx: rx, ry: ry };
+  }
+
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e); return e;
+  }
+  function line(a, b, color, width, dash) {
+    el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: color, 'stroke-width': width, 'stroke-dasharray': dash || 'none' });
+  }
+  function isNear(p) { return isFinite(p.x) && isFinite(p.y) && Math.abs(p.x) < FAR && Math.abs(p.y) < FAR; }
+
+  // A fan of rays from a VP, or parallels along its direction when it is too far.
+  function family(local, color, u) {
+    var V = toScreen(local), i, ang, dir, len = 4 * W;
+    if (isNear(local)) {
+      var a0 = Math.atan2(cam.fy - V.y, cam.fx - V.x);
+      for (i = 0; i < RAYS; i++) {
+        ang = a0 + (i - RAYS / 2) * (Math.PI / 2.2) / RAYS;
+        line(V, { x: V.x + Math.cos(ang) * len, y: V.y + Math.sin(ang) * len }, color, u * 0.8);
+      }
+      el('circle', { cx: V.x, cy: V.y, r: 6 * u, fill: color });
+      return;
+    }
+    dir = toScreen({ x: local.x === 0 ? 0 : Math.sign(local.x), y: local.y === 0 || Math.abs(local.x) > Math.abs(local.y) ? 0 : Math.sign(local.y) });
+    dir = { x: dir.x - cam.fx, y: dir.y - cam.fy };
+    for (i = -RAYS; i <= RAYS; i++) {
+      var o = { x: cam.fx - dir.y * i * W / RAYS, y: cam.fy + dir.x * i * W / RAYS };
+      line({ x: o.x - dir.x * len, y: o.y - dir.y * len }, { x: o.x + dir.x * len, y: o.y + dir.y * len }, color, u * 0.8);
+    }
+  }
+
+  function fmt(v) { return isFinite(v) ? (v / deg).toFixed(1) + '°' : '—'; }
+
+  function draw(delta) {
+    var view = { x: -0.5 * W, y: -0.6 * H, w: 2 * W, h: 2.2 * H }, u = view.w / 900;
+    svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '));
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    el('rect', { x: 0, y: 0, width: W, height: H, fill: 'var(--canvas)', stroke: 'var(--line)', 'stroke-width': u });
+    var p = points(cam.rx, cam.ry);
+    family(p.l, 'var(--l)', u); family(p.r, 'var(--r)', u); family(p.t, 'var(--t)', u);
+    line(toScreen({ x: -3 * W, y: p.h }), toScreen({ x: 3 * W, y: p.h }), 'var(--ink)', 1.5 * u);
+    el('circle', { cx: cam.fx, cy: cam.fy, r: 5 * u, fill: 'var(--f)' });
+    el('text', { x: cam.fx + 10 * u, y: cam.fy - 10 * u, fill: 'var(--ink)', 'font-size': 16 * u }).textContent = 'f';
+    if (delta) {
+      var s = { x: cam.fx, y: cam.fy }, q = frameDelta(delta.d), a = rz(), sc = 3;
+      var e = { x: s.x + delta.d.x * sc, y: s.y + delta.d.y * sc };
+      var along = { x: s.x + q.u * Math.cos(a) * sc, y: s.y + q.u * Math.sin(a) * sc };
+      line(s, along, 'var(--drag)', 2 * u, (6 * u) + ' ' + (4 * u));
+      line(along, e, 'var(--drag)', 2 * u, (6 * u) + ' ' + (4 * u));
+      line(s, e, 'var(--drag)', 3 * u);
+      el('circle', { cx: e.x, cy: e.y, r: 6 * u, fill: 'var(--drag)' });
+    }
+    var q2 = delta ? frameDelta(delta.d) : { u: 0, n: 0 };
+    $('read').innerHTML = [['rx', fmt(cam.rx)], ['ry', fmt(cam.ry)], ['rz', $('rz').value + '°'],
+      ['d·u (along)', q2.u.toFixed(0) + ' px'], ['d·n (across)', q2.n.toFixed(0) + ' px'],
+      ['R', radius().toFixed(0) + ' px']].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('');
+    $('rzOut').textContent = $('rz').value + '°'; $('fovOut').textContent = $('fov').value + '°';
+  }
+
+  function mode() { return document.querySelector('input[name=mode]:checked').value; }
+
+  $('drag').addEventListener('pointerdown', function (event) {
+    var p = points(cam.rx, cam.ry);
+    press = { x: event.clientX, y: event.clientY, rx: cam.rx, ry: cam.ry, cursorAlong: 0 };
+    press.cursorAlong = Math.abs(p.r.x) < Math.abs(p.l.x) ? p.r.x : p.l.x;
+    $('drag').setPointerCapture(event.pointerId);
+    $('drag').classList.add('active');
+  });
+  $('drag').addEventListener('pointermove', function (event) {
+    if (!press) return;
+    var d = { x: event.clientX - press.x, y: event.clientY - press.y };
+    var next = rotationAfterDrag(press, d, event.shiftKey, mode());
+    cam.rx = next.rx; cam.ry = next.ry;
+    draw({ d: d });
+  });
+  function release() { press = null; $('drag').classList.remove('active'); draw(); }
+  $('drag').addEventListener('pointerup', release);
+  $('drag').addEventListener('pointercancel', release);
+  ['rz', 'fov'].forEach(function (id) { $(id).addEventListener('input', function () { draw(); }); });
+  $('reset').addEventListener('click', reset);
+  reset();
+}());
+</script>
+</body>
+</html>
