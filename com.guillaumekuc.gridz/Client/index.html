@@ -266,16 +266,19 @@ TAB #2 : PERSP. MATCH
 
 			<div class="pmWide h-center"><span id="matchStatus" class="matchStatus"></span></div>
 
-		<!-- MATCH, PREVIEW, CANCEL -->
+		<!-- PREVIEW, then VALIDATE and CANCEL -->
 			<div class="pmWide h-center">
-				<button id="match" class="submit tooltip">Match
-					<span class="tooltiptext">Draws the grid from the guides. The guides are kept for later edits.</span>
-				</button>
 				<button id="preview" class="submit tooltip" disabled><span id="previewLabel">Preview</span>
 					<span class="tooltiptext">Shows the grid solved from the guides, updated after each move. Click again for the guides.</span>
 				</button>
-				<button id="cancelMatch" class="submit tooltip">Cancel
-					<span class="tooltiptext">Deletes the guides and the preview, back to the grid and its settings.</span>
+			</div>
+
+			<div class="pmWide h-center pmActions">
+				<button id="match" class="submit iconBtn tooltip">&#10003;
+					<span class="tooltiptext">Validate: draws the grid from the guides. The guides are kept for later edits.</span>
+				</button>
+				<button id="cancelMatch" class="submit iconBtn tooltip">&#10005;
+					<span class="tooltiptext">Cancel: deletes the guides and the preview, back to the grid and its settings.</span>
 				</button>
 			</div>
 

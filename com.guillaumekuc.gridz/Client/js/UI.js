@@ -9,6 +9,8 @@ GridzPanel.ui = (function () {
   const DEFAULT_RAY_COUNT = 72;
   const MORE_PRODUCTS_URL = 'https://gumroad.com/guillaumekuc';
   const VP_ROW_COUNT = 3;
+  // The rows in the guides' order: the left, right and vertical families.
+  const VP_NAMES = ['Left', 'Right', 'Vertical'];
   // Tooltip holders, and those whose arrow is on a side (the others have it
   // under the text).
   const TOOLTIP_HOLDERS = '.tooltip, .ltooltip, .tltooltip, .rtooltip, .brtooltip, .trtooltip';
@@ -181,7 +183,7 @@ GridzPanel.ui = (function () {
   function fillVpRows() {
     let rows = '';
     for (let number = 1; number <= VP_ROW_COUNT; number++) {
-      rows += `<div id="vpName${number}" class="vpName vp${number}">VP ${number}</div>` +
+      rows += `<div id="vpName${number}" class="vpName">${VP_NAMES[number - 1]}</div>` +
         `<div id="vpState${number}" class="vpState"></div>` +
         `<button id="vpReset${number}" class="reset triggerBtn tltooltip" data-vp="${number}">&#8634;` +
         '<span class="tooltiptext">Puts its two guide lines back where they started.</span></button>';

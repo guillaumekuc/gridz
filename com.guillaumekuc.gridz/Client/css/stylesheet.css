@@ -343,8 +343,10 @@ button.submitSwitch {
 .pmRows { grid-column: 2/4; display: grid; grid-template-columns: max-content 90px max-content; justify-content: center; align-items: center; row-gap: 3px; }
 .pmWide .segmented { justify-content: center; padding-top : 3px; }
 
-.groupTitle { padding-bottom : 2px; text-align : center; }
+.groupTitle { padding-bottom : 2px; text-align : left; }
 #perspMatch button.submit { padding : 0 7px; margin : 0 1px; }
+.pmActions { padding-top : 4px; }
+#perspMatch button.iconBtn { font-size : 1.3em; min-width : 34px; }
 
 /* One choice among a few buttons in a row */
 .segmented { display : flex; }
@@ -353,11 +355,8 @@ button.submitSwitch {
 .segmented button:last-child { border-radius : 0 5px 5px 0; }
 .segmented button:disabled { opacity : 0.35; }
 
-/* One row per vanishing point: its name with its colour, its state, reset */
-.vpName { padding : 0 8px 0 6px; }
-.vpName.vp1 { border-left : 4px solid #e0614a; }
-.vpName.vp2 { border-left : 4px solid #4a90e0; }
-.vpName.vp3 { border-left : 4px solid #5bb85b; }
+/* One row per vanishing point: its name, its state, reset */
+.vpName { padding : 0 8px 0 0; }
 .vpState { padding : 0 6px; border-radius : 3px; justify-self : start; }
 .vpState.invalid { background-color : #c62828; color : #ffffff; }
 

@@ -20,14 +20,15 @@ GridzPanel.model = (function () {
   const MATCH_POLL_MS = 400;
   const GUIDES_HINT = 'Drag the guide ends with Direct Selection: each pair toward its vanishing point.';
   const MANUAL_HINT = 'Drag the lone point of the guides: it is the center of vision.';
-  // What each vanishing point row says, by the host's state for it.
+  // What each vanishing point row says, by the host's state for it: only
+  // whether its guides give a point (the status line says why not).
+  const INVALID_TEXT = '\u26a0 Invalid';
   const VP_STATE_TEXT = {
     ok: '\u2713',
-    lost: 'line lost',
-    parallel: 'parallel lines',
-    wrong: 'fits no camera',
+    lost: INVALID_TEXT,
+    parallel: INVALID_TEXT,
   };
-  const INVALID_STATES = ['lost', 'parallel', 'wrong'];
+  const INVALID_STATES = ['lost', 'parallel'];
   // Grab button: what it reads and says, before, during and after a retry.
   const GRAB_STATES = {
     idle: { label: 'Grab', tip: 'Move one point of the grid with the pen.' },
@@ -646,8 +647,9 @@ GridzPanel.model = (function () {
   }
 
   // One state per vanishing point, as the host names it ('' before the
-  // first answer). Match waits for every used pair to be valid.
-  function showVpStates(states) {
+  // first answer). Validate waits for every used pair to be valid and for a
+  // camera solved from them.
+  function showVpStates(states, isSolved) {
     let isValid = true;
     for (let number = 1; number <= 3; number++) {
       const vpState = states[number - 1] || '';
@@ -656,7 +658,7 @@ GridzPanel.model = (function () {
       cell.classList.toggle('invalid', INVALID_STATES.indexOf(vpState) !== -1);
       isValid = isValid && INVALID_STATES.indexOf(vpState) === -1;
     }
-    element('#match').disabled = !isValid;
+    element('#match').disabled = !isValid || !isSolved;
   }
 
   // The Preview button: enabled once a preview is drawn; its label names
@@ -680,10 +682,11 @@ GridzPanel.model = (function () {
 
   function showMatchAnswer(answer) {
     if (answer.states) {
-      showVpStates(answer.states);
+      showVpStates(answer.states, answer.camera !== '');
     }
     if (answer.states || answer.note) {
-      showMatchStatus([answer.message, answer.note].filter(Boolean).join(' · '));
+      const problem = answer.message ? INVALID_TEXT + ' \u00b7 ' + answer.message : '';
+      showMatchStatus([problem, answer.note].filter(Boolean).join(' \u00b7 '));
     }
     if (answer.camera) {
       displayCamera(answer.camera);
