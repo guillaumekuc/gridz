@@ -1,5 +1,5 @@
 // Generic panel behaviour: hover and press styling, tabs, switches, locks,
-// the flyout menu and the Perspective Match buttons. GridzPanel.ui.init()
+// the flyout menu and the Perspective Match rows. GridzPanel.ui.init()
 // runs once on load.
 /* exported GridzPanel */
 var GridzPanel = GridzPanel || {};
@@ -13,19 +13,13 @@ GridzPanel.ui = (function () {
   ];
   const DEFAULT_FOV_DEG = 90;
   const MORE_PRODUCTS_URL = 'https://gumroad.com/guillaumekuc';
-  const MATCH_TOOLTIP = 'Takes a one-point path (the vanishing point) or two two-point paths (its guide lines).';
-  const MATCH_SLOTS = [
-    { slot: 'first', id: 'LVP', label: 'Left Vanishing Point', side: 'left' },
-    { slot: 'second', id: 'TVP', label: 'Top Vanishing Point', side: 'top' },
-    { slot: 'third', id: 'RVP', label: 'Right Vanishing Point', side: 'right' },
-  ];
+  const VP_ROW_COUNT = 3;
   // Tooltip holders, and those whose arrow is on a side (the others have it
   // under the text).
   const TOOLTIP_HOLDERS = '.tooltip, .ltooltip, .tltooltip, .rtooltip, .brtooltip, .trtooltip';
   const SIDE_ARROW_HOLDERS = '.ltooltip, .rtooltip, .brtooltip';
   const TOOLTIP_MARGIN_PX = 4;
   let isMouseDown = false;
-  let storedVisibilityState;
 
   function host() {
     return GridzPanel.host;
@@ -199,92 +193,16 @@ GridzPanel.ui = (function () {
     });
   }
 
-  function isAnyMatchButtonActive() {
-    return Array.from(document.querySelectorAll('.vpMatch'))
-      .some((button) => button.classList.contains('active'));
-  }
-
-  // The first vanishing point picked: keep the user's tool, switch to the pen.
-  function activateMatchButton(item) {
-    if (!isAnyMatchButtonActive()) {
-      evalHost('Gridz.storeTool()');
-      GridzPanel.model.debug('current tool stored');
-      evalHost("Gridz.selectTool('penTool')");
-      GridzPanel.model.debug("current tool set to 'penTool'");
-      document.querySelector('#visibility').classList.add('active');
+  // One row per vanishing point: its name, its state, a reset button.
+  function fillVpRows() {
+    let rows = '';
+    for (let number = 1; number <= VP_ROW_COUNT; number++) {
+      rows += `<div id="vpName${number}" class="vpName vp${number}">VP ${number}</div>` +
+        `<div id="vpState${number}" class="vpState"></div>` +
+        `<button id="vpReset${number}" class="reset triggerBtn tltooltip" data-vp="${number}">&#8634;` +
+        '<span class="tooltiptext">Puts its two guide lines back where they started.</span></button>';
     }
-    document.querySelectorAll('.vpMatch').forEach((button) => button.classList.remove('active'));
-    item.classList.add('active');
-  }
-
-  function onMatchButtonClick(item) {
-    GridzPanel.state.isPerspectiveMatchClicked = true;
-    if (item.classList.contains('active')) {
-      item.classList.remove('active');
-      evalHost('Gridz.restoreTool()');
-      GridzPanel.model.debug('user tool restored');
-    } else {
-      activateMatchButton(item);
-    }
-    GridzPanel.model.vpMatch();
-  }
-
-  function listenToMatchButtons() {
-    document.querySelectorAll('.vpMatch').forEach((item) => {
-      listenForHover(item);
-      item.addEventListener('click', () => onMatchButtonClick(item));
-    });
-    document.querySelectorAll('.clear').forEach((item) => {
-      listenForHover(item);
-      item.addEventListener('click', () => GridzPanel.model.clearVPMatch(item));
-    });
-  }
-
-  function fillMatchSlots() {
-    MATCH_SLOTS.forEach((slot) => {
-      document.querySelector('#' + slot.slot + 'Slot').innerHTML =
-        `<button id="${slot.id}" class="submitSwitch vpMatch side-${slot.side} tooltip">${slot.label}` +
-        `<span class="tooltiptext">${MATCH_TOOLTIP}</span></button>`;
-      document.querySelector('#' + slot.slot + 'SlotClear').innerHTML =
-        `<button id="${slot.id}clear" class="ml2 clear triggerBtn tltooltip">` +
-        '<span class="tooltiptext">Clears the slot.</span></button>';
-    });
-  }
-
-  // Back on the settings tab: the user's tool back, the grid shown again if
-  // it was visible before Perspective Match hid it.
-  function onSettingsTab() {
-    const visibility = document.querySelector('#visibility');
-    GridzPanel.model.stopLive();
-    evalHost('Gridz.hideGuides()');
-    evalHost('Gridz.restoreTool()');
-    if (storedVisibilityState === false) {
-      visibility.classList.remove('active');
-    } else if (storedVisibilityState === true) {
-      visibility.classList.add('active');
-    }
-    if (!GridzPanel.state.isPerspectiveMatchClicked) {
-      return;
-    }
-
-    evalHost('Gridz.deselectMatchPaths()');
-    if (!visibility.classList.contains('active')) {
-      evalHost('Gridz.revealGrid()');
-    }
-    GridzPanel.state.isPerspectiveMatchClicked = false;
-  }
-
-  function onPerspectiveMatchTab() {
-    const active = MATCH_SLOTS.find((slot) =>
-      document.querySelector('#' + slot.id).classList.contains('active'),
-    );
-    storedVisibilityState = document.querySelector('#visibility').classList.contains('active');
-    if (!active) {
-      return;
-    }
-
-    evalHost("Gridz.selectMatchPath('" + active.id.charAt(0).toLowerCase() + "VP')");
-    GridzPanel.state.isPerspectiveMatchClicked = true;
+    document.querySelector('#vpRows').innerHTML = rows;
   }
 
   // How far to move a box so it fits in [margin, size - margin] (left edge
@@ -340,7 +258,7 @@ GridzPanel.ui = (function () {
     GridzPanel.numInput.init();
     host().setPanelFlyoutMenu(flyoutXml('72Rays'));
     host().addEventListener('com.adobe.csxs.events.flyoutMenuClicked', onFlyoutMenuClicked);
-    fillMatchSlots();
+    fillVpRows();
     listenForMouseUp();
     listenToTabs();
     styleInputs();
@@ -349,9 +267,6 @@ GridzPanel.ui = (function () {
     listenToSwitches();
     listenToLocks();
     listenToResets();
-    listenToMatchButtons();
-    document.querySelector('#settingsBtn').addEventListener('click', onSettingsTab);
-    document.querySelector('#perspMatchBtn').addEventListener('click', onPerspectiveMatchTab);
   }
 
   return { init };

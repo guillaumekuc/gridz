@@ -211,49 +211,48 @@ TAB #2 : PERSP. MATCH
 -------------------------------------------------------------------------------------------------------->
 	<div id="perspMatch" class="hidden tab">
 
-		<!-- GUIDES: seeded lines dragged with Direct Selection -->
-			<div class="col14 h-center">
-				<button id="vpCount" class="submitSwitch tooltip"><span id="vpCountLabel">3 VP</span>
-					<span class="tooltiptext">Vanishing points to match: 3 (center of vision at their orthocentre), 2 (left and right, seen from the center of vision) or 1 (left, camera kept). Click to change.</span>
-				</button>
-				<button id="guides" class="submit tooltip">Guides
-					<span class="tooltiptext">Two lines per vanishing point, placed from the grid: drag their ends with Direct Selection. Left pair left of the center, top pair above, right pair right.</span>
-				</button>
-				<button id="live" class="switch submitSwitch tooltip">Live
-					<span class="tooltiptext">Rebuilds the grid preview each time a guide is moved.</span>
-				</button>
+		<!-- NUMBER OF VANISHING POINTS -->
+			<div class="label pmLabel">Number of vanishing points</div>
+			<div class="pmField tltooltip">
+				<div id="vpCount" class="segmented">
+					<button class="submitSwitch" data-count="1">1</button><button class="submitSwitch" data-count="2">2</button><button class="submitSwitch active" data-count="3">3</button>
+				</div>
+				<span class="tooltiptext">How many vanishing points the guides match. Each one is a pair of guide lines: drag their ends with Direct Selection.</span>
 			</div>
-			<div class="col14 h-center"><span id="matchStatus" class="matchStatus"></span></div>
 
-		<div class="separator5"></div>
+		<div class="separator"></div>
 
-		<!-- VP SLOTS: drawn with the pen -->
-			<div id="firstSlot" class="col2"><!--js content--></div>
-			<div id="firstSlotClear" class="col3"><!--js content--></div>
+		<!-- VANISHING POINTS: one row each, filled by UI.js -->
+			<div class="pmWide groupTitle">Vanishing points</div>
+			<div id="vpRows" class="pmRows"><!--js content--></div>
 
-			<div class="separator"></div>
+		<div class="separator"></div>
 
-			<div id="secondSlot" class="col2"><!--js content--></div>
-			<div id="secondSlotClear" class="col3"><!--js content--></div>
+		<!-- CENTER OF VISION -->
+			<div class="pmWide groupTitle">Center of vision</div>
+			<div class="pmWide tooltip">
+				<div id="centerMode" class="segmented">
+					<button class="submitSwitch active" data-mode="orthocenter">Orthocenter</button><button class="submitSwitch" data-mode="canvas">Midpoint</button><button class="submitSwitch" data-mode="manual">Manual</button>
+				</div>
+				<span class="tooltiptext">
+					Orthocenter: where the altitudes of the 3 vanishing points meet (3 only).<br>
+					Midpoint: the canvas center.<br>
+					Manual: the Center of Vision set in Settings. With 3 vanishing points, VP 3 then follows from VP 1 and VP 2.
+				</span>
+			</div>
 
-			<div class="separator"></div>
+			<div class="pmWide h-center"><span id="matchStatus" class="matchStatus"></span></div>
 
-			<div id="thirdSlot" class="col2"><!--js content--></div>
-			<div id="thirdSlotClear" class="col3"><!--js content--></div>
-
-		<div class="separator5"></div>
-
-		<!-- MATCH BUTTON -->
-			<div class="col14 h-center">
+		<!-- MATCH, PREVIEW, CANCEL -->
+			<div class="pmWide h-center">
 				<button id="match" class="submit tooltip">Match
-					<span class="tooltiptext">
-						Builds the grid from the guides, or from the slots: one, left and right, or all three.
-					</span>
+					<span class="tooltiptext">Draws the grid from the guides. The guides are kept for later edits.</span>
 				</button>
-				
-				<div class="separator"></div>
-				<button id="deleteVPs" class="delete triggerBtn tooltip">
-					<span class="tooltiptext">Deletes all guide lines.</span>
+				<button id="preview" class="submit tooltip" disabled><span id="previewLabel">Preview</span>
+					<span class="tooltiptext">Shows the grid solved from the guides, updated after each move. Click again for the guides.</span>
+				</button>
+				<button id="cancelMatch" class="submit tooltip">Cancel
+					<span class="tooltiptext">Deletes the guides and the preview, back to the grid and its settings.</span>
 				</button>
 			</div>
 

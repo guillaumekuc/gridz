@@ -7,7 +7,6 @@ var GridzPanel = GridzPanel || {};
 
 GridzPanel.state = {
   canvas: { w: 0, h: 0 },
-  isPerspectiveMatchClicked: false,
   isInGrabMode: false,
 };
 
@@ -18,15 +17,17 @@ GridzPanel.model = (function () {
   const DEFAULT_FOV_DEG = 90;
   const LOCK_NAMES = ['cvxLock', 'cvyLock', 'fovLock', 'rxLock', 'ryLock', 'rzLock'];
   const FOV_AXIS_BY_CLASS = { a: 'h', b: 'v', c: 'k' };
-  const MATCH_IDS = ['LVP', 'RVP', 'TVP'];
-  // Slots each vanishing point count uses; the others are dimmed.
-  const SLOTS_BY_COUNT = { 1: ['LVP'], 2: ['LVP', 'RVP'], 3: ['LVP', 'RVP', 'TVP'] };
-  const LIVE_POLL_MS = 400;
-  const GUIDES_HINT = {
-    1: 'Drag the guide ends: both lines toward the vanishing point.',
-    2: 'Drag the guide ends: left pair to the left point, right pair to the right one.',
-    3: 'Drag the guide ends: left pair, top pair (above), right pair.',
+  const MATCH_POLL_MS = 400;
+  const GUIDES_HINT = 'Drag the guide ends with Direct Selection: each pair toward its vanishing point.';
+  // What each vanishing point row says, by the host's state for it.
+  const VP_STATE_TEXT = {
+    ok: '\u2713',
+    lost: 'line lost',
+    parallel: 'parallel lines',
+    wrong: 'fits no camera',
+    unused: 'follows',
   };
+  const INVALID_STATES = ['lost', 'parallel', 'wrong'];
   // Grab button: what it reads and says, before, during and after a retry.
   const GRAB_STATES = {
     idle: { label: 'Grab', tip: 'Move one point of the grid with the pen.' },
@@ -53,8 +54,11 @@ GridzPanel.model = (function () {
   let isRedrawing = false;
   let pendingRedraw = null;
   let matchCount = 3;
-  let livePoll = null;
-  let isPreviewing = false;
+  let centerMode = 'orthocenter';
+  let matchPoll = null;
+  let isPolling = false;
+  let isMatchOpen = false;
+  let storedVisibilityState;
 
   function inputUnit(selector) {
     return document.querySelector(selector).getAttribute('unit');
@@ -422,16 +426,15 @@ GridzPanel.model = (function () {
   */
   function initGridz() {
     debug('method : initGridz');
-    stopLive();
+    if (isMatchOpen) {
+      isMatchOpen = false;
+      stopLive();
+      evalHost('Gridz.restoreTool()');
+      showSettingsTab();
+    }
     setResolution();
     host().addEventListener('gridExists', gridCheckHandler);
     evalHost('Gridz.gridCheck()');
-    document.querySelectorAll('.vpMatch').forEach((item) => {
-      item.classList.remove('active');
-      state.isPerspectiveMatchClicked = false;
-      evalHost('Gridz.restoreTool()');
-    });
-    showFilledMatchSlots();
   }
 
   function gridCheckHandler(event) {
@@ -515,11 +518,6 @@ GridzPanel.model = (function () {
     initGridz();
   }
 
-  function delVPs() {
-    evalHost('Gridz.deleteVPs()');
-    showFilledMatchSlots();
-  }
-
   // One redraw in flight at a time: requests made meanwhile are coalesced
   // into one, sent with the latest panel values when the host answers. A
   // full redraw is never replaced by a draft.
@@ -562,148 +560,238 @@ GridzPanel.model = (function () {
     evalHost('Gridz.printGrid()');
   }
 
-  // Each slot ticked once its path is usable. Match with guides, or with
-  // one slot, left and right, or all three.
-  function showFilledMatchSlots() {
-    evalHost('Gridz.filledMatchSlots()', (result) => {
-      const filled = result === 'EvalScript error.' ? [] : String(result).split(',');
-      const sides = MATCH_IDS.filter((id) => filled.indexOf(matchSide(id)) !== -1);
-      const isTopFilled = filled.indexOf('tVP') !== -1;
-      MATCH_IDS.forEach((id) => {
-        element('#' + id).classList.toggle('filled', sides.indexOf(id) !== -1);
-      });
-      element('#match').disabled = filled.indexOf('guides') === -1 && !(sides.length === 1 ||
-        sides.length === 3 || (sides.length === 2 && !isTopFilled));
-    });
-  }
-
   function showMatchStatus(text) {
     element('#matchStatus').textContent = text;
   }
 
-  // 3 -> 2 -> 1 -> 3 vanishing points, for the next Guides.
-  function cycleMatchCount() {
-    matchCount = matchCount === 1 ? 3 : matchCount - 1;
-    element('#vpCountLabel').textContent = matchCount + ' VP';
-    MATCH_IDS.forEach((id) => {
-      element('#' + id).classList.toggle('unused', SLOTS_BY_COUNT[matchCount].indexOf(id) === -1);
+  // The button of a segmented choice whose data attribute has this value
+  // shown active, the others not.
+  function showSegment(selector, attribute, value) {
+    document.querySelectorAll(selector + ' button').forEach((button) => {
+      button.classList.toggle('active', button.getAttribute(attribute) === String(value));
     });
   }
 
-  // The guides for the chosen count, shown (new ones from the grid when
-  // there are none for it), the grid hidden behind them.
-  function showGuides() {
-    deactivateMatchButtons();
-    element('#visibility').classList.add('active');
-    state.isPerspectiveMatchClicked = true;
-    evalHost('Gridz.showGuides(' + matchCount + ')', () => {
-      showMatchStatus(GUIDES_HINT[matchCount]);
-      showFilledMatchSlots();
-    });
+  // Rows past the count hidden; Orthocenter only for 3 vanishing points.
+  function showMatchChoices() {
+    for (let number = 1; number <= 3; number++) {
+      ['#vpName', '#vpState', '#vpReset'].forEach((prefix) => {
+        element(prefix + number).classList.toggle('hidden', number > matchCount);
+      });
+    }
+    showSegment('#vpCount', 'data-count', matchCount);
+    element('#centerMode button[data-mode="orthocenter"]').disabled = matchCount !== 3;
+    showSegment('#centerMode', 'data-mode', centerMode);
   }
 
-  // One preview at a time: the host answers '' (nothing moved), an error
-  // for the status line, or the camera values.
+  // One state per vanishing point, as the host names it ('' before the
+  // first answer). Match waits for every used pair to be valid.
+  function showVpStates(states) {
+    let isValid = true;
+    for (let number = 1; number <= 3; number++) {
+      const vpState = states[number - 1] || '';
+      const cell = element('#vpState' + number);
+      cell.textContent = VP_STATE_TEXT[vpState] || '';
+      cell.classList.toggle('invalid', INVALID_STATES.indexOf(vpState) !== -1);
+      cell.classList.toggle('unused', vpState === 'unused');
+      isValid = isValid && INVALID_STATES.indexOf(vpState) === -1;
+    }
+    element('#match').disabled = !isValid;
+  }
+
+  // The Preview button: enabled once a preview is drawn; its label names
+  // the path a click shows.
+  function showPreviewButton(isAvailable, view) {
+    element('#preview').disabled = !isAvailable;
+    element('#previewLabel').textContent = view === 'preview' ? 'Guides' : 'Preview';
+  }
+
+  // The host's "states|message|camera|note" (see Gridz.matchPreview).
+  function readMatchAnswer(text) {
+    const [states, message, camera, note] = String(text).split('|');
+
+    return {
+      states: states ? states.split(',') : null,
+      message: message || '',
+      camera: camera || '',
+      note: note || '',
+    };
+  }
+
+  function showMatchAnswer(answer) {
+    if (answer.states) {
+      showVpStates(answer.states);
+    }
+    if (answer.states || answer.note) {
+      showMatchStatus([answer.message, answer.note].filter(Boolean).join(' · '));
+    }
+    if (answer.camera) {
+      displayCamera(answer.camera);
+      showPreviewButton(true, element('#previewLabel').textContent === 'Guides' ? 'preview' : 'guides');
+    }
+  }
+
+  // One poll at a time: the host answers '' when nothing changed.
   function pollGuides() {
-    if (isPreviewing) {
+    if (isPolling || !isMatchOpen) {
       return;
     }
 
-    isPreviewing = true;
-    evalHost('Gridz.matchPreview()', (result) => {
+    isPolling = true;
+    evalHost("Gridz.matchPreview('" + centerMode + "')", (result) => {
       const text = String(result);
-      isPreviewing = false;
+      isPolling = false;
       if (!text || text === 'EvalScript error.') {
         return;
       }
-      if (text.indexOf('error:') === 0) {
-        showMatchStatus(text.slice('error:'.length));
-        return;
-      }
-      if (text.indexOf('stopped:') === 0) {
-        stopLive();
-        showMatchStatus(text.slice('stopped:'.length));
-        return;
-      }
 
-      showMatchStatus('');
-      displayCamera(text);
+      showMatchAnswer(readMatchAnswer(text));
     });
   }
 
-  // isForMatch: Match follows, and folds the history since Live started
+  function startPolling() {
+    if (matchPoll === null) {
+      matchPoll = setInterval(pollGuides, MATCH_POLL_MS);
+    }
+    pollGuides();
+  }
+
+  // isForMatch: Match follows, and folds the history since the tab opened
   // (the host forgets that start itself).
   function stopLive(isForMatch) {
-    element('#live').classList.remove('active');
-    if (livePoll !== null) {
-      clearInterval(livePoll);
-      livePoll = null;
-      if (isForMatch !== true) {
-        evalHost('Gridz.liveStop()');
-      }
-    }
-  }
-
-  // Live on: the guides shown and polled; each move re-solves the grid, and
-  // Match folds the previews and guide drags into one history step.
-  function toggleLive() {
-    if (!element('#live').classList.contains('active')) {
-      stopLive();
+    if (matchPoll === null) {
       return;
     }
 
+    clearInterval(matchPoll);
+    matchPoll = null;
+    if (isForMatch !== true) {
+      evalHost('Gridz.liveStop()');
+    }
+  }
+
+  // The guides for the count shown (pairs there kept, missing ones seeded),
+  // then polled: each move re-solves the preview.
+  function showGuides() {
+    showMatchChoices();
+    showVpStates([]);
+    showPreviewButton(false, 'guides');
+    evalHost('Gridz.showGuides(' + matchCount + ", '" + centerMode + "')", () => {
+      evalHost('Gridz.liveStart()');
+      startPolling();
+    });
+  }
+
+  // Persp. Match opened: the guides are the input, shown straight away
+  // with Direct Selection, the grid hidden behind them.
+  function openMatch() {
+    if (isMatchOpen || state.isInGrabMode) {
+      return;
+    }
+
+    isMatchOpen = true;
+    storedVisibilityState = element('#visibility').classList.contains('active');
+    element('#visibility').classList.add('active');
+    syncVars();
+    showMatchStatus(GUIDES_HINT);
     showGuides();
-    evalHost('Gridz.liveStart()');
-    if (livePoll === null) {
-      livePoll = setInterval(pollGuides, LIVE_POLL_MS);
-    }
   }
 
-  // 'LVP' -> 'lVP', the host's name for the side.
-  function matchSide(id) {
-    return id.charAt(0).toLowerCase() + id.slice(1);
-  }
-
-  function vpMatch() {
-    const active = MATCH_IDS.find((id) => element('#' + id) &&
-      element('#' + id).classList.contains('active'));
-    showFilledMatchSlots();
-    if (!active) {
-      evalHost('Gridz.deselectMatchPaths()');
+  // Back on Settings: the guides and preview hidden (kept), the user's tool
+  // back, the grid shown again unless it was hidden before.
+  function closeMatch() {
+    if (!isMatchOpen) {
       return;
     }
 
-    evalHost("Gridz.selectMatchPath('" + matchSide(active) + "')");
+    isMatchOpen = false;
+    stopLive();
+    evalHost('Gridz.hideGuides()');
+    evalHost('Gridz.restoreTool()');
+    element('#visibility').classList.toggle('active', storedVisibilityState === true);
+    if (storedVisibilityState !== true) {
+      evalHost('Gridz.revealGrid()');
+    }
   }
 
-  function deactivateMatchButtons() {
-    document.querySelectorAll('.vpMatch').forEach((item) => item.classList.remove('active'));
+  function setMatchCount(event) {
+    const button = event.target.closest('button');
+    const count = button ? parseInt(button.getAttribute('data-count')) : matchCount;
+    if (count === matchCount || !isMatchOpen) {
+      return;
+    }
+
+    matchCount = count;
+    if (centerMode === 'orthocenter' && count < 3) {
+      centerMode = 'canvas';
+    } else if (centerMode === 'canvas' && count === 3) {
+      centerMode = 'orthocenter';
+    }
+    stopLive();
+    showGuides();
   }
 
+  function setCenterMode(event) {
+    const button = event.target.closest('button');
+    if (!button || button.disabled) {
+      return;
+    }
+
+    centerMode = button.getAttribute('data-mode');
+    showMatchChoices();
+    pollGuides();
+  }
+
+  // A row's reset button: that pair seeded again.
+  function resetGuide(event) {
+    const button = event.target.closest('button');
+    if (!button || !isMatchOpen) {
+      return;
+    }
+
+    showPreviewButton(false, 'guides');
+    evalHost('Gridz.resetGuide(' + (parseInt(button.getAttribute('data-vp')) - 1) + ')', pollGuides);
+  }
+
+  // Preview shows the preview path, then Guides the guides again.
+  function togglePreview() {
+    const view = element('#previewLabel').textContent === 'Preview' ? 'preview' : 'guides';
+    evalHost("Gridz.showMatchPath('" + view + "')");
+    showPreviewButton(true, view);
+  }
+
+  // Cancel: the guides and preview deleted, back to the grid and its
+  // settings, the values read again from the grid.
+  function cancelMatch() {
+    stopLive(true);
+    evalHost('Gridz.cancelMatch()');
+    element('#settingsBtn').click();
+    initGridz();
+  }
+
+  // Match: the grid drawn from the guides, then the Settings tab. Refused
+  // (an invalid pair): the states shown and the preview polled again.
   function perspMatch() {
     stopLive(true);
     showMatchStatus('');
-    syncVars();
-    deactivateMatchButtons();
-    host().addEventListener('varArray', displayVarArray);
-    evalHost('Gridz.perspectiveMatch()');
-    evalHost('Gridz.restoreTool()');
-    evalHost('Gridz.forgetTool()');
-    whenGrid();
-    showFilledMatchSlots();
-  }
+    evalHost("Gridz.perspectiveMatch('" + centerMode + "')", (result) => {
+      const answer = readMatchAnswer(result === 'EvalScript error.' ? '' : result);
+      if (!answer.camera) {
+        showMatchAnswer(answer);
+        evalHost('Gridz.liveStart()');
+        startPolling();
+        return;
+      }
 
-  // item: one of the clear buttons, #LVPclear, #RVPclear or #TVPclear.
-  function clearVPMatch(item) {
-    const id = MATCH_IDS.find((candidate) => item.id === candidate + 'clear');
-    if (!id) {
-      return;
-    }
-
-    evalHost("Gridz.clearMatchPath('" + matchSide(id) + "')");
-    deactivateMatchButtons();
-    element('#' + id).classList.add('active');
-    showFilledMatchSlots();
+      isMatchOpen = false;
+      evalHost('Gridz.restoreTool()');
+      evalHost('Gridz.forgetTool()');
+      evalHost('Gridz.revealGrid()');
+      element('#visibility').classList.remove('active');
+      whenGrid();
+      displayCamera(answer.camera);
+      showSettingsTab();
+    });
   }
 
   function getCookie(name) {
@@ -823,7 +911,6 @@ GridzPanel.model = (function () {
     document.querySelectorAll('button').forEach((item) => {
       item.disabled = false;
     });
-    showFilledMatchSlots();
     evalHost('Gridz.revealGrid()');
   }
 
@@ -847,19 +934,19 @@ GridzPanel.model = (function () {
     update,
     draft,
     perspMatch,
-    cycleMatchCount,
-    showGuides,
-    toggleLive,
+    openMatch,
+    closeMatch,
+    setMatchCount,
+    setCenterMode,
+    resetGuide,
+    togglePreview,
+    cancelMatch,
     stopLive,
-    vpMatch,
-    showFilledMatchSlots,
-    clearVPMatch,
     grab,
     distantGrab,
     hideRevealGrid,
     distantHideRevealGrid,
     del,
-    delVPs,
     print,
   };
 }());
