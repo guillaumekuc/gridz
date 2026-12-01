@@ -1,0 +1,342 @@
+<!doctype html>
+<html>
+
+<head>
+	
+	<meta charset="utf-8">
+	<link rel="stylesheet" href="css/stylesheet.css"/>
+	<link rel="stylesheet" href="css/layout.css"/>
+	<!-- Photoshop's theme: one block per theme (prefers-color-scheme) -->
+	<link rel="stylesheet" href="css/themes.css"/>
+	<title>Gridz</title>
+</head>
+
+<body>
+<!------------------------------------------------------------------------------------------------------
+TOP NAV
+-------------------------------------------------------------------------------------------------------->
+	<div id="topnav">
+		<button id="settingsBtn" target="settings" class="topnav active">Settings</button>
+		<button id="perspMatchBtn" target="perspMatch" class="topnav"> Persp. Match</button>
+	</div>
+	
+<div class="outertab">
+<!------------------------------------------------------------------------------------------------------
+TAB #1 : SETTINGS
+-------------------------------------------------------------------------------------------------------->
+	<!-- UXP has no CSS grid: flex rows, columns c1 to c7 at fixed widths
+	     (css/layout.css), a group's shared label or buttons spanning its rows. -->
+	<div id="settings" class="tab">
+
+		<!-- CENTER OF VISION -->
+		<div class="group">
+			<div class="groupLabel c1 resets" data-resets="cvx cvy">
+				<span class="brtooltip">Center of<br>Vision
+					<span class="tooltiptext">
+						Origin of the grid.<br>
+						The camera principal point: the horizon crosses it at X rotation 0.<br>
+						Double-click to center it.
+					</span>
+				</span>
+				<div class="groupBracket"></div>
+			</div>
+			<div class="groupRows">
+				<div class="row">
+					<div class="label c2 resets" data-resets="cvx">X</div>
+					<div class="c3 tooltip">
+						<input type="text" class="numInput top" id="cvx" value="0" unit=" %">
+						<span class="tooltiptext">% from center: -100 left, +100 right. Or px.</span>
+					</div>
+					<div class="c4"></div>
+					<div class="c5">
+						<button id="cvxLock" class="lock ml2 tltooltip" target="cvx">
+							<span class="tooltiptext">Locks the field.</span>
+						</button>
+					</div>
+					<div class="c6"></div>
+				</div>
+				<div class="row">
+					<div class="label c2 resets" data-resets="cvy">Y</div>
+					<div class="c3 tooltip">
+						<input type="text" class="numInput bot" id="cvy" value="0" unit=" %">
+						<span class="tooltiptext">% from center: -100 bottom, +100 top. Or px.</span>
+					</div>
+					<div class="c4"></div>
+					<div class="c5">
+						<button id="cvyLock" class="lock ml2 tltooltip" target="cvy">
+							<span class="tooltiptext">Locks the field.</span>
+						</button>
+					</div>
+					<div class="c6"></div>
+				</div>
+			</div>
+			<div class="c7"></div>
+		</div>
+
+		<div class="separator"></div>
+
+		<!-- FIELD OF VISION and FOCAL LENGTH: bracket, lock and axis span both rows -->
+		<div class="group">
+			<div class="groupRows c13">
+				<div class="row">
+					<div class="label c12 resets" data-resets="fov">
+						<span class="tooltip">Field of Vision
+							<span class="tooltiptext">
+								The wider the field of vision, the more of the scene fits in the canvas.<br>
+								Double-click for 90°.
+							</span>
+						</span>
+					</div>
+					<div class="c3 tooltip">
+						<input type="text" id="fov" class="numInput top" min="0" max="180" value="90" unit="°">
+						<span class="tooltiptext">° or rad</span>
+					</div>
+				</div>
+				<div class="row">
+					<div class="label c12 resets" data-resets="fov">
+						<span class="trtooltip">Focal length
+							<span class="tooltiptext">35 mm equivalent: the canvas diagonal maps to the full-frame diagonal (43.3 mm), so the value is the same on every axis. Rectilinear lens. Double-click for a 90° field of vision.</span>
+						</span>
+					</div>
+					<div class="c3 tooltip">
+						<input type="text" id="fLength" class="numInput bot" min="0" value="22" unit="mm">
+						<span class="tooltiptext">mm</span>
+					</div>
+				</div>
+			</div>
+			<div class="c4 spanCell"><div id="bracket"></div></div>
+			<div class="c5 spanCell">
+				<button id="fovLock" class="lock ml2 tltooltip" target="fov fLength">
+					<span class="tooltiptext">Locks both fields.</span>
+				</button>
+			</div>
+			<div class="c6 spanCell">
+				<button id="fovAxis" class="ml2 switch3 fovAxis a ltooltip">
+					<span class="tooltiptext">
+						Axis the field of vision is measured on: width, height, diagonal.<br>
+						The grid stays; type a value to change it.
+					</span>
+				</button>
+			</div>
+			<div class="c7"></div>
+		</div>
+
+		<div class="separator"></div>
+
+		<!-- ROTATIONS -->
+		<div class="group">
+			<div class="groupLabel c1 resets" data-resets="rx ry rz">
+				<span class="trtooltip">Rotation
+					<span class="tooltiptext">Once the grid is set, turn the 3D space any way you want. Double-click to set it back to 0.</span></span>
+				<div class="groupBracket"></div>
+			</div>
+			<div class="groupRows">
+				<div class="row">
+					<div class="label c2 resets" data-resets="rx">
+						<span class="trtooltip">X
+							<span class="tooltiptext">Pitch: tilts the view up or down, the horizon moves. Double-click for 0.</span>
+						</span>
+					</div>
+					<div class="c3 tooltip">
+						<input type="text" id="rx" class="numInput infinite top" min="-180" max="180" value="0" unit="°">
+						<span class="tooltiptext">° or rad</span>
+					</div>
+					<div class="c4"></div>
+					<div class="c5">
+						<button id="rxLock" class="lock ml2 tltooltip" target="rx">
+							<span class="tooltiptext">Locks the field.</span>
+						</button>
+					</div>
+					<div class="c6"></div>
+				</div>
+				<div class="row">
+					<div class="label c2 resets" data-resets="ry">
+						<span class="trtooltip">Y
+							<span class="tooltiptext">Yaw: turns the view left or right, the vanishing points slide along the horizon. Double-click for 0.</span>
+						</span>
+					</div>
+					<div class="c3 tooltip">
+						<input type="text" class="numInput infinite mid" id="ry" min="-180" max="180" value="0" unit="°">
+						<span class="tooltiptext">° or rad</span>
+					</div>
+					<div class="c4"></div>
+					<div class="c5">
+						<button id="ryLock" class="lock ml2 tltooltip" target="ry">
+							<span class="tooltiptext">Locks the field.</span>
+						</button>
+					</div>
+					<div class="c6"></div>
+				</div>
+				<div class="row">
+					<div class="label c2 resets" data-resets="rz">
+						<span class="trtooltip">Z
+							<span class="tooltiptext">Roll: tilts the horizon. Double-click for 0.</span>
+						</span>
+					</div>
+					<div class="c3 tooltip">
+						<input type="text" class="numInput infinite bot" id="rz" min="-180" max="180" value="0" unit="°">
+						<span class="tooltiptext">° or rad</span>
+					</div>
+					<div class="c4"></div>
+					<div class="c5">
+						<button id="rzLock" class="ml2 lock tltooltip" target="rz">
+							<span class="tooltiptext">Locks the field.</span>
+						</button>
+					</div>
+					<div class="c6"></div>
+				</div>
+			</div>
+			<div class="c7"></div>
+		</div>
+
+		<div class="separator"></div>
+
+		<!-- SUBDIVISIONS -->
+		<div class="row">
+			<div class="label c12 resets" data-resets="density">
+				<span class="trtooltip">Subdivisions
+					<span class="tooltiptext">Rays drawn per vanishing point. Double-click for the default.</span>
+				</span>
+			</div>
+			<div class="c3 tooltip">
+				<input type="text" id="density" class="numInput" min="32" max="192" step="2" value="64" unit="">
+				<span class="tooltiptext">Drag sideways or type, 32 to 192 (even)</span>
+			</div>
+			<div class="c4"></div>
+			<div class="c5">
+				<button id="densityLock" class="lock ml2 tltooltip" target="density">
+					<span class="tooltiptext">Locks the subdivisions.</span>
+				</button>
+			</div>
+			<div class="c6"></div>
+			<div class="c7"></div>
+		</div>
+
+		<div class="separator"></div>
+
+		<!-- SUBMIT BUTTONS -->
+			<!--WHEN NO GRID-->
+				<div class="whenNoGrid buttonRow">
+					<button id="generate" class="submit tooltip">
+						Generate
+						<span class="tooltiptext">
+							Set the values, then Generate. Or build the grid from vanishing points in Persp. Match.
+						</span>
+					</button>
+				</div>
+			<!--WHEN GRID-->
+				<div class="whenGrid hidden buttonRow">
+					<!-- Old Grab (pen): off while the Drag grab and its roll ring are tested -->
+					<button id="grabBtn" class="switch submitSwitch tooltip hidden" disabled>
+						<div class="ico-grab"></div>
+						<span id="grabLabel">Grab</span>
+						<span id="grabTip" class="tooltiptext">Move one point of the grid with the pen.</span>
+					</button>
+					<div id="dragGrabRing" class="tooltip">
+						<button id="dragGrabBtn" class="submitSwitch">
+							<div class="ico-grab"></div>
+						</button>
+						<span class="tooltiptext">Center: press and drag, sideways turns Y, up and down turns X.<br>Ring: drag around it to roll (Z).<br>Shift: finer.</span>
+					</div>
+				</div>
+
+				<div class="whenGrid hidden separator"></div>
+
+				<div class="whenGrid hidden buttonRow">
+					<button id="print" class="print triggerBtn tooltip">
+						<span class="tooltiptext">Copies the grid to a new layer.</span>
+					</button>
+					<button id="visibility" class="visibility switch tooltip">
+						<span class="tooltiptext">Shows or hides the grid.</span>
+					</button>
+					<button id="delete" class="delete triggerBtn tooltip">
+						<span class="tooltiptext">Deletes the grid.</span>
+					</button>
+				</div>
+			<!--INSPECT (for debugging only)-->
+				<div class="buttonRow"><button id="inspect" class="submit">Inspect</button></div>
+	</div>
+
+<!------------------------------------------------------------------------------------------------------
+TAB #2 : PERSP. MATCH
+-------------------------------------------------------------------------------------------------------->
+	<div id="perspMatch" class="hidden tab">
+
+		<!-- NUMBER OF VANISHING POINTS -->
+			<div class="pmRow">
+			<div class="label pmLabel">Number of vanishing points</div>
+			<div class="pmField tltooltip">
+				<select id="vpCount" class="dropdown">
+					<option value="1">1</option><option value="2">2</option><option value="3" selected>3</option>
+				</select>
+				<span class="tooltiptext">How many vanishing points the guides match. Each one is a pair of guide lines: drag their ends with Direct Selection.</span>
+			</div>
+			</div>
+
+		<div class="separator"></div>
+
+		<!-- VANISHING POINTS: one row each, filled by UI.js -->
+			<div class="pmWide groupTitle">Vanishing points</div>
+			<div id="vpRows" class="pmRows"><!--js content--></div>
+
+		<div class="separator"></div>
+
+		<!-- CENTER OF VISION -->
+			<div class="pmRow">
+			<div class="label pmLabel">Center of vision</div>
+			<div class="pmField tltooltip">
+				<select id="centerMode" class="dropdown">
+					<option value="orthocenter" selected>Orthocenter</option><option value="canvas">Midpoint</option><option value="manual">Manual</option>
+				</select>
+				<span class="tooltiptext">
+					Orthocenter: where the altitudes of the 3 vanishing points meet; the only choice with 3.<br>
+					Midpoint: the canvas center (1 or 2).<br>
+					Manual: a point added to the guides, dragged like them (1 or 2).
+				</span>
+			</div>
+			</div>
+
+			<div class="pmWide"><span id="matchStatus" class="matchStatus"></span></div>
+
+		<!-- PREVIEW, then VALIDATE and CANCEL -->
+			<div class="pmWide h-center">
+				<button id="preview" class="submit tooltip" disabled><span id="previewLabel">Preview</span>
+					<span class="tooltiptext">Shows the grid solved from the guides, updated after each move. Click again for the guides.</span>
+				</button>
+			</div>
+
+			<div class="pmWide h-center pmActions">
+				<button id="match" class="submit iconBtn tooltip">&#10003;
+					<span class="tooltiptext">Validate: draws the grid from the guides. The guides are kept for later edits.</span>
+				</button>
+				<button id="cancelMatch" class="submit iconBtn tooltip">&#10005;
+					<span class="tooltiptext">Cancel: deletes the guides and the preview, back to the grid and its settings.</span>
+				</button>
+			</div>
+
+	</div>
+</div>
+
+<!------------------------------------------------------------------------------------------------------
+SCRIPTS
+-------------------------------------------------------------------------------------------------------->
+	<!-- Asked before deleting the grid (UXP has no confirm()) -->
+	<dialog id="confirmDialog">
+		<form>
+			<p class="message"></p>
+			<footer>
+				<button type="button" data-answer="cancel" uxp-variant="secondary">Cancel</button>
+				<button type="button" data-answer="ok" uxp-variant="cta">Delete</button>
+			</footer>
+		</form>
+	</dialog>
+	<script src="js/host.js"></script>
+	<script src="js/centeredUnit.js"></script>
+	<script src="js/numInput.js"></script>
+	<script src="js/UI.js"></script>
+	<script src="js/dragGrab.js"></script>
+	<script src="js/model.js"></script>
+	<script src="js/controller.js"></script>
+</body>
+
+</html>

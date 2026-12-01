@@ -1,0 +1,137 @@
+/* UXP layout: no CSS grid, so the CEP grid (stylesheet.css) is redone in
+   flexbox. Loaded after stylesheet.css, whose grid rules it overrides.
+
+   Settings: every row has the same columns at fixed widths, c1 (labels) to
+   c6 (axis button), so the fields line up from one group to the next; the
+   block is centred in the panel. A cell spanning c1 and c2 is c12, c1 to c3
+   c13. Labels wrap inside their column. Total 198 px: fits the 207 px
+   minimum panel. */
+
+* {
+  background-color : var(--uxp-host-background-color);
+  font-size : var(--uxp-host-font-size);
+}
+
+body {
+  background-color : var(--uxp-host-background-color);
+  color : var(--uxp-host-text-color);
+}
+
+#settings {
+  display : flex;
+  flex-direction : column;
+  align-self : center;
+  width : 198px;
+}
+
+.row, .group {
+  display : flex;
+  flex-direction : row;
+  align-items : center;
+}
+
+/* A group's rows stacked; its label and side buttons span them all */
+.group {
+  align-items : stretch;
+}
+
+.groupRows {
+  display : flex;
+  flex-direction : column;
+  justify-content : center;
+}
+
+.spanCell {
+  display : flex;
+  align-items : center;
+}
+
+.c1 { flex : 0 0 62px; min-width : 0; }
+.c2 { flex : 0 0 14px; }
+.c3 { flex : 0 0 72px; }
+.c4 { flex : 0 0 6px; }
+.c5 { flex : 0 0 22px; }
+.c6 { flex : 0 0 22px; }
+.c7 { display : none; }
+.c12 { flex : 0 0 76px; min-width : 0; box-sizing : border-box; }
+.c13 { flex : 0 0 148px; min-width : 0; }
+
+/* "Rotation" and its bracket fit in c1 */
+.groupLabel {
+  padding-left : 0;
+  box-sizing : border-box;
+}
+
+.label {
+  box-sizing : border-box;
+  overflow-wrap : anywhere;
+}
+
+.c3 input {
+  width : 100%;
+  min-width : 0;
+  box-sizing : border-box;
+}
+
+.separator {
+  flex : 0 0 auto;
+}
+
+/* Generate, Drag grab, print/visibility/delete: centred on the field column */
+.buttonRow {
+  display : flex;
+  justify-content : center;
+  align-items : center;
+}
+
+/* Persp. Match: one column, at most 250px wide, an 8px gutter each side */
+#perspMatch {
+  flex : 1;
+  display : flex;
+  flex-direction : column;
+  align-self : center;
+  max-width : 250px;
+  padding : 0 8px;
+}
+
+.pmRow, .pmWide, .pmRows {
+  width : 100%;
+}
+
+.pmRows {
+  display : flex;
+  flex-direction : column;
+  align-items : stretch;
+  padding-left : 8px;
+  box-sizing : border-box;
+}
+
+/* One row per vanishing point: name, state (as wide as its text), reset at the end */
+.vpRow {
+  display : flex;
+  align-items : center;
+  margin-bottom : 3px;
+}
+
+.vpName {
+  flex : 0 0 60px;
+}
+
+.vpState {
+  flex : 0 1 auto;
+  margin-right : auto;
+}
+
+.pmActions {
+  display : flex;
+  justify-content : center;
+}
+
+#confirmDialog .message {
+  max-width : 260px;
+}
+
+#confirmDialog footer {
+  display : flex;
+  justify-content : flex-end;
+}

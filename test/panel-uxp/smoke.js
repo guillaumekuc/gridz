@@ -1,0 +1,201 @@
+// Smoke test of the UXP panel without Photoshop: the plugin folder served to
+// headless Chrome, require('photoshop') answered by the golden test's UXP
+// stub (requireShim.js), so the real panel, bridge and host run together.
+// At the minimum panel width (207 px): loads without an error, no sideways
+// overflow, the fields line up, Generate draws the grid, Persp. Match seeds
+// the guides. Screenshots in test/panel-uxp/out. Not Photoshop's UXP
+// renderer: layout quirks of UXP itself are left to the live check.
+//   node test/panel-uxp/smoke.js
+const fileSystem = require('fs');
+const http = require('http');
+const operatingSystem = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const assert = require('assert');
+
+const rootFolder = path.join(__dirname, '..', '..');
+const outFolder = path.join(__dirname, 'out');
+const PANEL_PATH = '/com.guillaumekuc.gridz-uxp/index.html';
+const HOST_SCRIPT_TAG = '<script src="js/host.js"></script>';
+const SHIM_TAG = '<script src="/test/panel-uxp/requireShim.js"></script>';
+const DEBUG_PORT = 9333;
+const PANEL_SIZE = { width: 207, height: 520 };
+const SETTLE_MS = 800;
+const START_TIMEOUT_MS = 15000;
+const CHROME_PATHS = [
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+];
+const CONTENT_TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.woff': 'font/woff' };
+
+function wait(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+// The repo over HTTP; the panel page gets the require shim before host.js.
+function serve() {
+  const server = http.createServer((request, response) => {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const file = path.join(rootFolder, pathname);
+    if (!file.startsWith(rootFolder) || !fileSystem.existsSync(file) || fileSystem.statSync(file).isDirectory()) {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    let body = fileSystem.readFileSync(file);
+    if (pathname === PANEL_PATH) {
+      body = body.toString('utf8').replace(HOST_SCRIPT_TAG, SHIM_TAG + HOST_SCRIPT_TAG);
+    }
+    response.writeHead(200, { 'Content-Type': CONTENT_TYPES[path.extname(file)] || 'application/octet-stream' });
+    response.end(body);
+  });
+
+  return new Promise((resolve) => server.listen(0, () => resolve(server)));
+}
+
+function launchChrome() {
+  const chromePath = CHROME_PATHS.find((candidate) => fileSystem.existsSync(candidate));
+  assert.ok(chromePath, 'no Chrome or Edge found');
+  const profile = fileSystem.mkdtempSync(path.join(operatingSystem.tmpdir(), 'gridz-smoke-'));
+
+  return spawn(chromePath, ['--headless=new', `--remote-debugging-port=${DEBUG_PORT}`,
+    `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+}
+
+// The page target, or undefined while Chrome is still starting.
+async function findPage() {
+  try {
+    const targets = await (await fetch(`http://localhost:${DEBUG_PORT}/json`)).json();
+
+    return targets.find((target) => target.type === 'page');
+  } catch {
+    return undefined;
+  }
+}
+
+async function pageTarget() {
+  const deadline = Date.now() + START_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const page = await findPage();
+    if (page) {
+      return page;
+    }
+    await wait(200);
+  }
+  throw new Error('Chrome did not open its debugging port');
+}
+
+// One DevTools Protocol session; page errors and console errors collected.
+function connect(webSocketUrl) {
+  const socket = new WebSocket(webSocketUrl);
+  const pending = new Map();
+  const errors = [];
+  let nextId = 1;
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(event.data);
+    if (message.method === 'Runtime.exceptionThrown') {
+      errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
+    } else if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
+      errors.push(message.params.args.map((arg) => arg.value ?? arg.description).join(' '));
+    }
+    const handlers = pending.get(message.id);
+    if (handlers) {
+      pending.delete(message.id);
+      handlers(message);
+    }
+  });
+  function send(method, params = {}) {
+    const id = nextId++;
+    socket.send(JSON.stringify({ id, method, params }));
+
+    return new Promise((resolve, reject) => pending.set(id, (message) =>
+      (message.error ? reject(new Error(`${method}: ${message.error.message}`)) : resolve(message.result))));
+  }
+
+  return new Promise((resolve) => socket.addEventListener('open', () =>
+    resolve({ send, errors, close: () => socket.close() })));
+}
+
+async function evaluate(session, expression) {
+  const { result, exceptionDetails } = await session.send('Runtime.evaluate',
+    { expression, awaitPromise: true, returnByValue: true });
+  if (exceptionDetails) {
+    throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+  }
+
+  return result.value;
+}
+
+async function screenshot(session, name) {
+  const { data } = await session.send('Page.captureScreenshot', { format: 'png' });
+  fileSystem.mkdirSync(outFolder, { recursive: true });
+  fileSystem.writeFileSync(path.join(outFolder, `${name}.png`), Buffer.from(data, 'base64'));
+}
+
+const READ_PANEL = `(() => ({
+  paths: smoke.stub.recorded.paths.map((recorded) => recorded.name),
+  overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  // The visible elements past the right edge, to say what overflows.
+  pastEdge: [...document.querySelectorAll('body *')].filter((item) => item.offsetParent !== null &&
+    !item.closest('.tooltiptext') && item.getBoundingClientRect().right > document.documentElement.clientWidth)
+    .map((item) => item.id || item.className).slice(0, 5),
+  isGenerateShown: document.querySelector('#generate').offsetParent !== null,
+  isPrintShown: document.querySelector('#print').offsetParent !== null,
+  fieldsLeft: ['#cvx', '#fov', '#rx', '#density'].map((selector) =>
+    Math.round(document.querySelector(selector).getBoundingClientRect().left)),
+}))()`;
+
+async function checkPanel(session) {
+  await session.send('Runtime.enable');
+  await session.send('Page.enable');
+  await session.send('Emulation.setDeviceMetricsOverride',
+    { ...PANEL_SIZE, deviceScaleFactor: 2, mobile: false });
+  await session.send('Emulation.setEmulatedMedia',
+    { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  const server = await serve();
+  await session.send('Page.navigate', { url: `http://localhost:${server.address().port}${PANEL_PATH}` });
+  await wait(SETTLE_MS * 2);
+  let panel = await evaluate(session, READ_PANEL);
+  const fieldsLeft = panel.fieldsLeft[0];
+  assert.deepStrictEqual(session.errors, [], 'the panel loads without an error');
+  assert.ok(panel.overflow <= 0, `no sideways overflow at ${PANEL_SIZE.width} px (${panel.overflow} px: ${panel.pastEdge})`);
+  assert.strictEqual(new Set(panel.fieldsLeft).size, 1, `fields line up across groups (${panel.fieldsLeft})`);
+  assert.ok(panel.isGenerateShown, 'Generate shows before a grid');
+  await screenshot(session, 'settings-no-grid');
+
+  await evaluate(session, "document.querySelector('#generate').click()");
+  await wait(SETTLE_MS);
+  panel = await evaluate(session, READ_PANEL);
+  assert.ok(panel.paths.includes('Gridz'), 'Generate draws the grid');
+  assert.ok(!panel.isGenerateShown && panel.isPrintShown, 'the grid buttons show');
+  await screenshot(session, 'settings-grid');
+
+  await evaluate(session, "document.querySelector('#perspMatchBtn').click()");
+  await wait(SETTLE_MS);
+  panel = await evaluate(session, READ_PANEL);
+  assert.ok(panel.paths.includes('guides 3VP [Gridz]'), 'Persp. Match seeds the guides');
+  assert.ok(panel.overflow <= 0, `Persp. Match: no sideways overflow (${panel.pastEdge})`);
+  await screenshot(session, 'persp-match');
+  server.close();
+  assert.deepStrictEqual(session.errors, [], 'no error while used');
+
+  return { ...panel, fieldsLeft };
+}
+
+async function main() {
+  const chrome = launchChrome();
+  try {
+    const session = await connect((await pageTarget()).webSocketDebuggerUrl);
+    const panel = await checkPanel(session);
+    session.close();
+    console.log(`panel-uxp: loads, Generate, Persp. Match at ${PANEL_SIZE.width} px, fields aligned at x=${panel.fieldsLeft}; screenshots in test/panel-uxp/out`);
+  } finally {
+    chrome.kill();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

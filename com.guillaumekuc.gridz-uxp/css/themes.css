@@ -1,0 +1,182 @@
+/* Photoshop's four themes, in place of CEP's themeManager.js: UXP tells
+   the theme through prefers-color-scheme. One block per css/<theme>.css. */
+
+@media (prefers-color-scheme: darkest) {
+  /* Panel bg color = 323232 */
+  * {
+  	color : #e1e1e1;
+  }
+
+  input, select {
+  	background-color:#292929 !important; 
+  	border-color : #474747 !important;
+  }
+
+  button.hover {
+  	background-color:#292929 !important;
+      border-color:#474747 !important;
+  }
+
+  button.active {
+  	background-color:#1f1f1f !important;
+      border-color:#3e3e3e !important;
+  }
+
+  input.disabled {
+  	background-color: #323232 !important;
+  	color: #737373 !important;
+  }
+
+  #bracket, .groupBracket {
+  	border-bottom-color: #474747;
+  	border-top-color: #474747;
+  	border-right-color : #474747;
+  }
+
+  .groupBracket {
+  	border-left-color : #474747;
+  }
+
+  button.submit {
+  	border-color : #474747 !important;
+  }
+
+  button.submitSwitch {
+  	border-color : #474747 !important;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  /* Panel bg color = 535353 */
+  * {
+  	color : #f0f0f0;
+  }
+
+  input, select {
+  	background-color:#454545 !important;
+  	border-color : #666666 !important;
+  }
+
+  button.hover {
+  	background-color:#454545 !important;
+      border-color:#666666 !important;
+  }
+
+  button.active {
+  	background-color:#383838 !important;
+      border-color:#636363 !important;
+  }
+
+  input.disabled {
+  	background-color: #535353 !important;
+  	color: #878787 !important;
+  }
+
+  #bracket, .groupBracket {
+  	border-bottom-color: #666666;
+  	border-top-color: #666666;
+  	border-right-color : #666666;
+  }
+
+  .groupBracket {
+  	border-left-color : #666666;
+  }
+
+  button.submit {
+  	border-color : #666666 !important;
+  }
+
+  button.submitSwitch {
+  	border-color : #666666 !important;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  /* Panel bg color = b8b8b8 */
+  * {
+  	color : #0f0f0f;
+  }
+
+  input, select {
+  	background-color:#d1d1d1 !important;
+  	border-color : #949494 !important;
+  }
+
+  button.hover {
+  	background-color:#d1d1d1 !important;
+      border-color:#949494 !important;
+  }
+
+  button.active {
+  	background-color:#808080 !important;
+      border-color:#707070 !important;
+  }
+
+  input.disabled {
+  	background-color: #b8b8b8 !important;
+  	color: #808080 !important;
+  }
+
+  #bracket, .groupBracket {
+  	border-bottom-color: #949494;
+  	border-top-color: #949494;
+  	border-right-color : #949494;
+  }
+
+  .groupBracket {
+  	border-left-color : #949494;
+  }
+
+  button.submit {
+  	border-color : #949494 !important;
+  }
+
+  button.submitSwitch {
+  	border-color : #949494 !important;
+  }
+}
+
+@media (prefers-color-scheme: lightest) {
+  /* Panel bg color = #f0f0f0 */
+  * {
+  	color : #292929;
+  }
+
+  input, select {
+  	background-color:#fcfcfc !important;
+  	border-color : #cccccc !important;
+  }
+
+  button.hover {	
+  	background-color:#fcfcfc !important ;
+      border-color:#cccccc !important;
+  }
+
+  button.active {
+  	background-color:#bfbfbf !important;
+      border-color:#a8a8a8 !important;
+  }
+
+  input.disabled {
+  	background-color: #f0f0f0 !important;
+  	color: #a8a8a8 !important;
+  }
+
+  #bracket, .groupBracket {
+  	border-bottom-color: #cccccc;
+  	border-top-color: #cccccc;
+  	border-right-color : #cccccc;
+  }
+
+  .groupBracket {
+  	border-left-color : #cccccc;
+  }
+
+  button.submit {
+  	border-color : #cccccc !important;
+  }
+
+  button.submitSwitch {
+  	border-color : #cccccc !important;
+  }
+}

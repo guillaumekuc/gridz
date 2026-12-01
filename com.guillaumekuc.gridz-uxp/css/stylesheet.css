@@ -1,0 +1,760 @@
+* {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    -khtml-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+}
+
+*:focus {
+    outline: none;
+}
+
+@keyframes slideInFromLeft {
+  0% {
+    transform: translateY(-10%);
+    opacity : 0;
+  }
+  50% {
+    transform: translateY(-10%);
+    opacity : 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity : 1;
+  }
+}
+body {  
+  /* This section calls the slideInFromLeft animation we defined above */
+  animation: 1s ease-out 0s 1 slideInFromLeft;
+}
+
+@font-face {
+  font-family: 'gridzIcons';
+  src:  url('../icons/icons.eot?ai530');
+  src:  url('../icons/icons.eot?ai530#iefix') format('embedded-opentype'),
+    url('../icons/icons.ttf?ai530') format('truetype'),
+    url('../icons/icons.woff?ai530') format('woff');
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
+/*
+svg to font conversion courtesy of icomoon.io
+List of icon codes below.
+  icon-invisible : \e905 ;
+  icon-visible : \e90e ;
+  icon-arrows_h : \e900 ;
+  icon-arrows_k : \e901;
+  icon-arrows_v : \e902;
+  icon-delete : \e904;
+  icon-LockClosed : \e906;
+  icon-LockOpen : \e907;
+  icon-printer : \e908;
+  icon-rotate1 : \e909;
+  icon-rotate2 : \e90a;
+  icon-rotate3 : \e90b;
+  icon-rotate4 : \e90c;
+  icon-rubber : \e90d;
+*/
+html, body {
+  height : 100%;
+  margin : 0;
+}
+.hidden {
+  display : none !important;
+}
+
+/* Tabs & Topnav */
+
+.tab {
+  width : 100%;
+
+} 
+#topnav {
+  padding-top : 8px;
+  padding-left : 8px;
+  padding-bottom : 4px;
+}
+
+.topnav {
+  font-size: 1.05em;
+}
+.outertab{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height : calc(100% - 37px);
+}
+
+/* Grid System */
+#settings {
+  flex: 1;
+  display: grid;
+  grid-template-columns:minmax(max-content,1fr) max-content minmax(min-content,max-content) max-content max-content max-content minmax(10px,1fr);
+  grid-gap: 0px;
+  grid-template-rows: auto;
+  align-items: center;
+  align-self : center;
+}
+
+/* Persp. Match: one column, at most 250px wide, an 8px gutter each side at
+   any width; in a row the label wraps before anything overflows. */
+#perspMatch {
+  flex: 1;
+  display: grid;
+  grid-template-columns:minmax(8px,1fr) minmax(0,250px) minmax(8px,1fr);
+  grid-gap: 0px;
+  grid-template-rows: auto;
+  align-items: center;
+  align-self:center;
+}
+
+.col1 {
+	grid-column: 1;
+}
+.col2 {
+	grid-column: 2;
+}
+.col12 {
+  grid-column: 1/3;
+}
+.col23 {
+  grid-column: 2/4;
+}
+.col14 {
+  grid-column: 1/5;
+}
+.col3 {
+	grid-column: 3;
+}
+.col4 {
+	grid-column: 4;
+}
+.col5 {
+  grid-column: 5;
+}
+.col6 {
+  grid-column: 6;
+}
+
+.allCol{
+  grid-column: 1/-1;
+}
+
+.doublerow {
+  grid-row-end: span 2;
+}
+
+.triplerow {
+  grid-row-end: span 3;
+}
+
+.separator{
+	height:5px;
+	grid-column: 1/-1;
+}
+
+.separator5{
+  height:25px;
+  grid-column: 1/-1;
+}
+
+#bracket {
+  box-sizing: border-box;
+  float : left;
+  border-bottom : 1px solid;
+  border-top : 1px solid ;
+  border-right : 1px solid;
+  width : 4px;
+  height : 20px;
+}
+
+/* One label for several rows (Center of Vision X/Y, Rotation X/Y/Z): at their vertical middle, with a bracket spanning them */
+.groupLabel {
+  align-self : stretch;
+  display : flex;
+  align-items : center;
+  justify-content : flex-end;
+  padding-left : 8px;
+  text-align : right;
+}
+
+.groupBracket {
+  box-sizing: border-box;
+  align-self : stretch;
+  width : 4px;
+  margin : 6px 3px 6px 6px;
+  border-top : 1px solid;
+  border-bottom : 1px solid;
+  border-left : 1px solid;
+}
+
+/* spacing */
+
+.pr8 {
+	padding-right : 8px;
+}
+
+.pl4 {
+	padding-left : 4px;
+}
+
+.ml2 {
+  margin-left : 2px;
+}
+
+.h-center {
+  text-align : center;
+}
+
+/* Labels */
+
+.label {
+  text-align : right;
+  padding-right : 8px;
+}
+
+/* Labels that reset their fields on double-click */
+.resets {
+  cursor : default;
+  user-select : none;
+}
+
+/* Inputs */
+
+input {
+  font-size : 1.166em;
+}
+
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button
+{
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type=number]
+{
+  -moz-appearance: textfield;
+}
+
+
+.numInput {
+   box-sizing: border-box;
+   width : 100%;
+   min-width :70px;
+   max-width:120px;
+   height:20px;
+   border-style :solid;
+   border-width : 1px;
+   text-align: center;	
+}
+
+.numInput.hover {
+	cursor: w-resize;
+}
+.numInput.focus {
+	cursor: text;
+}
+
+.numInput.isMoving {
+	caret-color:transparent;
+}
+
+input.focus {
+	border-color : #1b6acc !important;
+}
+
+input.hover {
+  border-color : #1b6acc !important;
+}
+
+
+input.top {
+   border-radius: 5px 5px 0px 0px;
+}
+
+input.bot {
+   border-radius: 0px 0px 5px 5px;
+}
+
+input.mid {
+   border-radius: 0px 0px 0px 0px;
+}
+
+/* Buttons */
+
+button {
+	background-color : transparent;
+  border-style :solid;
+  border-width:1px;
+  border-color: transparent;
+  border-radius: 3px;
+  font-size : 1.25em;
+}
+
+button.submit {
+  text-align : center;
+  vertical-align: middle;
+  height : 22px;
+  border-color : #b3b3b3;
+  border-width : 1px;
+  border-radius: 11px;
+}
+
+button.submitSwitch {
+  vertical-align: middle;
+  border-color : #b3b3b3;
+  border-width : 1px;
+  border-radius: 5px;
+}
+
+/* Persp. Match rows: label left, field right; dropdowns one width */
+.pmRow { grid-column: 2; display : flex; align-items : center; justify-content : space-between; column-gap : 8px; }
+.pmLabel { flex : 1 1 auto; min-width : 0; text-align : left; }
+.pmField { flex : 0 0 auto; }
+.pmWide { grid-column: 2; min-width : 0; }
+.pmRows { grid-column: 2; display: grid; grid-template-columns: max-content minmax(0,1fr) max-content; align-items: center; row-gap: 3px; padding-left : 8px; }
+.pmField .dropdown { min-width : 8.5em; margin : 2px 0; }
+
+.groupTitle { padding-bottom : 2px; text-align : left; }
+#perspMatch button.submit { padding : 0 7px; margin : 0 1px; }
+.pmActions { padding-top : 4px; }
+#perspMatch button.iconBtn { font-size : 1.3em; min-width : 34px; }
+
+/* One choice among a few, in a dropdown (theme colours: the theme files) */
+.dropdown { border : 1px solid; border-radius : 3px; padding : 1px 4px; font-size : 1em; outline : none; }
+.dropdown option:disabled { color : #878787; }
+
+/* One row per vanishing point: its name, its state, reset */
+.vpName { padding : 0 8px 0 0; }
+.vpState { padding : 0 6px; border-radius : 3px; justify-self : start; }
+.vpState.invalid, .matchAlert { background-color : #c62828; color : #ffffff; }
+.matchAlert { padding : 0 4px; border-radius : 3px; -webkit-box-decoration-break : clone; box-decoration-break : clone; }
+
+.matchStatus {
+  display : block;
+  min-height : 1.2em;
+  padding : 3px 0;
+  overflow-wrap : anywhere;
+  text-align : left;
+}
+
+.reset {
+  font-size : 13px;
+  padding : 0;
+  width:18px;
+  height:18px;
+  line-height : 14px;
+}
+
+button.submit:disabled {
+  opacity : 0.4;
+}
+
+.lock {
+  font-family: 'gridzIcons' !important;
+  padding : 0;
+  float: left;
+  font-size : 12px;
+  height : 18px;
+  width : 18px;
+
+}
+.lock:before {content : "\e907";}
+.lock.active:before {content : "\e906";}
+
+
+.fovAxis {
+  font-family: 'gridzIcons' !important;
+  padding : 0;
+  font-size : 12px;
+  float : left ;
+	width:18px;
+  height:18px;
+}
+
+.fovAxis.a:before { content : "\e900";}
+
+.fovAxis.b:before { content : "\e902";}
+
+.fovAxis.c:before { content : "\e901";}
+
+
+.visibility {
+  vertical-align: middle;
+  height : 20px;
+  width : 20px;
+  font-family: 'gridzIcons' !important;
+  padding : 0;
+  font-size : 14px;
+}
+.visibility:before { content: "\e90e"; }
+
+.visibility.active:before { content: "\e905"; }
+
+#grabBtn, #dragGrabBtn {
+  width : 34px;
+  height : 34px;
+  font-size:1em;
+}
+/* Drag grab: a round button (turns X and Y) inside a ring (rolls Z), in
+   the theme's own colors */
+#dragGrabBtn { border-radius : 50%; cursor : grab; }
+#dragGrabBtn.active { cursor : grabbing; }
+#dragGrabRing {
+  display : inline-flex;
+  align-items : center;
+  justify-content : center;
+  vertical-align : middle;
+  box-sizing : border-box;
+  width : 54px;
+  height : 54px;
+  border : 8px solid rgba(128, 128, 128, 0.3);
+  border-radius : 50%;
+  cursor : grab;
+}
+#dragGrabRing.active { border-color : rgba(128, 128, 128, 0.6); cursor : grabbing; }
+.ico-grab {
+  font-family: 'gridzIcons' !important;
+  padding : 0;
+  font-size : 14px;
+  background-color : inherit;
+}
+.ico-grab:before {
+  content: "\e903";
+}
+
+.delete 
+{
+  vertical-align: middle;
+  height : 20px;
+  width : 20px;
+  font-family: 'gridzIcons' !important;
+  padding : 0;
+  font-size : 14px;
+}
+.delete:before { content : "\e904"; }
+
+.print{
+  vertical-align: middle;
+  height : 20px;
+  width : 20px;
+  font-family: 'gridzIcons' !important;
+  padding : 0;
+  font-size : 14px;
+}
+.print:before { content : "\e908"; }
+
+
+
+/* Tooltip */
+
+/* Set on hover by UI.js (fitTooltip) when the text is moved back inside
+   the panel: the arrow slides back to keep pointing at its button. */
+.tooltiptext::after {
+  transform: translate(var(--arrowShiftX, 0px), var(--arrowShiftY, 0px));
+}
+
+.tooltiptext.noArrow::after {
+  display: none;
+}
+
+.tooltip {
+  position: relative;
+}
+
+.tooltip .tooltiptext {
+  visibility: hidden;
+  max-width: 100px;
+  width : max-content;
+  background-color: #555;
+  color: #fff;
+  text-align: center;
+  padding: 5px 5px;
+  border-radius: 6px;
+  transition-delay : 0s;
+
+  /* Position the tooltip text */
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 6px);
+  left: 50%;
+
+  /* --tipX, --tipY: moved back inside the panel (UI.js fitTooltip) */
+  transform: translate(calc(-50% + var(--tipX, 0px)), var(--tipY, 0px));
+
+  /* Fade in tooltip */
+  opacity: 0;
+}
+
+.tooltip .tooltiptext::after {
+  /* arrow */
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -5px;
+  border-width: 5px;
+  border-style: solid;
+  border-color: #555 transparent transparent transparent;
+}
+
+
+.tooltip:hover .tooltiptext {
+  /* Show the tooltip text when you mouse over the tooltip container */
+  visibility: visible;
+  opacity: 1;
+  transition-delay : 1s;
+}
+
+
+
+.ltooltip {
+  position: relative;
+}
+
+.ltooltip .tooltiptext {
+  visibility: hidden;
+  max-width: 100px;
+  width : max-content;
+  background-color: #555;
+  color: #fff;
+  text-align: center;
+  padding: 5px 5px;
+  border-radius: 6px;
+  transition-delay: 0s;
+
+  /* Position the tooltip text */
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  right: calc(100% + 6px);
+
+  /* --tipX, --tipY: moved back inside the panel (UI.js fitTooltip) */
+  transform: translate(var(--tipX, 0px), calc(-50% + var(--tipY, 0px)));
+
+  /* Fade in tooltip */
+  opacity: 0;
+}
+
+.ltooltip .tooltiptext::after {
+  /* arrow */
+  content: "";
+  position: absolute;
+  top : 50%;
+  left: 100%;
+  margin-top: -5px;
+  border-width: 5px;
+  border-style: solid;
+  border-color: transparent transparent transparent #555 ;
+}
+
+.ltooltip:hover .tooltiptext {
+  /* Show the tooltip text when you mouse over the tooltip container */
+  visibility: visible;
+  opacity: 1;
+  transition-delay : 1s;
+}
+
+.tltooltip {
+  position: relative;
+}
+
+
+.tltooltip .tooltiptext {
+  visibility: hidden;
+  max-width: 100px;
+  width : max-content;
+  background-color: #555;
+  color: #fff;
+  text-align: center;
+  padding: 5px 5px;
+  border-radius: 6px;
+  transition-delay : 0s;
+
+  /* Position the tooltip text */
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 6px);
+  right: -5px;
+
+  /* --tipX, --tipY: moved back inside the panel (UI.js fitTooltip) */
+  transform: translate(var(--tipX, 0px), var(--tipY, 0px));
+
+  /* Fade in tooltip */
+  opacity: 0;
+}
+
+.tltooltip .tooltiptext::after {
+  /* arrow */
+  content: "";
+  position: absolute;
+  top: 100%;
+  right : 2.5px;
+  margin-right : 5px;
+  border-width: 5px;
+  border-style: solid;
+  border-color: #555 transparent transparent transparent;
+}
+
+
+.tltooltip:hover .tooltiptext {
+  /* Show the tooltip text when you mouse over the tooltip container */
+  visibility: visible;
+  opacity: 1;
+  transition-delay : 1s;
+}
+
+.rtooltip {
+  position: relative;
+}
+
+.rtooltip .tooltiptext {
+  visibility: hidden;
+  max-width: 100px;
+  width : max-content;
+  background-color: #555;
+  color: #fff;
+  text-align: center;
+  padding: 5px 5px;
+  border-radius: 6px;
+  transition-delay: 0s;
+
+  /* Position the tooltip text */
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: calc(100% + 6px);
+
+  /* --tipX, --tipY: moved back inside the panel (UI.js fitTooltip) */
+  transform: translate(var(--tipX, 0px), calc(-50% + var(--tipY, 0px)));
+
+  /* Fade in tooltip */
+  opacity: 0;
+}
+
+.rtooltip .tooltiptext::after {
+  /* arrow */
+  content: "";
+  position: absolute;
+  top : 50%;
+  right: 100%;
+  margin-top: -5px;
+  border-width: 5px;
+  border-style: solid;
+  border-color: transparent #555 transparent  transparent  ;
+}
+
+.rtooltip:hover .tooltiptext {
+  /* Show the tooltip text when you mouse over the tooltip container */
+  visibility: visible;
+  opacity: 1;
+  transition-delay : 1s;
+}
+
+
+.hideTooltip .tooltiptext 
+{
+  visibility: hidden !important;
+  transition-delay : 0s !important;
+}
+
+.brtooltip {
+  position: relative;
+}
+
+.brtooltip .tooltiptext {
+  visibility: hidden;
+  max-width: 100px;
+  width : max-content;
+  background-color: #555;
+  color: #fff;
+  text-align: center;
+  padding: 5px 5px;
+  border-radius: 6px;
+  transition-delay: 0s;
+
+  /* Position the tooltip text */
+  position: absolute;
+  z-index: 1;
+  top: -10px;
+  left: calc(100% + 6px);
+
+  /* --tipX, --tipY: moved back inside the panel (UI.js fitTooltip) */
+  transform: translate(var(--tipX, 0px), var(--tipY, 0px));
+
+  /* Fade in tooltip */
+  opacity: 0;
+}
+
+.brtooltip .tooltiptext::after {
+  /* arrow */
+  content: "";
+  position: absolute;
+  top : 15px;
+  right: 100%;
+  margin-top: -5px;
+  border-width: 5px;
+  border-style: solid;
+  border-color: transparent #555 transparent  transparent  ;
+}
+
+.brtooltip:hover .tooltiptext {
+  /* Show the tooltip text when you mouse over the tooltip container */
+  visibility: visible;
+  opacity: 1;
+  transition-delay : 1s;
+}
+
+.trtooltip {
+  position: relative;
+}
+
+
+.trtooltip .tooltiptext {
+  visibility: hidden;
+  max-width: 100px;
+  width : max-content;
+  background-color: #555;
+  color: #fff;
+  text-align: center;
+  padding: 5px 5px;
+  border-radius: 6px;
+  transition-delay : 0s;
+
+  /* Position the tooltip text */
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 6px);
+  left: -5px;
+
+  /* --tipX, --tipY: moved back inside the panel (UI.js fitTooltip) */
+  transform: translate(var(--tipX, 0px), var(--tipY, 0px));
+
+  /* Fade in tooltip */
+  opacity: 0;
+}
+
+.trtooltip .tooltiptext::after {
+  /* arrow */
+  content: "";
+  position: absolute;
+  top: 100%;
+  left : 25%;
+  /*margin-left : -5px;*/
+  border-width: 5px;
+  border-style: solid;
+  border-color: #555 transparent transparent transparent ;
+}
+
+
+.trtooltip:hover .tooltiptext {
+  /* Show the tooltip text when you mouse over the tooltip container */
+  visibility: visible;
+  opacity: 1;
+  transition-delay : 1s;
+}

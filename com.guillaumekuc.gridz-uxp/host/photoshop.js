@@ -1,0 +1,538 @@
+// Adapter between Gridz and the Photoshop UXP DOM: the core works with points
+// ({x, y}) and segments; Photoshop wants PathPointInfo, SubPathInfo and
+// batchPlay descriptors. The fork of Host/photoshop.jsx (CEP): same shape,
+// async where UXP is (history suspension, layer groups, image resize).
+// photoshopModule: require('photoshop'), or a stub in the tests.
+// events: the emitter the panel listens to (events.js).
+
+const GRID_NAME = 'Gridz';
+const PATH_NAMES = {
+  grid: GRID_NAME,
+  grab: `grab [${GRID_NAME}]`,
+  // Left over from older versions (pen-drawn match slots): deleted, never drawn.
+  lVP: `lVP [${GRID_NAME}]`,
+  tVP: `tVP [${GRID_NAME}]`,
+  rVP: `rVP [${GRID_NAME}]`,
+  bVP: `bVP [${GRID_NAME}]`,
+  // Perspective Match guides, by vanishing point count: the count is in
+  // the name, so it survives a panel reload.
+  guides1: `guides 1VP [${GRID_NAME}]`,
+  guides2: `guides 2VP [${GRID_NAME}]`,
+  guides3: `guides 3VP [${GRID_NAME}]`,
+  // The grid solved from the guides, a path of its own beside them.
+  preview: `preview [${GRID_NAME}]`,
+};
+const HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
+const PRINT_LAYER_OPACITY = 30;
+const PRINT_STROKE_WIDTH = 0.5;
+// Safety limit for the printed-layer numbering loop.
+const MAX_PRINTED_LAYERS = 10000;
+// A handle at infinity is a direction: its bezier handle (rightDirection)
+// is this many pixels from the anchor.
+const DIRECTION_LENGTH = 100;
+// A direction component under this (unit length) is read as none: Photoshop
+// stores path points in fixed point.
+const DIRECTION_EPSILON = 1e-3;
+const PRINTED_NUMBER = /Gridz (\d+) /g;
+const SYNC = { synchronousExecution: true };
+
+function signOf(value) {
+  return value > 0 ? 1 : -1;
+}
+
+// Without a direction given: the signs of its infinite coordinates.
+function infiniteDirection(handle) {
+  const direction = {
+    x: isFinite(handle.x) ? 0 : signOf(handle.x),
+    y: isFinite(handle.y) ? 0 : signOf(handle.y),
+  };
+  const length = Math.hypot(direction.x, direction.y);
+
+  return length === 0 ? direction : { x: direction.x / length, y: direction.y / length };
+}
+
+// The grid and grab paths start with the four handles, one point each. A
+// handle at infinity (±Infinity in the core) is a direction: a point at the
+// center of vision whose bezier handle points along it, so no coordinate in
+// the path is infinite (Photoshop loops stroking one, NaNs moving one).
+function handleLists(handles) {
+  const center = handles.centerOfVision;
+
+  return HANDLE_ORDER.map((handleName) => {
+    const point = handles[handleName];
+    if (isFinite(point.x) && isFinite(point.y)) {
+      return [[point.x, point.y]];
+    }
+
+    const direction = point.direction || infiniteDirection(point);
+
+    return [[center.x, center.y,
+      center.x + direction.x * DIRECTION_LENGTH, center.y + direction.y * DIRECTION_LENGTH]];
+  });
+}
+
+// A handle written as a direction comes back as the ±Infinity point the
+// core uses, with its direction; an older path's ±Infinity or NaN anchors
+// are read as they are.
+function readHandle(pathPoint) {
+  const anchor = pathPoint.anchor;
+  const handle = pathPoint.rightDirection || anchor;
+  const offset = { x: handle[0] - anchor[0], y: handle[1] - anchor[1] };
+  const length = Math.hypot(offset.x, offset.y);
+  if (!(length > DIRECTION_EPSILON)) {
+    return { x: anchor[0], y: anchor[1] };
+  }
+
+  const direction = { x: offset.x / length, y: offset.y / length };
+
+  return {
+    x: Math.abs(direction.x) > DIRECTION_EPSILON ? signOf(direction.x) * Infinity : anchor[0],
+    y: Math.abs(direction.y) > DIRECTION_EPSILON ? signOf(direction.y) * Infinity : anchor[1],
+    direction,
+  };
+}
+
+// "Gridz N": the first number no printed layer uses yet.
+function freeLayerNumber(usedNumbers) {
+  for (let number = 0; number < MAX_PRINTED_LAYERS; number++) {
+    if (!usedNumbers.has(String(number))) {
+      return number;
+    }
+  }
+
+  return undefined;
+}
+
+function blackColor() {
+  return { _obj: 'RGBColor', red: 0, grain: 0, blue: 0 };
+}
+
+// The selected path becomes a shape layer: black stroke, no fill.
+function shapeFromPathDescriptors(strokeWidth) {
+  const color = blackColor();
+
+  return [
+    {
+      _obj: 'make',
+      _target: [{ _ref: 'contentLayer' }],
+      using: { _obj: 'contentLayer', type: { _obj: 'solidColorLayer', color } },
+    },
+    {
+      _obj: 'set',
+      _target: [{ _ref: 'contentLayer', _enum: 'ordinal', _value: 'targetEnum' }],
+      to: {
+        _obj: 'shapeStyle',
+        strokeStyle: {
+          _obj: 'strokeStyle',
+          strokeStyleVersion: 2,
+          strokeEnabled: true,
+          fillEnabled: false,
+          strokeStyleLineWidth: { _unit: 'pixelsUnit', _value: strokeWidth },
+          strokeStyleLineAlignment: {
+            _enum: 'strokeStyleLineAlignment',
+            _value: 'strokeStyleAlignCenter',
+          },
+          strokeStyleContent: { _obj: 'solidColorLayer', color },
+        },
+      },
+    },
+  ];
+}
+
+function createPhotoshop(photoshopModule, events) {
+  const { app, action, constants } = photoshopModule;
+  let executionContext = null;
+  // The history state Gridz added last: its name, document and the state
+  // count right after it, to tell whether it is still the newest one.
+  let lastStep = null;
+
+  // The modal scope the bridge runs the current call in (history suspension
+  // needs its hostControl); null outside one.
+  function setContext(context) {
+    executionContext = context;
+  }
+
+  function hasDocument() {
+    return app.documents.length > 0;
+  }
+
+  function documentId() {
+    return app.activeDocument.id;
+  }
+
+  function documentPaths() {
+    return app.activeDocument.pathItems;
+  }
+
+  // coordinates: [x, y], or [x, y, handleX, handleY] for a point whose
+  // bezier handle (rightDirection) carries a direction.
+  function cornerPoint(coordinates) {
+    const point = new app.PathPointInfo();
+    point.kind = constants.PointKind.CORNERPOINT;
+    point.anchor = [coordinates[0], coordinates[1]];
+    point.leftDirection = point.anchor;
+    point.rightDirection = coordinates.length > 2 ? [coordinates[2], coordinates[3]] : point.anchor;
+
+    return point;
+  }
+
+  function openSubPath(pointList) {
+    const subPath = new app.SubPathInfo();
+    subPath.closed = false;
+    subPath.operation = constants.ShapeOperation.SHAPEADD;
+    subPath.entireSubPath = pointList.map(cornerPoint);
+
+    return subPath;
+  }
+
+  // pointLists: one list of [x, y] per sub path.
+  function drawPath(name, pointLists) {
+    return documentPaths().add(name, pointLists.map(openSubPath));
+  }
+
+  // UXP's getByName throws on some versions and returns null on others: walk.
+  function findPath(name) {
+    const paths = documentPaths();
+    for (let pathIndex = 0; pathIndex < paths.length; pathIndex++) {
+      if (paths[pathIndex].name === name) {
+        return paths[pathIndex];
+      }
+    }
+
+    return null;
+  }
+
+  function pathNamed(name) {
+    const found = findPath(name);
+    if (found === null) {
+      throw new Error(`Gridz: no path named ${name}`);
+    }
+
+    return found;
+  }
+
+  function readHandles(name) {
+    const subPaths = pathNamed(name).subPathItems;
+    const handles = {};
+    HANDLE_ORDER.forEach((handleName, handleIndex) => {
+      handles[handleName] = readHandle(subPaths[handleIndex].pathPoints[0]);
+    });
+
+    return handles;
+  }
+
+  function anchorsOf(subPath) {
+    const anchors = [];
+    for (let pointIndex = 0; pointIndex < subPath.pathPoints.length; pointIndex++) {
+      const anchor = subPath.pathPoints[pointIndex].anchor;
+      anchors.push({ x: anchor[0], y: anchor[1] });
+    }
+
+    return anchors;
+  }
+
+  // The first count sub paths (all without count), each as its list of
+  // anchors ({x, y}), or null when the path is missing or shorter.
+  function readSubPaths(name, count) {
+    const found = findPath(name);
+    if (found === null) {
+      return null;
+    }
+
+    const subPaths = found.subPathItems;
+    const wanted = count === undefined ? subPaths.length : count;
+    if (subPaths.length < wanted) {
+      return null;
+    }
+
+    const lists = [];
+    for (let subPathIndex = 0; subPathIndex < wanted; subPathIndex++) {
+      lists.push(anchorsOf(subPaths[subPathIndex]));
+    }
+
+    return lists;
+  }
+
+  function hasPath(name) {
+    return hasDocument() && findPath(name) !== null;
+  }
+
+  function removePath(name) {
+    pathNamed(name).remove();
+  }
+
+  function removePathIfAny(name) {
+    const found = findPath(name);
+    if (found !== null) {
+      found.remove();
+    }
+  }
+
+  function selectPath(name) {
+    pathNamed(name).select();
+  }
+
+  function deselectPath(name) {
+    pathNamed(name).deselect();
+  }
+
+  // The panel listens for these (Observer): same names and data as CEP's
+  // events (the panel reads arrays through String(data), as before).
+  function dispatch(type, data) {
+    events.emit(type, data);
+  }
+
+  // UXP gives the document size in pixels whatever the ruler units.
+  function canvasSize() {
+    if (!hasDocument()) {
+      return { width: 0, height: 0 };
+    }
+
+    const document = app.activeDocument;
+
+    return { width: Math.round(Number(document.width)), height: Math.round(Number(document.height)) };
+  }
+
+  async function setResolution(dotsPerInch) {
+    if (!hasDocument() || app.activeDocument.resolution === dotsPerInch) {
+      return;
+    }
+
+    await app.activeDocument.resizeImage(undefined, undefined, dotsPerInch,
+      constants.ResampleMethod.NONE);
+  }
+
+  function unitsPreferences() {
+    const preferences = app.preferences;
+
+    return preferences && preferences.unitsAndRulers ? preferences.unitsAndRulers : null;
+  }
+
+  // Path coordinates follow the ruler units where Photoshop exposes them:
+  // switch to pixels for the work, then back to the user's units.
+  async function withPixelUnits(work) {
+    const units = unitsPreferences();
+    if (units === null) {
+      return work();
+    }
+
+    const rulerUnits = units.rulerUnits;
+    units.rulerUnits = constants.RulerUnits.PIXELS;
+    try {
+      return await work();
+    } finally {
+      units.rulerUnits = rulerUnits;
+    }
+  }
+
+  function currentTool() {
+    const [result] = action.batchPlay([{
+      _obj: 'get',
+      _target: [
+        { _property: 'tool' },
+        { _ref: 'application', _enum: 'ordinal', _value: 'targetEnum' },
+      ],
+    }], SYNC);
+
+    return result && result.tool ? result.tool._enum : undefined;
+  }
+
+  function selectTool(tool) {
+    if (!tool) {
+      return;
+    }
+
+    action.batchPlay([{ _obj: 'select', _target: [{ _ref: tool }] }], SYNC);
+  }
+
+  // Every layer at any depth, groups included, in panel order.
+  function allLayers(layers, found) {
+    for (let layerIndex = 0; layerIndex < layers.length; layerIndex++) {
+      found.push(layers[layerIndex]);
+      if (isGroup(layers[layerIndex])) {
+        allLayers(layers[layerIndex].layers, found);
+      }
+    }
+
+    return found;
+  }
+
+  function isGroup(layer) {
+    return layer.kind === constants.LayerKind.GROUP;
+  }
+
+  // One walk over every layer: the numbers "Gridz N ..." layers use, and the
+  // first group named groupName.
+  function scanLayers(groupName) {
+    const scan = { usedNumbers: new Set(), group: undefined };
+    allLayers(app.activeDocument.layers, []).forEach((layer) => {
+      for (const match of layer.name.matchAll(PRINTED_NUMBER)) {
+        scan.usedNumbers.add(match[1]);
+      }
+      if (scan.group === undefined && isGroup(layer) && layer.name === groupName) {
+        scan.group = layer;
+      }
+    });
+
+    return scan;
+  }
+
+  // The grid as a faint shape layer, named after its rotations, inside the
+  // group of its camera (groupName).
+  async function printGrid(rotationLabel, groupName) {
+    const document = app.activeDocument;
+    selectPath(PATH_NAMES.grid);
+    action.batchPlay(shapeFromPathDescriptors(PRINT_STROKE_WIDTH), SYNC);
+    const layer = document.activeLayers[0];
+    layer.opacity = PRINT_LAYER_OPACITY;
+    const scan = scanLayers(groupName);
+    const number = freeLayerNumber(scan.usedNumbers);
+    if (number !== undefined) {
+      layer.name = `${GRID_NAME} ${number} ${rotationLabel}`;
+    }
+    const group = scan.group || await document.createLayerGroup({ name: groupName });
+    layer.move(group, constants.ElementPlacement.PLACEINSIDE);
+    layer.selected = true;
+    deselectPath(PATH_NAMES.grid);
+  }
+
+  // rename(name): the group's new name, or undefined to leave it.
+  function renameGroups(rename) {
+    allLayers(app.activeDocument.layers, []).filter(isGroup).forEach((group) => {
+      const newName = rename(group.name);
+      if (newName !== undefined && newName !== group.name) {
+        group.name = newName;
+      }
+    });
+  }
+
+  function historyStates(document) {
+    return document.historyStates || null;
+  }
+
+  function stateId(state) {
+    return state ? state.id : undefined;
+  }
+
+  // The document shows the newest history state (nothing undone).
+  function showsNewestState(document) {
+    const states = historyStates(document);
+
+    return stateId(document.activeHistoryState) === stateId(states[states.length - 1]);
+  }
+
+  function selectHistoryState(document, state) {
+    action.batchPlay([{
+      _obj: 'select',
+      _target: [{ _ref: 'historyState', _id: state.id }],
+    }], SYNC);
+  }
+
+  // stepName is the newest history state, the one Gridz added, and the
+  // document shows it: nothing happened since.
+  function isOwnNewestStep(document, stepName) {
+    const states = historyStates(document);
+    if (lastStep === null || !states || lastStep.name !== stepName ||
+      lastStep.documentId !== document.id || states.length !== lastStep.count || states.length < 2) {
+      return false;
+    }
+
+    return states[states.length - 1].name === stepName && showsNewestState(document);
+  }
+
+  // A preview's step replaces the previous preview while it is still the
+  // newest state, and the commit replaces the last preview: a scrub or a live
+  // match leaves one step. Anything else on top is never reverted.
+  function revertOwnStep(document, replacedName) {
+    const states = historyStates(document);
+    if (replacedName && isOwnNewestStep(document, replacedName)) {
+      selectHistoryState(document, states[states.length - 2]);
+    }
+  }
+
+  function rememberStep(document, stepName) {
+    const states = historyStates(document);
+    lastStep = states ? { name: stepName, documentId: document.id, count: states.length } : null;
+  }
+
+  // The newest history state now, to fold everything after it into one step
+  // later (inHistoryStep's mark). null without a history.
+  function historyMark() {
+    const document = app.activeDocument;
+    const states = historyStates(document);
+    if (!states || states.length === 0) {
+      return null;
+    }
+
+    return { documentId: document.id, count: states.length, name: states[states.length - 1].name };
+  }
+
+  // The mark is still in this document's history, nothing is undone, and
+  // something came after it.
+  function canFoldSince(document, mark) {
+    const states = historyStates(document);
+    if (!mark || !states || mark.documentId !== document.id || states.length <= mark.count) {
+      return false;
+    }
+
+    return states[mark.count - 1].name === mark.name && showsNewestState(document);
+  }
+
+  // work as one history state named stepName (one Undo reverts it all).
+  // replacedName: a Gridz step this one replaces when it is the newest.
+  // mark (historyMark): every state after it is replaced instead.
+  async function inHistoryStep(stepName, work, replacedName, mark) {
+    const document = app.activeDocument;
+    const hostControl = executionContext && executionContext.hostControl;
+    if (!hostControl || typeof hostControl.suspendHistory !== 'function') {
+      await work();
+      return;
+    }
+
+    if (canFoldSince(document, mark)) {
+      selectHistoryState(document, historyStates(document)[mark.count - 1]);
+    } else {
+      revertOwnStep(document, replacedName);
+    }
+    const suspension = await hostControl.suspendHistory({ documentID: document.id, name: stepName });
+    try {
+      await work();
+    } finally {
+      await hostControl.resumeHistory(suspension, true);
+    }
+    rememberStep(document, stepName);
+  }
+
+  async function alertUser(message) {
+    await app.showAlert(message);
+  }
+
+  return {
+    PATH_NAMES,
+    setContext,
+    hasDocument,
+    documentId,
+    renameGroups,
+    inHistoryStep,
+    historyMark,
+    drawPath,
+    handleLists,
+    readHandles,
+    readSubPaths,
+    hasPath,
+    removePath,
+    removePathIfAny,
+    selectPath,
+    deselectPath,
+    dispatch,
+    canvasSize,
+    setResolution,
+    withPixelUnits,
+    currentTool,
+    selectTool,
+    printGrid,
+    alertUser,
+  };
+}
+
+module.exports = { createPhotoshop, PATH_NAMES };
