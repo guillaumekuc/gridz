@@ -426,9 +426,10 @@ button.submit:disabled {
   height : 34px;
   font-size:1em;
 }
-/* Drag grab: a round button (turns X and Y) inside a ring (rolls Z) */
-#dragGrabBtn { border-color : #3bc9db; color : #3bc9db; border-radius : 50%; cursor : grab; }
-#dragGrabBtn.active { background-color : #3bc9db; color : #1d1d20; cursor : grabbing; }
+/* Drag grab: a round button (turns X and Y) inside a ring (rolls Z), in
+   the theme's own colors */
+#dragGrabBtn { border-radius : 50%; cursor : grab; }
+#dragGrabBtn.active { cursor : grabbing; }
 #dragGrabRing {
   display : inline-flex;
   align-items : center;
@@ -437,11 +438,11 @@ button.submit:disabled {
   box-sizing : border-box;
   width : 54px;
   height : 54px;
-  border : 8px solid rgba(59, 201, 219, 0.35);
+  border : 8px solid rgba(128, 128, 128, 0.3);
   border-radius : 50%;
   cursor : grab;
 }
-#dragGrabRing.active { border-color : #3bc9db; cursor : grabbing; }
+#dragGrabRing.active { border-color : rgba(128, 128, 128, 0.6); cursor : grabbing; }
 .ico-grab {
   font-family: 'gridzIcons' !important;
   padding : 0;

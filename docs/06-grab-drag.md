@@ -1,6 +1,6 @@
 # 06 · Drag grab: mouse movement to grid rotation
 
-The second Grab button (**Drag**, cyan) is pressed and dragged: the mouse movement turns the grid, previewed live, committed at release. This doc is the reverse calculation, from a mouse delta to new rx and ry. Try it: [drag grab](interactive/grab-drag.html).
+The second Grab button (**Drag**, round) is pressed and dragged: the mouse movement turns the grid, previewed live, committed at release. This doc is the reverse calculation, from a mouse delta to new rx and ry. Try it: [drag grab](interactive/grab-drag.html).
 
 Notation as in [02](02-vanishing-points.md): f the center of vision, R the focal distance in px, y down. The camera model puts the points, in the **horizon frame** (x′ along the horizon, y′ across it, downward, origin f), at
 
