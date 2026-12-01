@@ -5,13 +5,8 @@
 var GridzPanel = GridzPanel || {};
 
 GridzPanel.ui = (function () {
-  const RAY_DENSITIES = [
-    { id: '108Rays', label: 'Denser', rayCount: 108 },
-    { id: '72Rays', label: 'Dense', rayCount: 72 },
-    { id: '48Rays', label: 'Light', rayCount: 48 },
-    { id: '32Rays', label: 'Lighter', rayCount: 32 },
-  ];
   const DEFAULT_FOV_DEG = 90;
+  const DEFAULT_RAY_COUNT = 72;
   const MORE_PRODUCTS_URL = 'https://gumroad.com/guillaumekuc';
   const VP_ROW_COUNT = 3;
   // Tooltip holders, and those whose arrow is on a side (the others have it
@@ -29,14 +24,9 @@ GridzPanel.ui = (function () {
     host().evalScript(script);
   }
 
-  function flyoutXml(checkedId) {
-    const densities = RAY_DENSITIES.map((density) =>
-      `<MenuItem Id="${density.id}" Label="${density.label}" Enabled="true" ` +
-      `Checked="${density.id === checkedId}"/>`,
-    ).join('');
-
-    return '<Menu>' + densities +
-      '<MenuItem Label="---" />' +
+  // Density moved to the Settings tab: the menu keeps the links.
+  function flyoutXml() {
+    return '<Menu>' +
       '<MenuItem Id="more" Label="More Products" Enabled="true" Checked="false" />' +
       '<MenuItem Label="---" />' +
       '<MenuItem Id="version" Label="Version : 1.0" Enabled="false" Checked="false" />' +
@@ -44,20 +34,9 @@ GridzPanel.ui = (function () {
   }
 
   function onFlyoutMenuClicked(event) {
-    const menuId = event.data.menuId;
-    const density = RAY_DENSITIES.find((candidate) => candidate.id === menuId);
-    if (menuId === 'more') {
+    if (event.data.menuId === 'more') {
       host().openURLInDefaultBrowser(MORE_PRODUCTS_URL);
-      return;
     }
-    if (!density) {
-      return;
-    }
-
-    host().setPanelFlyoutMenu(flyoutXml(density.id));
-    evalHost('Gridz.setRayCount(' + density.rayCount + ')');
-    GridzPanel.model.syncVars();
-    evalHost('Gridz.update()');
   }
 
   function toggleClass(item, className) {
@@ -171,6 +150,11 @@ GridzPanel.ui = (function () {
       return;
     }
 
+    if (input.id === 'density') {
+      input.value = DEFAULT_RAY_COUNT + input.unit;
+      return;
+    }
+
     input.value = (input.id === 'fov' ? DEFAULT_FOV_DEG : 0) + input.unit;
     if (input.id === 'fov') {
       input.dispatchEvent(new Event('change'));
@@ -256,7 +240,7 @@ GridzPanel.ui = (function () {
   function init() {
     GridzPanel.theme.init();
     GridzPanel.numInput.init();
-    host().setPanelFlyoutMenu(flyoutXml('72Rays'));
+    host().setPanelFlyoutMenu(flyoutXml());
     host().addEventListener('com.adobe.csxs.events.flyoutMenuClicked', onFlyoutMenuClicked);
     fillVpRows();
     listenForMouseUp();
