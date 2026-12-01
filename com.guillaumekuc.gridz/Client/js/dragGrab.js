@@ -1,7 +1,8 @@
-// Drag grab (the second, cyan Grab button): press it and drag. The mouse
-// delta, read along and across the horizon (turned by rz), turns ry and rx
-// at a constant rate, previewed as drafts, committed at release. Maths:
-// docs/06-grab-drag.md.
+// Drag grab (the round cyan button): press it and drag. The mouse delta,
+// read along and across the horizon (turned by rz), turns ry and rx at a
+// constant rate. The ring around it rolls: the angle the mouse turns around
+// the ring's center turns rz. Previewed as drafts, committed at release.
+// Maths: docs/06-grab-drag.md.
 /* exported GridzPanel */
 var GridzPanel = GridzPanel || {};
 
@@ -39,6 +40,21 @@ GridzPanel.dragGrab = (function () {
     };
   }
 
+  // The angle from one mouse position to the next, seen from the ring's
+  // center, in degrees (screen y down, so clockwise is +), within ±180.
+  function angleStep(center, from, next) {
+    const before = Math.atan2(from.y - center.y, from.x - center.x);
+    const after = Math.atan2(next.y - center.y, next.x - center.x);
+
+    return wrapDegrees((after - before) * 180 / Math.PI);
+  }
+
+  // turned: degrees the mouse went around the ring since the press. The
+  // horizon turns with the mouse (rz + is clockwise on screen).
+  function rollAfterDrag(startRz, turned, isFine) {
+    return wrapDegrees(startRz + turned * (isFine ? FINE_FACTOR : 1));
+  }
+
   function fieldDegrees(id) {
     return parseInt(element('#' + id).value) || 0;
   }
@@ -49,25 +65,53 @@ GridzPanel.dragGrab = (function () {
   }
 
   function onPress(event) {
-    if (GridzPanel.state.isInGrabMode || event.button !== 0) {
+    const isRoll = event.target === element('#dragGrabRing');
+    if (GridzPanel.state.isInGrabMode || event.button !== 0 || (isRoll && element('#rz').disabled)) {
       return;
     }
 
     event.preventDefault();
+    const ring = element('#dragGrabRing').getBoundingClientRect();
     press = {
+      isRoll,
       x: event.clientX,
       y: event.clientY,
+      center: { x: ring.left + ring.width / 2, y: ring.top + ring.height / 2 },
+      last: { x: event.clientX, y: event.clientY },
+      turned: 0,
       rx: fieldDegrees('rx'),
       ry: fieldDegrees('ry'),
       rz: fieldDegrees('rz'),
       locks: { x: element('#rx').disabled, y: element('#ry').disabled },
       shown: '',
     };
-    element('#dragGrabBtn').classList.add('active', 'hideTooltip');
+    element('#dragGrabRing').classList.add('hideTooltip');
+    element(isRoll ? '#dragGrabRing' : '#dragGrabBtn').classList.add('active');
+  }
+
+  // Summed step by step, so a full turn around the ring is a full roll.
+  function onRollMove(event) {
+    const mouse = { x: event.clientX, y: event.clientY };
+    press.turned += angleStep(press.center, press.last, mouse);
+    press.last = mouse;
+    const roll = rollAfterDrag(press.rz, press.turned, event.shiftKey);
+    const shown = String(Math.round(roll));
+    if (shown === press.shown) {
+      return;
+    }
+
+    press.shown = shown;
+    showDegrees('rz', roll);
+    GridzPanel.model.draft();
   }
 
   function onMove(event) {
     if (press === null) {
+      return;
+    }
+
+    if (press.isRoll) {
+      onRollMove(event);
       return;
     }
 
@@ -92,17 +136,18 @@ GridzPanel.dragGrab = (function () {
 
     const isMoved = press.shown !== '';
     press = null;
-    element('#dragGrabBtn').classList.remove('active', 'hideTooltip');
+    element('#dragGrabBtn').classList.remove('active');
+    element('#dragGrabRing').classList.remove('active', 'hideTooltip');
     if (isMoved) {
       GridzPanel.model.update();
     }
   }
 
   function init() {
-    element('#dragGrabBtn').addEventListener('mousedown', onPress);
+    element('#dragGrabRing').addEventListener('mousedown', onPress);
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onRelease);
   }
 
-  return { init, rotationAfterDrag };
+  return { init, rotationAfterDrag, angleStep, rollAfterDrag };
 }());

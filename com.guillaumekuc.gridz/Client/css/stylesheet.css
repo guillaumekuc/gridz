@@ -426,9 +426,22 @@ button.submit:disabled {
   height : 34px;
   font-size:1em;
 }
-/* Drag grab, tested beside Grab: told apart by its colour */
-#dragGrabBtn { border-color : #3bc9db; color : #3bc9db; margin-left : 4px; cursor : grab; }
+/* Drag grab: a round button (turns X and Y) inside a ring (rolls Z) */
+#dragGrabBtn { border-color : #3bc9db; color : #3bc9db; border-radius : 50%; cursor : grab; }
 #dragGrabBtn.active { background-color : #3bc9db; color : #1d1d20; cursor : grabbing; }
+#dragGrabRing {
+  display : inline-flex;
+  align-items : center;
+  justify-content : center;
+  vertical-align : middle;
+  box-sizing : border-box;
+  width : 54px;
+  height : 54px;
+  border : 8px solid rgba(59, 201, 219, 0.35);
+  border-radius : 50%;
+  cursor : grab;
+}
+#dragGrabRing.active { border-color : #3bc9db; cursor : grabbing; }
 .ico-grab {
   font-family: 'gridzIcons' !important;
   padding : 0;

@@ -1,5 +1,6 @@
 // Given a drag from the Drag grab button, when turned into rotations, then
 // along the horizon turns ry, across it turns rx, rz stays, locks hold.
+// Given a drag around the ring, then rz turns by the angle the mouse turned.
 const test = require('node:test');
 const assert = require('assert');
 const fileSystem = require('fs');
@@ -10,7 +11,7 @@ const source = fileSystem.readFileSync(
   path.join(__dirname, '..', '..', 'com.guillaumekuc.gridz', 'Client', 'js', 'dragGrab.js'), 'utf8');
 const context = virtualMachine.createContext({});
 virtualMachine.runInContext(source, context);
-const { rotationAfterDrag } = context.GridzPanel.dragGrab;
+const { rotationAfterDrag, angleStep, rollAfterDrag } = context.GridzPanel.dragGrab;
 const NO_LOCKS = { x: false, y: false };
 const level = { rx: 20, ry: 40, rz: 0 };
 
@@ -42,4 +43,23 @@ test('given a locked rx, when dragged diagonally, then rx stays', () => {
 
 test('given a turn past a half turn, when dragged, then it wraps into ±180', () => {
   assert.strictEqual(rotationAfterDrag({ rx: 0, ry: 170, rz: 0 }, { x: 80, y: 0 }, false, NO_LOCKS).ry, -170);
+});
+
+const center = { x: 0, y: 0 };
+
+test('given the ring, when the mouse goes a quarter turn clockwise on screen, then the step is +90', () => {
+  assert.strictEqual(angleStep(center, { x: 10, y: 0 }, { x: 0, y: 10 }), 90);
+});
+
+test('given the ring, when the mouse crosses the left side, then the step stays small, not a full turn', () => {
+  const step = angleStep(center, { x: -10, y: -1 }, { x: -10, y: 1 });
+  assert.ok(step < 0 && step > -20);
+});
+
+test('given a roll, when turned past a half turn, then rz wraps into ±180', () => {
+  assert.strictEqual(rollAfterDrag(170, 30, false), -160);
+});
+
+test('given Shift, when rolled, then the turn is five times smaller', () => {
+  assert.strictEqual(rollAfterDrag(10, 50, true), 20);
 });

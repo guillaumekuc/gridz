@@ -45,4 +45,8 @@ A trackball turns the content about the screen axis perpendicular to the drag, b
 
 Press **Drag**, move, release. While dragging, each move sets rx and ry in the fields and sends a draft redraw (16 rays, coalesced, as when scrubbing a field); the release sends the full redraw, which replaces the drafts in one "Gridz: redraw" history step ([scrub history](04-inverse-problems.md)). The panel window keeps receiving the mouse while the button is held, even outside it (Chromium captures the mouse on press, as for scrubbing).
 
-Code: `Client/js/dragGrab.js` (`GridzPanel.dragGrab.rotationAfterDrag`, the formulas of section 2), wired in `controller.js`.
+**Roll ring.** The round Drag button sits inside a ring. Press the ring and go around it: rz turns by the angle the mouse turns around the ring's center, 1° per degree (×0.2 with Shift), summed move by move so a full turn around the ring is a full roll. Screen y points down, so going clockwise turns rz + and the horizon turns clockwise with the mouse. rx and ry never change; a locked rz ignores the ring. Drafts and the release work as above.
+
+The old Grab (pen) button is hidden while the Drag button and its ring are tested.
+
+Code: `Client/js/dragGrab.js` (`GridzPanel.dragGrab.rotationAfterDrag`, the formulas of section 2; `angleStep` and `rollAfterDrag` for the ring), wired in `controller.js`.
