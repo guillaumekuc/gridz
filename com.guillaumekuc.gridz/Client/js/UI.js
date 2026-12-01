@@ -151,7 +151,7 @@ GridzPanel.ui = (function () {
     }
 
     if (input.id === 'density') {
-      input.value = DEFAULT_RAY_COUNT + input.unit;
+      input.value = DEFAULT_RAY_COUNT;
       return;
     }
 

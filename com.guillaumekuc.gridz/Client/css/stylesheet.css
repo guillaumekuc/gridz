@@ -251,6 +251,32 @@ input[type=number]
    text-align: center;	
 }
 
+/* Density: a slider, no number shown */
+input[type=range].slider {
+  -webkit-appearance : none;
+  width : 100%;
+  min-width : 70px;
+  max-width : 120px;
+  height : 4px;
+  margin : 7px 0;
+  padding : 0;
+  border : 1px solid;
+  border-radius : 2px;
+}
+input[type=range].slider::-webkit-slider-thumb {
+  -webkit-appearance : none;
+  width : 8px;
+  height : 14px;
+  border : none;
+  border-radius : 2px;
+  background : currentColor;
+  cursor : ew-resize;
+}
+input[type=range].slider.disabled::-webkit-slider-thumb {
+  opacity : 0.4;
+  cursor : default;
+}
+
 .numInput.hover {
 	cursor: w-resize;
 }

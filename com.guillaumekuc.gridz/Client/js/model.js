@@ -581,10 +581,9 @@ GridzPanel.model = (function () {
     } catch (unavailable) {
       stored = null;
     }
-    const field = element('#density');
+    // The slider snaps a stored count into its range (24 to 180, even).
     if (stored !== null && !isNaN(parseInt(stored))) {
-      field.value = parseInt(stored) + field.getAttribute('unit');
-      field.dispatchEvent(new Event('change'));
+      element('#density').value = parseInt(stored);
     }
     sendDensity();
   }
@@ -597,7 +596,7 @@ GridzPanel.model = (function () {
     }
   }
 
-  // Scrubbing the density: the grid at each count, as previews.
+  // Sliding the density: the grid at each count, as previews.
   function draftDensity() {
     sendDensity();
     redraw(DENSITY_DRAFT);
