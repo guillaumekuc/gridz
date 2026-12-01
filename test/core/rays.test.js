@@ -74,3 +74,26 @@ test('given a point at infinity, when the strategy is picked, then it draws para
 
   assert.ok(segments.every((segment) => slopeOf(segment) === 0));
 });
+
+test('given a point, when its fan angles are asked, then each one is a drawn ray through it', () => {
+  const point = { x: 1400, y: 250 };
+  const angles = rays.fanAngles(point, CANVAS, 24);
+  const segments = rays.fromPoint(point).segments(CANVAS, 24);
+
+  assert.strictEqual(angles.length, 13);
+  for (const [[startX, startY], [endX, endY]] of segments.filter(isNotCorner)) {
+    const cross = (startX - point.x) * (endY - point.y) - (startY - point.y) * (endX - point.x);
+    assert.ok(angles.some((angle) => Math.abs(Math.sin(angle - Math.atan2(startY - point.y, startX - point.x))) < 1e-9),
+      `segment from ${startX},${startY} on no fan angle`);
+    assert.ok(Math.abs(cross) < 1e-6 * CANVAS.width * CANVAS.width, 'segment through the point');
+  }
+});
+
+test('given fan angles, when the nearest is asked, then half a turn is the same line and taken ones are skipped', () => {
+  const angles = [0, Math.PI / 4, Math.PI / 2];
+
+  assert.strictEqual(rays.nearestAngle(angles, Math.PI / 4 + 0.1), 1);
+  assert.strictEqual(rays.nearestAngle(angles, Math.PI + 0.05), 0);
+  assert.strictEqual(rays.nearestAngle(angles, Math.PI / 4, [1]), 0);
+  assert.strictEqual(rays.nearestAngle([0], 0, [0]), -1);
+});
