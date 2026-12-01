@@ -88,7 +88,7 @@ The extension generates perspective grids using mathematical calculations based 
 #### Method 2: Perspective Match (Persp. Match Tab)
 - **Guides** are the only input: opening the tab shows them (seeded from the grid, or kept from last time) in one "guides 3VP [Gridz]" path (or 2VP, 1VP), two lines per vanishing point, VP 1, VP 2, VP 3 in that order, dragged with Direct Selection
 - **Number of vanishing points** 1, 2 or 3: rows past it hidden, the pairs already there kept; each row shows its VP's state (red when its lines are lost, parallel or fit no camera) and resets its pair
-- **Center of vision**: Orthocenter (3 VPs only, their default), Midpoint (canvas center, the default for 1 and 2) or Manual (the Settings fields); with 3 VPs and a set center, VP 3 follows from VP 1 and VP 2
+- **Center of vision**: Orthocenter (the only choice with 3 VPs: a set center would over-determine the camera), Midpoint (canvas center, the default for 1 and 2) or Manual (1 or 2: a lone point added to the guides path, dragged with Direct Selection like the guides)
 - Each guide move re-solves the grid (polled every 400 ms) into a "preview [Gridz]" path and the fields; **Preview** shows that path, then **Guides** the guides again
 - **Match** draws the grid, keeps the guides (hidden) for later edits, deletes the preview; **Cancel** deletes guides and preview and goes back to Settings
 
@@ -200,7 +200,7 @@ Adobe CEP communication library (standard Adobe library for CEP extensions).
 #### `Host/gridz.jsx` (built into `Host/hostScript.jsx`)
 The one host global, `Gridz`, called by the panel through `evalScript('Gridz.update()')`:
 - Grid: `receiveVars(vars)`, `setFovAxis(axis)`, `setRayCount(n)`, `getCanvas()`, `construct()`, `update()`, `fetchFromPath()`, `deleteGrid()`, `gridCheck()`
-- Perspective Match: `showGuides(count, centerMode)`, `resetGuide(index)`, `matchPreview(centerMode)`, `showMatchPath('preview'|'guides')`, `perspectiveMatch(centerMode)`, `hideGuides()`, `cancelMatch()`, `liveStart()`, `liveStop()` (the history fold); centerMode `'orthocenter'`, `'canvas'` or `'manual'`; previews and Match answer `"states|message|camera|note"`
+- Perspective Match: `showGuides(count, centerMode)`, `setMatchCenter(centerMode)` (adds or removes the manual center point), `resetGuide(index)`, `matchPreview(centerMode)`, `showMatchPath('preview'|'guides')`, `perspectiveMatch(centerMode)`, `hideGuides()`, `cancelMatch()`, `liveStart()`, `liveStop()` (the history fold); centerMode `'orthocenter'`, `'canvas'` or `'manual'`; previews and Match answer `"states|message|camera|note"`
 - Grab: `grabInit()`, `grab()`
 - Tools: `storeTool()`, `selectTool(name)`, `restoreTool()`, `forgetTool()`
 - Other: `printGrid()`, `hideGrid()`, `revealGrid()`, `setResolution()`, `sendDocId()`

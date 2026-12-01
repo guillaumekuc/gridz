@@ -44,7 +44,7 @@ No assumption is made with three VPs: cropping does not move f (it is found from
 
 **One vanishing point** (`matchOnePoint`): the camera stays (f, FoV and rz from the panel); the point is lVP: its height off f gives $r_x = \arctan(y'/R)$, its place along the horizon $r_y = \arctan(x'\cos r_x/R) + 90°$. On f it is a one-point view ($r_x = 0$, $r_y = 90°$).
 
-**Guides**: opening Persp. Match shows them, seeded from the current grid (a VP at infinity or beyond 6 canvas diagonals gets a default view: $r_y = 45°$, $r_x = 30°$ for 3 VPs, 0 for 2); changing the count keeps the pairs already there. The panel polls them every 400 ms and re-solves into a separate `preview [Gridz]` path when a point moved. Center of vision: the orthocentre (3 VPs), the canvas midpoint or the panel's (manual); with 3 VPs and a set center, VP 1 and VP 2 solve it as two points and VP 3 follows. Match replaces the history since the tab opened with one step, unless a non-path tool was picked meanwhile.
+**Guides**: opening Persp. Match shows them, seeded from the current grid (a VP at infinity or beyond 6 canvas diagonals gets a default view: $r_y = 45°$, $r_x = 30°$ for 3 VPs, 0 for 2); changing the count keeps the pairs already there. The panel polls them every 400 ms and re-solves into a separate `preview [Gridz]` path when a point moved. Center of vision: the orthocentre with 3 VPs (the only choice: three points already fix it), else the canvas midpoint or manual, a one-point sub path after the guide pairs in the same path, dragged like them. Match replaces the history since the tab opened with one step, unless a non-path tool was picked meanwhile.
 
 ## Fetch from path
 
