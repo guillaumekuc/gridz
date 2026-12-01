@@ -18,7 +18,6 @@ GridzPanel.numInput = (function () {
   const MILLIMETRE_VALUE = /^[-\+]*[0-9]*,?[0-9]*[ ]?mm?$/;
   const DECIMAL_DEGREE_VALUE = /^[-\+]*[0-9]*\.?[0-9]*[ ]?°?$/;
   const DEFAULT_FOV_DEG = 90;
-  const DEFAULT_RAY_COUNT = 72;
 
   function allowedChars(item) {
     if (item.unit === ' %') {
@@ -109,13 +108,6 @@ GridzPanel.numInput = (function () {
     item.value = 0 + item.unit;
   }
 
-  // Density: an even count within the field's range, 72 when unreadable.
-  function interpretDensity(item) {
-    const count = parseInt(item.value);
-    const even = 2 * Math.round(clampIntoRange(item, isNaN(count) ? DEFAULT_RAY_COUNT : count) / 2);
-    item.value = even + item.unit;
-  }
-
   // Strategy per input: how a typed value reads.
   const interpreters = {
     cvx: (item) => interpretCenterOfVision(item, GridzPanel.state.canvas.w, false),
@@ -125,11 +117,10 @@ GridzPanel.numInput = (function () {
     rx: interpretRotation,
     ry: interpretRotation,
     rz: interpretRotation,
-    density: interpretDensity,
   };
 
   function interpretValue(item) {
-    if (DIGITS_ONLY.test(item.value) && item.id !== 'density') {
+    if (DIGITS_ONLY.test(item.value)) {
       item.value = parseInt(item.value) + item.unit;
     } else if (interpreters[item.id]) {
       interpreters[item.id](item);

@@ -105,7 +105,7 @@ The grid is created by emitting rays from vanishing points:
 
 - **Finite Vanishing Points:** Rays emitted in all directions from the point
 - **Infinite Vanishing Points:** Parallel lines drawn at calculated angles
-- **Density:** Settings field, 8 to 180 rays per vanishing point (even, capped for speed), scrubbed live, kept between sessions
+- **Density:** Settings slider, 24 to 180 rays per vanishing point (even, capped for speed, no number shown), previewed while sliding, lockable, kept between sessions
 
 ### 4. **Data Persistence**
 
@@ -133,7 +133,7 @@ The grid is created by emitting rays from vanishing points:
 3. **Advanced Controls**
    - Lock buttons to disable specific inputs
    - FoV axis selection (horizontal, vertical, or diagonal)
-   - Density field (8-180 rays)
+   - Density slider (24-180 rays) and its lock
 
 4. **Utilities**
    - Print grid to new layer (with opacity and auto-naming)
