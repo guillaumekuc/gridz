@@ -582,7 +582,7 @@ GridzPanel.model = (function () {
     } catch (unavailable) {
       stored = null;
     }
-    // A stored count is snapped into the field's range (24 to 180, even).
+    // A stored count is snapped into the field's range (32 to 128, even).
     if (stored !== null && !isNaN(parseInt(stored))) {
       const field = element('#density');
       const count = Math.max(parseInt(field.min), Math.min(parseInt(field.max), parseInt(stored)));
