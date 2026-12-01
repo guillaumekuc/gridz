@@ -1,0 +1,201 @@
+"""The docker's own widgets, from the CEP panel: number fields that scrub
+(js/numInput.js) and the Drag grab button with its roll ring (js/dragGrab.js,
+maths in docs/06-grab-drag.md)."""
+import math
+import re
+
+from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QPainter, QPen
+from PyQt5.QtWidgets import QLineEdit, QWidget
+
+PIXEL_VALUE = re.compile(r"^\s*([-+]?\d+(?:\.\d+)?)\s*px\s*$")
+RADIAN_VALUE = re.compile(r"^\s*([-+]?\d+(?:\.\d+)?)\s*rad\s*$")
+NUMBER = re.compile(r"[-+]?\d+(?:\.\d+)?")
+# Mouse travel before a press becomes a scrub (a click selects the text).
+SCRUB_THRESHOLD_PX = 3
+
+
+def first_number(text, default=0.0):
+    found = NUMBER.search(text or "")
+    return float(found.group(0)) if found else default
+
+
+def wrap_degrees(degrees):
+    """Back into [-180, 180)."""
+    return ((degrees + 180.0) % 360.0 + 360.0) % 360.0 - 180.0
+
+
+class NumField(QLineEdit):
+    """A value with a unit, typed (px, rad and mm read too, see the docker) or
+    scrubbed by dragging sideways: `scrubbed` while the mouse moves, `fired`
+    when the user is done (release after a scrub, Enter, focus out)."""
+
+    scrubbed = pyqtSignal()
+    fired = pyqtSignal()
+
+    def __init__(self, unit="", minimum=None, maximum=None, step=1, is_wrapping=False, parent=None):
+        super().__init__(parent)
+        self.unit = unit
+        self.minimum = minimum
+        self.maximum = maximum
+        self.step = step
+        self.is_wrapping = is_wrapping
+        self.press = None
+        self.is_scrubbing = False
+        self.setAlignment(Qt.AlignCenter)
+        self.setMinimumWidth(56)
+        self.editingFinished.connect(self.fired)
+
+    def number(self):
+        return first_number(self.text())
+
+    def set_number(self, value):
+        self.setText("%d%s" % (round(value), self.unit))
+
+    def bounded(self, value):
+        if self.is_wrapping and self.minimum is not None and self.maximum is not None:
+            span = self.maximum - self.minimum
+            while value > self.maximum:
+                value -= span
+            while value < self.minimum:
+                value += span
+            return value
+        if self.maximum is not None:
+            value = min(self.maximum, value)
+        if self.minimum is not None:
+            value = max(self.minimum, value)
+        return value
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton and self.isEnabled():
+            self.press = (event.globalPos().x(), self.number())
+            self.is_scrubbing = False
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self.press is None:
+            super().mouseMoveEvent(event)
+            return
+        moved = event.globalPos().x() - self.press[0]
+        if not self.is_scrubbing and abs(moved) < SCRUB_THRESHOLD_PX:
+            return
+        self.is_scrubbing = True
+        before = self.text()
+        self.set_number(self.bounded(self.press[1] + moved * self.step))
+        if self.text() != before:
+            self.scrubbed.emit()
+
+    def mouseReleaseEvent(self, event):
+        was_scrubbing = self.is_scrubbing
+        self.press = None
+        self.is_scrubbing = False
+        super().mouseReleaseEvent(event)
+        if was_scrubbing:
+            self.clearFocus()
+            self.fired.emit()
+        else:
+            self.selectAll()
+
+
+class DragGrab(QWidget):
+    """Round button inside a ring. Center: press and drag, along the horizon
+    turns ry, across it rx (DEGREES_PER_PX each, Shift finer). Ring: the angle
+    the mouse turns around the center turns rz. `turned(rx, ry, rz)` while
+    dragging (degrees, None for unchanged), `released()` after a move."""
+
+    DEGREES_PER_PX = 0.25
+    FINE_FACTOR = 0.2
+    turned = pyqtSignal(object, object, object)
+    released = pyqtSignal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(72, 72)
+        self.setToolTip("Center: press and drag, sideways turns Y, up and down turns X.\n"
+                        "Ring: drag around it to roll (Z).\nShift: finer.")
+        self.start = None
+        self.read_rotation = lambda: (0, 0, 0)
+        self.read_locks = lambda: (False, False, False)
+
+    def center(self):
+        return QPointF(self.width() / 2.0, self.height() / 2.0)
+
+    def is_on_ring(self, point):
+        offset = point - self.center()
+        return math.hypot(offset.x(), offset.y()) > self.width() * 0.3
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        text = self.palette().color(self.foregroundRole())
+        ring = QColor(text)
+        ring.setAlpha(90 if self.start is None or not self.start["isRoll"] else 200)
+        painter.setPen(QPen(ring, 6))
+        painter.drawEllipse(QRectF(5, 5, self.width() - 10, self.height() - 10))
+        button = QColor(text)
+        button.setAlpha(60 if self.start is None or self.start["isRoll"] else 140)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(button)
+        size = self.width() * 0.5
+        painter.drawEllipse(QRectF((self.width() - size) / 2, (self.height() - size) / 2, size, size))
+
+    def mousePressEvent(self, event):
+        if event.button() != Qt.LeftButton:
+            return
+        is_roll = self.is_on_ring(QPointF(event.pos()))
+        locks = self.read_locks()
+        if is_roll and locks[2]:
+            return
+        rx, ry, rz = self.read_rotation()
+        self.start = {"isRoll": is_roll, "x": event.pos().x(), "y": event.pos().y(),
+                      "last": QPointF(event.pos()), "turned": 0.0, "rx": rx, "ry": ry, "rz": rz,
+                      "locks": locks, "shown": ""}
+        self.update()
+
+    def mouseMoveEvent(self, event):
+        if self.start is None:
+            return
+        is_fine = bool(event.modifiers() & Qt.ShiftModifier)
+        rate = self.FINE_FACTOR if is_fine else 1.0
+        start = self.start
+        if start["isRoll"]:
+            mouse = QPointF(event.pos())
+            start["turned"] += self.angle_step(start["last"], mouse)
+            start["last"] = mouse
+            roll = wrap_degrees(start["rz"] + start["turned"] * rate)
+            shown = str(round(roll))
+            if shown != start["shown"]:
+                start["shown"] = shown
+                self.turned.emit(None, None, roll)
+            return
+        rx, ry = self.rotation_after_drag(start, event.pos().x() - start["x"],
+                                          event.pos().y() - start["y"], rate)
+        shown = "%d,%d" % (round(rx), round(ry))
+        if shown != start["shown"]:
+            start["shown"] = shown
+            self.turned.emit(rx, ry, None)
+
+    def rotation_after_drag(self, start, delta_x, delta_y, rate):
+        """Along the horizon (turned by rz) turns ry, across it rx."""
+        step = self.DEGREES_PER_PX * rate
+        roll = math.radians(start["rz"])
+        along = delta_x * math.cos(roll) + delta_y * math.sin(roll)
+        across = -delta_x * math.sin(roll) + delta_y * math.cos(roll)
+        locks = start["locks"]
+        return (start["rx"] if locks[0] else wrap_degrees(start["rx"] + step * across),
+                start["ry"] if locks[1] else wrap_degrees(start["ry"] + step * along))
+
+    def angle_step(self, before, after):
+        center = self.center()
+        first = math.atan2(before.y() - center.y(), before.x() - center.x())
+        second = math.atan2(after.y() - center.y(), after.x() - center.x())
+        return wrap_degrees(math.degrees(second - first))
+
+    def mouseReleaseEvent(self, _event):
+        if self.start is None:
+            return
+        is_moved = self.start["shown"] != ""
+        self.start = None
+        self.update()
+        if is_moved:
+            self.released.emit()

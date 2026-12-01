@@ -1,0 +1,756 @@
+"""The Gridz docker: the CEP panel (com.guillaumekuc.gridz-uxp/js/model.js and
+index.html) in Qt widgets, over the Krita host (engine.py).
+
+Settings: center of vision (centered %), field of view / focal length and
+its axis, rotations, subdivisions, a lock per row, double-click a label to
+reset it, Generate, Drag grab with its roll ring, Print, Show/Hide, Delete.
+Persp. Match: guide pairs for 1-3 vanishing points dragged with Edit Shapes,
+previewed live, Match or Cancel. Per document: locks, axis and visibility.
+A timer follows the document switch and the frame (crop, resize, rotation).
+"""
+import math
+
+from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QMessageBox,
+                             QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+
+from .engine import Engine, HostError
+from .widgets import DragGrab, NumField, PIXEL_VALUE, RADIAN_VALUE, first_number
+
+FULL_FRAME_DIAGONAL_MM = math.sqrt(36 * 36 + 24 * 24)
+DEFAULT_FOV_DEG = 90
+DEFAULT_RAY_COUNT = 64
+RAY_COUNT_RANGE = (32, 192)
+AXES = ["h", "v", "k"]
+AXIS_LABELS = {"h": "W", "v": "H", "k": "D"}
+LOCKS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "density"]
+CAMERA_FIELDS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "axis", "height", "width"]
+VP_NAMES = ["Left", "Right", "Vertical"]
+INVALID_TEXT = "⚠ Invalid"
+VP_STATE_TEXT = {"ok": "✓", "lost": INVALID_TEXT, "parallel": INVALID_TEXT}
+MATCH_POLL_MS = 400
+FRAME_POLL_MS = 500
+# Idle time left to Krita between two drafts, so it repaints while scrubbing.
+DRAFT_GAP_MS = 50
+SETTINGS_GROUP = "gridz"
+
+
+def krita():
+    from krita import Krita
+    return Krita.instance()
+
+
+def centered_from_px(pixels, side, is_up):
+    half = side / 2.0
+    offset = half - pixels if is_up else pixels - half
+    return offset / half * 100 if half else 0
+
+
+def px_from_centered(percent, side, is_up):
+    half = side / 2.0
+    offset = percent / 100.0 * half
+    return half - offset if is_up else half + offset
+
+
+class GridzPanel(QWidget):
+    """The docker's content; GridzDocker (plugin.py) holds it."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.engine = Engine(self)
+        self.canvas = {"width": 0, "height": 0}
+        self.center_px = {"x": 0, "y": 0}
+        self.center_shown = {"x": "", "y": ""}
+        self.axis = "h"
+        self.document_id = None
+        self.document_states = {}
+        self.is_grid = False
+        self.is_grid_hidden = False
+        self.is_redrawing = False
+        self.pending_redraw = None
+        self.is_match_open = False
+        self.match_count = 3
+        self.center_mode = "orthocenter"
+        self.hidden_before_match = False
+        self.pending_frame = None
+        self.build()
+        self.redraw_timer = QTimer(self, singleShot=True, timeout=self.send_pending)
+        self.match_timer = QTimer(self, interval=MATCH_POLL_MS, timeout=self.poll_guides)
+        self.frame_timer = QTimer(self, interval=FRAME_POLL_MS, timeout=self.watch_document)
+        self.frame_timer.start()
+
+    # Host calls
+
+    def call(self, name, *args):
+        """A host call; alerts shown after it, failures reported, not raised."""
+        try:
+            answer, events = self.engine.call(name, *args)
+        except HostError as error:
+            QMessageBox.warning(self, "Gridz", "Gridz host error in %s: %s" % (name, error))
+            return None, []
+        for kind, data in events:
+            if kind == "alert":
+                QMessageBox.information(self, "Gridz", str(data))
+        return answer, events
+
+    @staticmethod
+    def event_data(events, kind):
+        found = [data for event_kind, data in events if event_kind == kind]
+        return found[-1] if found else None
+
+    # Layout
+
+    def build(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(6, 6, 6, 6)
+        tabs = QHBoxLayout()
+        self.settings_tab = QPushButton("Settings", checkable=True, checked=True)
+        self.match_tab = QPushButton("Persp. Match", checkable=True)
+        self.settings_tab.clicked.connect(self.close_match)
+        self.match_tab.clicked.connect(self.open_match)
+        tabs.addWidget(self.settings_tab)
+        tabs.addWidget(self.match_tab)
+        layout.addLayout(tabs)
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self.build_settings())
+        self.pages.addWidget(self.build_match())
+        layout.addWidget(self.pages)
+        layout.addStretch(1)
+
+    def reset_label(self, text, tip, fields):
+        label = QLabel(text)
+        label.setToolTip(tip + " Double-click to reset.")
+        label.mouseDoubleClickEvent = lambda _event: self.reset_fields(fields)
+        return label
+
+    def lock_button(self, key, fields):
+        button = QToolButton(checkable=True, text="\U0001F513")
+        button.setToolTip("Locks the field.")
+        button.toggled.connect(lambda locked: self.apply_lock(button, fields, locked))
+        self.locks[key] = button
+        return button
+
+    def apply_lock(self, button, fields, is_locked):
+        button.setText("\U0001F512" if is_locked else "\U0001F513")
+        for field in fields:
+            field.setEnabled(not is_locked)
+
+    def build_settings(self):
+        page = QWidget()
+        grid = QGridLayout(page)
+        grid.setContentsMargins(0, 4, 0, 0)
+        self.locks = {}
+        self.fields = {
+            "cvx": NumField(" %"), "cvy": NumField(" %"),
+            "fov": NumField("°", 0, 179), "fLength": NumField(" mm", 1),
+            "rx": NumField("°", -180, 180, is_wrapping=True),
+            "ry": NumField("°", -180, 180, is_wrapping=True),
+            "rz": NumField("°", -180, 180, is_wrapping=True),
+            "density": NumField("", RAY_COUNT_RANGE[0], RAY_COUNT_RANGE[1], step=2),
+        }
+        fields = self.fields
+        rows = [
+            ("Center X", "Center of vision: 0 is the canvas center, ±100 its borders (px read too).",
+             ["cvx"], "cvx"),
+            ("Center Y", "Up is +.", ["cvy"], "cvy"),
+            ("FoV", "Field of view, or the focal length (35 mm equivalent).", ["fov", "fLength"], "fov"),
+            ("X", "Pitch: tilts the view up or down, the horizon moves.", ["rx"], "rx"),
+            ("Y", "Yaw: turns the view left or right.", ["ry"], "ry"),
+            ("Z", "Roll: turns the horizon.", ["rz"], "rz"),
+            ("Subdivisions", "Rays per vanishing point, 32 to 192 (even).", ["density"], "density"),
+        ]
+        for row, (text, tip, names, key) in enumerate(rows):
+            grid.addWidget(self.reset_label(text, tip, names), row, 0)
+            for column, name in enumerate(names):
+                grid.addWidget(fields[name], row, 1 + column)
+            grid.addWidget(self.lock_button(key, [fields[name] for name in names]), row, 3)
+        self.axis_button = QToolButton(text="W")
+        self.axis_button.setToolTip("Axis the field of view is measured on: width, height, diagonal.\n"
+                                    "The grid stays; type a value to change it.")
+        self.axis_button.clicked.connect(self.cycle_axis)
+        grid.addWidget(self.axis_button, 2, 4)
+        for name in ["cvx", "cvy", "fov", "fLength", "rx", "ry", "rz"]:
+            fields[name].scrubbed.connect(self.on_scrub(name))
+            fields[name].fired.connect(self.on_fire(name))
+        fields["density"].scrubbed.connect(self.draft_density)
+        fields["density"].fired.connect(self.update_density)
+
+        buttons = QVBoxLayout()
+        self.generate_button = QPushButton("Generate")
+        self.generate_button.setToolTip("Set the values, then Generate. Or build the grid from "
+                                        "vanishing points in Persp. Match.")
+        self.generate_button.clicked.connect(self.generate)
+        buttons.addWidget(self.generate_button)
+        self.drag_grab = DragGrab()
+        self.drag_grab.read_rotation = lambda: tuple(fields[name].number() for name in ["rx", "ry", "rz"])
+        self.drag_grab.read_locks = lambda: tuple(not fields[name].isEnabled() for name in ["rx", "ry", "rz"])
+        self.drag_grab.turned.connect(self.on_drag_turn)
+        self.drag_grab.released.connect(self.commit)
+        buttons.addWidget(self.drag_grab, 0, Qt.AlignHCenter)
+        row = QHBoxLayout()
+        self.print_button = QPushButton("Print")
+        self.print_button.setToolTip("Copies the grid to a new layer.")
+        self.print_button.clicked.connect(self.print_grid)
+        self.visibility_button = QPushButton("Hide")
+        self.visibility_button.setToolTip("Shows or hides the grid.")
+        self.visibility_button.clicked.connect(self.toggle_visibility)
+        self.delete_button = QPushButton("Delete")
+        self.delete_button.setToolTip("Deletes the grid.")
+        self.delete_button.clicked.connect(self.delete_grid)
+        for button in [self.print_button, self.visibility_button, self.delete_button]:
+            row.addWidget(button)
+        buttons.addLayout(row)
+        grid.addLayout(buttons, len(rows), 0, 1, 5)
+        self.grid_widgets = [self.drag_grab, self.print_button, self.visibility_button, self.delete_button]
+        self.load_density()
+        return page
+
+    def build_match(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 4, 0, 0)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Number of vanishing points"))
+        self.vp_count = QComboBox()
+        self.vp_count.addItems(["1", "2", "3"])
+        self.vp_count.setCurrentIndex(2)
+        self.vp_count.setToolTip("Each one is a pair of guide lines: drag their ends with Edit Shapes.")
+        self.vp_count.activated.connect(self.set_match_count)
+        row.addWidget(self.vp_count)
+        layout.addLayout(row)
+        self.vp_rows = []
+        for number in range(3):
+            line = QHBoxLayout()
+            name = QLabel("VP %d · %s" % (number + 1, VP_NAMES[number]))
+            state = QLabel("")
+            reset = QToolButton(text="↺")
+            reset.setToolTip("Seeds this pair of guides again.")
+            reset.clicked.connect(lambda _checked, index=number: self.reset_guide(index))
+            for widget in [name, state, reset]:
+                line.addWidget(widget)
+            layout.addLayout(line)
+            self.vp_rows.append((name, state, reset))
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Center of vision"))
+        self.center_combo = QComboBox()
+        for value, text in [("orthocenter", "Orthocenter"), ("canvas", "Midpoint"), ("manual", "Manual")]:
+            self.center_combo.addItem(text, value)
+        self.center_combo.setToolTip("Orthocenter: where the altitudes of the 3 vanishing points meet; "
+                                     "the only choice with 3.\nMidpoint: the canvas center (1 or 2).\n"
+                                     "Manual: a point added to the guides, dragged like them (1 or 2).")
+        self.center_combo.activated.connect(self.set_center_mode)
+        row.addWidget(self.center_combo)
+        layout.addLayout(row)
+        self.match_status = QLabel("")
+        self.match_status.setWordWrap(True)
+        layout.addWidget(self.match_status)
+        self.preview_button = QPushButton("Preview", enabled=False)
+        self.preview_button.setToolTip("Shows the grid solved from the guides. Click again for the guides.")
+        self.preview_button.clicked.connect(self.toggle_preview)
+        layout.addWidget(self.preview_button)
+        row = QHBoxLayout()
+        self.match_button = QPushButton("✓")
+        self.match_button.setToolTip("Validate: draws the grid from the guides, kept for later edits.")
+        self.match_button.clicked.connect(self.perspective_match)
+        cancel = QPushButton("✕")
+        cancel.setToolTip("Cancel: deletes the guides and the preview.")
+        cancel.clicked.connect(self.cancel_match)
+        row.addWidget(self.match_button)
+        row.addWidget(cancel)
+        layout.addLayout(row)
+        return page
+
+    # Values
+
+    def film_frame(self, axis):
+        diagonal = math.hypot(self.canvas["width"], self.canvas["height"])
+        if not diagonal:
+            return FULL_FRAME_DIAGONAL_MM
+        return 2 * self.canvas_unit(axis, False) * FULL_FRAME_DIAGONAL_MM / diagonal
+
+    def canvas_unit(self, axis, is_rounded=True):
+        if axis == "h":
+            return self.canvas["width"] / 2.0
+        if axis == "v":
+            return self.canvas["height"] / 2.0
+        half = math.hypot(self.canvas["width"], self.canvas["height"]) / 2.0
+        return round(half) if is_rounded else half
+
+    def fov_to_focal(self):
+        degrees = self.fields["fov"].number()
+        if degrees <= 0:
+            self.fields["fLength"].setText("∞")
+            return
+        millimetres = self.film_frame(self.axis) / (2 * math.tan(math.radians(degrees) / 2))
+        self.fields["fLength"].set_number(millimetres)
+
+    def focal_to_fov(self):
+        millimetres = max(first_number(self.fields["fLength"].text(), 1.0), 1e-6)
+        radians = 2 * math.atan(self.film_frame(self.axis) / (2 * millimetres))
+        self.fields["fov"].set_number(math.degrees(radians))
+
+    def interpret(self, name):
+        """A typed value read as the CEP panel reads it: px or % for the
+        center, rad for angles, an even count for subdivisions."""
+        field = self.fields[name]
+        text = field.text()
+        if name in ("cvx", "cvy"):
+            side, is_up = (self.canvas["width"], False) if name == "cvx" else (self.canvas["height"], True)
+            pixel = PIXEL_VALUE.match(text)
+            if pixel:
+                self.center_px[name[-1]] = round(float(pixel.group(1)))
+                field.set_number(centered_from_px(self.center_px[name[-1]], side, is_up))
+                self.center_shown[name[-1]] = field.text()
+                return
+            field.set_number(first_number(text))
+            return
+        radian = RADIAN_VALUE.match(text)
+        if radian and name in ("fov", "rx", "ry", "rz"):
+            field.set_number(field.bounded(math.degrees(float(radian.group(1)))))
+            return
+        if name == "density":
+            count = first_number(text, DEFAULT_RAY_COUNT)
+            field.set_number(2 * round(field.bounded(count) / 2))
+            return
+        field.set_number(field.bounded(first_number(text, DEFAULT_FOV_DEG if name == "fov" else 0)))
+
+    def store_center(self, key):
+        """The px value is re-read only when the field changed: an unchanged
+        rounded % never moves the center of vision."""
+        field = self.fields["cv" + key]
+        if field.text() != self.center_shown[key]:
+            side, is_up = (self.canvas["width"], False) if key == "x" else (self.canvas["height"], True)
+            self.center_px[key] = round(px_from_centered(field.number(), side, is_up))
+            self.center_shown[key] = field.text()
+
+    def show_center(self, key):
+        side, is_up = (self.canvas["width"], False) if key == "x" else (self.canvas["height"], True)
+        self.fields["cv" + key].set_number(centered_from_px(self.center_px[key], side, is_up))
+        self.center_shown[key] = self.fields["cv" + key].text()
+
+    def sync_vars(self):
+        self.store_center("x")
+        self.store_center("y")
+        fov = self.fields["fov"].number()
+        rotation = {axis: self.fields["r" + axis].number() for axis in "xyz"}
+        self.call("receiveVars", {
+            "cvx": self.center_px["x"], "cvy": self.center_px["y"],
+            "fovDeg": fov, "fovRad": math.radians(fov), "fovAxis": self.axis,
+            "fLengthMm": first_number(self.fields["fLength"].text()),
+            "rxDeg": rotation["x"], "rxRad": math.radians(rotation["x"]),
+            "ryDeg": rotation["y"], "ryRad": math.radians(rotation["y"]),
+            "rzDeg": rotation["z"], "rzRad": math.radians(rotation["z"]),
+        })
+
+    def display_camera(self, values):
+        camera = dict(zip(CAMERA_FIELDS, values if isinstance(values, list) else str(values).split(",")))
+        self.center_px = {"x": round(float(camera["cvx"])), "y": round(float(camera["cvy"]))}
+        self.canvas = {"width": int(float(camera["width"])), "height": int(float(camera["height"]))}
+        self.set_axis(camera["axis"])
+        self.show_center("x")
+        self.show_center("y")
+        self.fields["fov"].set_number(float(camera["fov"]))
+        self.fov_to_focal()
+        for axis in "xyz":
+            self.fields["r" + axis].set_number(float(camera["r" + axis]))
+
+    def set_axis(self, axis):
+        self.axis = axis if axis in AXES else "h"
+        self.axis_button.setText(AXIS_LABELS[self.axis])
+
+    def cycle_axis(self):
+        """The grid stays: the focal distance kept, the field of view shown
+        for the new axis."""
+        degrees = self.fields["fov"].number()
+        radius = self.canvas_unit(self.axis) / math.tan(math.radians(max(degrees, 1e-6)) / 2)
+        self.set_axis(AXES[(AXES.index(self.axis) + 1) % len(AXES)])
+        self.fields["fov"].set_number(math.degrees(2 * math.atan(self.canvas_unit(self.axis) / radius)))
+        self.fov_to_focal()
+        self.sync_vars()
+
+    def reset_fields(self, names):
+        if any(not self.fields[name].isEnabled() for name in names):
+            return
+        for name in names:
+            if name in ("cvx", "cvy", "rx", "ry", "rz"):
+                self.fields[name].set_number(0)
+            elif name == "fov":
+                self.fields[name].set_number(DEFAULT_FOV_DEG)
+                self.fov_to_focal()
+            elif name == "density":
+                self.fields[name].set_number(DEFAULT_RAY_COUNT)
+        if "density" in names:
+            self.update_density()
+        else:
+            self.commit()
+
+    def on_scrub(self, name):
+        def scrubbed():
+            if name == "fov":
+                self.fov_to_focal()
+            elif name == "fLength":
+                self.focal_to_fov()
+            self.draft()
+        return scrubbed
+
+    def on_fire(self, name):
+        def fired():
+            if self.fields[name].hasFocus() and not self.fields[name].is_scrubbing:
+                self.fields[name].clearFocus()
+            if name != "fLength":
+                self.interpret(name)
+            if name == "fov":
+                self.fov_to_focal()
+            elif name == "fLength":
+                self.focal_to_fov()
+            self.commit()
+        return fired
+
+    def on_drag_turn(self, rx, ry, rz):
+        for name, value in [("rx", rx), ("ry", ry), ("rz", rz)]:
+            if value is not None:
+                self.fields[name].set_number(value)
+        self.draft()
+
+    # Redraws: one at a time, drafts coalesced, a full redraw never replaced
+
+    def redraw(self, kind):
+        if self.is_redrawing or self.redraw_timer.isActive():
+            if self.pending_redraw != "update":
+                self.pending_redraw = kind
+            return
+        self.is_redrawing = True
+        self.sync_vars()
+        self.call(kind)
+        self.is_redrawing = False
+        self.set_grid_hidden(False)
+        self.redraw_timer.start(DRAFT_GAP_MS if kind != "update" else 0)
+
+    def send_pending(self):
+        kind, self.pending_redraw = self.pending_redraw, None
+        if kind:
+            self.redraw(kind)
+
+    def commit(self):
+        """The full grid (named apart from QWidget.update, the repaint)."""
+        self.redraw("update")
+
+    def draft(self):
+        self.redraw("draft")
+
+    def send_density(self):
+        self.call("setRayCount", int(self.fields["density"].number()))
+
+    def load_density(self):
+        stored = krita().readSetting(SETTINGS_GROUP, "density", str(DEFAULT_RAY_COUNT))
+        self.fields["density"].set_number(2 * round(self.fields["density"].bounded(
+            first_number(stored, DEFAULT_RAY_COUNT)) / 2))
+
+    def draft_density(self):
+        self.send_density()
+        self.redraw("draftDensity")
+
+    def update_density(self):
+        self.interpret("density")
+        self.send_density()
+        krita().writeSetting(SETTINGS_GROUP, "density", str(int(self.fields["density"].number())))
+        self.commit()
+
+    # Grid buttons
+
+    def show_for_grid(self, is_grid):
+        self.is_grid = is_grid
+        self.generate_button.setVisible(not is_grid)
+        for widget in self.grid_widgets:
+            widget.setVisible(is_grid)
+        if not is_grid:
+            self.set_grid_hidden(False)
+
+    def set_grid_hidden(self, is_hidden):
+        self.is_grid_hidden = is_hidden
+        self.visibility_button.setText("Show" if is_hidden else "Hide")
+
+    def generate(self):
+        self.send_density()
+        self.sync_vars()
+        self.call("construct")
+        _answer, events = self.call("gridCheck")
+        if self.event_data(events, "gridExists"):
+            self.show_for_grid(True)
+
+    def toggle_visibility(self):
+        if not self.is_grid:
+            return
+        self.call("revealGrid" if self.is_grid_hidden else "hideGrid")
+        self.set_grid_hidden(not self.is_grid_hidden)
+
+    def print_grid(self):
+        if not self.is_grid:
+            return
+        self.call("printGrid")
+        self.set_grid_hidden(True)
+
+    def delete_grid(self):
+        answer = QMessageBox.question(self, "Gridz", "Deleting the grid resets all values to their default.")
+        if answer != QMessageBox.Yes:
+            return
+        self.call("deleteGrid")
+        self.show_for_grid(False)
+        self.init_gridz()
+
+    # Per document: the active document read again, its state kept
+
+    def document_state(self):
+        return self.document_states.setdefault(self.document_id, {})
+
+    def save_document_state(self):
+        if self.document_id is None:
+            return
+        state = self.document_state()
+        state["locks"] = {key: button.isChecked() for key, button in self.locks.items()}
+        state["axis"] = self.axis
+        state["hidden"] = self.is_grid_hidden
+
+    def load_document_state(self):
+        state = self.document_state()
+        for key, button in self.locks.items():
+            button.setChecked(state.get("locks", {}).get(key, False))
+        self.set_axis(state.get("axis", "h"))
+        self.set_grid_hidden(state.get("hidden", False))
+
+    def init_gridz(self):
+        """On load and on each document switch: the grid read back, or the
+        defaults for this canvas."""
+        if self.is_match_open:
+            self.is_match_open = False
+            self.stop_live()
+            self.call("restoreTool")
+            self.show_settings_tab()
+        if self.engine.native.document() is None:
+            self.document_id = None
+            self.setEnabled(False)
+            return
+        self.setEnabled(True)
+        _answer, events = self.call("gridCheck")
+        is_grid = bool(self.event_data(events, "gridExists"))
+        _answer, events = self.call("sendDocId")
+        self.document_id = self.event_data(events, "docId")
+        self.load_document_state()
+        self.send_density()
+        self.show_for_grid(is_grid)
+        if is_grid:
+            self.call("setFovAxis", self.axis)
+            _answer, events = self.call("fetchFromPath")
+            camera = self.event_data(events, "varArray")
+            if camera:
+                self.display_camera(camera)
+            return
+        _answer, events = self.call("getCanvas")
+        size = self.event_data(events, "canvasArray") or [0, 0]
+        self.canvas = {"width": int(size[0]), "height": int(size[1])}
+        self.set_defaults()
+
+    def set_defaults(self):
+        self.center_px = {"x": round(self.canvas["width"] / 2), "y": round(self.canvas["height"] / 2)}
+        self.show_center("x")
+        self.show_center("y")
+        self.set_axis("h")
+        self.fields["fov"].set_number(DEFAULT_FOV_DEG)
+        self.fov_to_focal()
+        for axis in "xyz":
+            self.fields["r" + axis].set_number(0)
+        self.sync_vars()
+
+    def watch_document(self):
+        """Polled: a document switch reads the grid again; a new canvas size
+        (crop, resize, rotation: Krita moved the grid) is followed once seen
+        twice, after Krita moved the shapes."""
+        document = self.engine.native.document()
+        document_id = None if document is None else document.rootNode().uniqueId().toString()
+        if document_id != self.document_id:
+            self.save_document_state()
+            self.init_gridz()
+            return
+        if document is None or not self.is_grid or self.is_redrawing:
+            return
+        size = (document.width(), document.height())
+        if size == (self.canvas["width"], self.canvas["height"]):
+            self.pending_frame = None
+            return
+        if self.pending_frame != size:
+            self.pending_frame = size
+            return
+        self.pending_frame = None
+        self.follow_frame()
+
+    def follow_frame(self):
+        change = self.engine.native.frame_change(self.canvas)
+        document = self.engine.native.document()
+        if change is None:
+            self.canvas = {"width": document.width(), "height": document.height()}
+            return
+        answer, _events = self.call("reframe", change[0], change[1])
+        if answer:
+            self.display_camera(answer)
+        else:
+            self.canvas = {"width": document.width(), "height": document.height()}
+
+    # Persp. Match
+
+    def show_settings_tab(self):
+        self.pages.setCurrentIndex(0)
+        self.settings_tab.setChecked(True)
+        self.match_tab.setChecked(False)
+
+    def show_match_choices(self):
+        for number, (name, state, reset) in enumerate(self.vp_rows):
+            for widget in (name, state, reset):
+                widget.setVisible(number < self.match_count)
+        self.vp_count.setCurrentIndex(self.match_count - 1)
+        model = self.center_combo.model()
+        for index in range(self.center_combo.count()):
+            is_ortho = self.center_combo.itemData(index) == "orthocenter"
+            model.item(index).setEnabled(is_ortho == (self.match_count == 3))
+        self.center_combo.setCurrentIndex(self.center_combo.findData(self.center_mode))
+
+    def show_vp_states(self, states, is_solved=False):
+        is_valid = True
+        for number, (_name, label, _reset) in enumerate(self.vp_rows):
+            state = states[number] if number < len(states) else ""
+            label.setText(VP_STATE_TEXT.get(state, ""))
+            is_valid = is_valid and state not in ("lost", "parallel")
+        self.match_button.setEnabled(is_valid and is_solved)
+
+    def show_preview_button(self, is_available, view):
+        self.preview_button.setEnabled(is_available)
+        self.preview_button.setText("Guides" if view == "preview" else "Preview")
+
+    @staticmethod
+    def read_match_answer(text):
+        parts = (str(text or "").split("|") + ["", "", "", ""])[:4]
+        return {"states": parts[0].split(",") if parts[0] else None, "message": parts[1],
+                "camera": parts[2], "note": parts[3]}
+
+    def show_match_answer(self, answer):
+        if answer["states"]:
+            self.show_vp_states(answer["states"], answer["camera"] != "")
+        if answer["states"] or answer["note"]:
+            problem = INVALID_TEXT + " · " + answer["message"] if answer["message"] else ""
+            self.match_status.setText(" ".join(part for part in (problem, answer["note"]) if part))
+        if answer["camera"]:
+            self.display_camera(answer["camera"])
+            showing = "preview" if self.preview_button.text() == "Guides" else "guides"
+            self.show_preview_button(True, showing)
+
+    def poll_guides(self):
+        if not self.is_match_open:
+            return
+        answer, _events = self.call("matchPreview", self.center_mode)
+        if answer:
+            self.show_match_answer(self.read_match_answer(answer))
+
+    def start_live(self):
+        self.call("liveStart")
+        self.match_timer.start()
+        self.poll_guides()
+
+    def stop_live(self, is_for_match=False):
+        if not self.match_timer.isActive():
+            return
+        self.match_timer.stop()
+        if not is_for_match:
+            self.call("liveStop")
+
+    def show_guides(self):
+        self.show_match_choices()
+        self.show_vp_states([])
+        self.show_preview_button(False, "guides")
+        self.call("showGuides", self.match_count, self.center_mode)
+        self.start_live()
+
+    def open_match(self):
+        self.match_tab.setChecked(True)
+        if self.is_match_open:
+            return
+        if self.engine.native.document() is None:
+            self.show_settings_tab()
+            return
+        self.is_match_open = True
+        self.pages.setCurrentIndex(1)
+        self.settings_tab.setChecked(False)
+        self.hidden_before_match = self.is_grid_hidden
+        self.set_grid_hidden(True)
+        self.sync_vars()
+        self.match_status.setText("")
+        self.show_guides()
+
+    def close_match(self):
+        self.show_settings_tab()
+        if not self.is_match_open:
+            return
+        self.is_match_open = False
+        self.stop_live()
+        self.call("hideGuides")
+        self.call("restoreTool")
+        self.set_grid_hidden(self.hidden_before_match)
+        if not self.hidden_before_match and self.is_grid:
+            self.call("revealGrid")
+
+    def set_match_count(self, index):
+        count = index + 1
+        if count == self.match_count or not self.is_match_open:
+            self.show_match_choices()
+            return
+        self.match_count = count
+        if count == 3:
+            self.center_mode = "orthocenter"
+        elif self.center_mode == "orthocenter":
+            self.center_mode = "canvas"
+        self.stop_live()
+        self.show_guides()
+
+    def set_center_mode(self, index):
+        mode = self.center_combo.itemData(index)
+        if not self.center_combo.model().item(index).isEnabled() or not self.is_match_open:
+            self.show_match_choices()
+            return
+        self.center_mode = mode
+        self.show_match_choices()
+        self.match_status.setText("")
+        self.call("setMatchCenter", mode)
+        self.poll_guides()
+
+    def reset_guide(self, index):
+        if not self.is_match_open:
+            return
+        self.show_preview_button(False, "guides")
+        self.call("resetGuide", index)
+        self.poll_guides()
+
+    def toggle_preview(self):
+        view = "preview" if self.preview_button.text() == "Preview" else "guides"
+        self.call("showMatchPath", view)
+        self.show_preview_button(True, view)
+
+    def cancel_match(self):
+        self.stop_live(True)
+        self.call("cancelMatch")
+        self.close_match()
+        self.init_gridz()
+
+    def perspective_match(self):
+        self.stop_live(True)
+        self.match_status.setText("")
+        answer = self.read_match_answer(self.call("perspectiveMatch", self.center_mode)[0])
+        if not answer["camera"]:
+            self.show_match_answer(answer)
+            self.start_live()
+            return
+        self.is_match_open = False
+        self.call("restoreTool")
+        self.call("forgetTool")
+        self.call("revealGrid")
+        self.set_grid_hidden(False)
+        self.show_for_grid(True)
+        self.display_camera(answer["camera"])
+        self.show_settings_tab()
