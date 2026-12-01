@@ -3,7 +3,7 @@
 	color : #292929;
 }
 
-input {
+input, select {
 	background-color:#fcfcfc !important;
 	border-color : #cccccc !important;
 }

@@ -9,6 +9,7 @@ Changes to the Photoshop CEP panel (`com.guillaumekuc.gridz`, host script and `c
 - Grids read back from a document, Grab and Persp. Match all follow the camera model.
 
 ### Persp. Match tab
+- Number of vanishing points and center of vision chosen in **dropdown menus**, no longer buttons side by side.
 - Vanishing points named **Left, Right, Vertical**; no colour marks; titles left-aligned (`7349e34`, `b59622e`).
 - **Preview** on its own line, then **Validate** (✓, was Match) and **Cancel** (✕) side by side (`b59622e`).
 - A vanishing point row only says whether its guides give a point: ✓ or **⚠ Invalid**; the status line explains ("⚠ Invalid · …"), also when the points fit no camera together, and Validate stays greyed out until the guides solve (`7349e34`, `b59622e`).

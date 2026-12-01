@@ -332,7 +332,7 @@ async function resetsAndMatch(session, step) {
   await wait(2 * SETTLE_MS);
   const opened = await readExtras(session);
   const openedPaths = await readPaths(session);
-  await evaluate(session, `document.querySelector('#vpCount [data-count="2"]').click()`);
+  await evaluate(session, `(() => { const menu = document.querySelector('#vpCount'); menu.value = '2'; menu.dispatchEvent(new Event('change')); })()`);
   await wait(2 * SETTLE_MS);
   const two = await readExtras(session);
   await click(session, 'preview');

@@ -45,8 +45,8 @@ var GridzPanel = GridzPanel || {};
   // Persp. Match: the guides are the only input, shown as the tab opens.
   listen('#perspMatchBtn', 'click', model.openMatch);
   listen('#settingsBtn', 'click', model.closeMatch);
-  listen('#vpCount', 'click', model.setMatchCount);
-  listen('#centerMode', 'click', model.setCenterMode);
+  listen('#vpCount', 'change', model.setMatchCount);
+  listen('#centerMode', 'change', model.setCenterMode);
   listen('#vpRows', 'click', model.resetGuide);
   listen('#preview', 'click', model.togglePreview);
   listen('#cancelMatch', 'click', model.cancelMatch);
