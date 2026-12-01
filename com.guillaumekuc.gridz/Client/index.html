@@ -215,10 +215,12 @@ TAB #1 : SETTINGS
 						<span id="grabLabel">Grab</span>
 						<span id="grabTip" class="tooltiptext">Move one point of the grid with the pen.</span>
 					</button>
-					<button id="dragGrabBtn" class="submitSwitch tooltip">
-						<div class="ico-grab"></div>
-						<span class="tooltiptext">Press and drag: sideways turns Y, up and down turns X. Shift: finer.</span>
-					</button>
+					<div id="dragGrabRing" class="tooltip">
+						<button id="dragGrabBtn" class="submitSwitch">
+							<div class="ico-grab"></div>
+						</button>
+						<span class="tooltiptext">Center: press and drag, sideways turns Y, up and down turns X.<br>Ring: drag around it to roll (Z).<br>Shift: finer.</span>
+					</div>
 				</div>
 
 				<div class="whenGrid hidden separator"></div>
