@@ -5,16 +5,17 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "build": "node build/buildHost.js && node build/buildUxpCore.js",
-    "check:build": "node build/buildHost.js --check && node build/buildUxpCore.js --check",
-    "test": "node test/golden/run.js && node test/golden/runUxp.js && node test/photoshop/run.js --stub && node --test \"test/core/*.test.js\"",
+    "build": "node build/buildHost.js && node build/buildUxpCore.js && node build/buildKritaHost.js",
+    "check:build": "node build/buildHost.js --check && node build/buildUxpCore.js --check && node build/buildKritaHost.js --check",
+    "test": "node test/golden/run.js && node test/golden/runUxp.js && node test/golden/runKrita.js && node test/photoshop/run.js --stub && node --test \"test/core/*.test.js\"",
     "test:photoshop": "node test/photoshop/run.js",
     "test:panel": "node test/panel/run.js",
     "check:style": "eslint .",
     "check:style:summary": "node style/summary.js",
     "check": "npm run check:build && npm test && npm run check:style",
     "hooks": "git config core.hooksPath hooks",
-    "test:panel-uxp": "node test/panel-uxp/smoke.js"
+    "test:panel-uxp": "node test/panel-uxp/smoke.js",
+    "test:krita": "node test/krita/run.js"
   },
   "devDependencies": {
     "eslint": "^9.39.5",

@@ -12,8 +12,16 @@ const hostFile = path.join(
   'hostScript.jsx',
 );
 
+const kritaHostFile = path.join(__dirname, '..', '..', 'gridz-krita', 'gridz', 'host.js');
+
 function readHostSource() {
   return fileSystem.readFileSync(hostFile, 'utf8');
 }
 
-module.exports = { readHostSource };
+// The Krita plugin's host script (built from core/, the Krita adapter and
+// Host/gridz.jsx).
+function readKritaHostSource() {
+  return fileSystem.readFileSync(kritaHostFile, 'utf8');
+}
+
+module.exports = { readHostSource, readKritaHostSource };

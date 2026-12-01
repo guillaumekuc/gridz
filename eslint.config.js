@@ -65,6 +65,8 @@ module.exports = [
       'com.guillaumekuc.gridz/Host/hostScript.jsx',
       // Built from core/.
       'com.guillaumekuc.gridz-uxp/host/core.js',
+      // Built from core/, gridz-krita/src/ and Host/gridz.jsx.
+      'gridz-krita/gridz/host.js',
     ],
   },
   {
@@ -140,6 +142,18 @@ module.exports = [
     // functions for now, so it gets the glue rules.
     files: ['com.guillaumekuc.gridz-uxp/host/**/*.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: { ...globals.node } },
+    plugins: { style: stylePlugin },
+    rules: glueRules,
+  },
+  {
+    // The Krita adapter: run with the CEP facade in Krita's QJSEngine, ES5
+    // (getters) over the Python object kritaNative.
+    files: ['gridz-krita/src/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 5,
+      sourceType: 'script',
+      globals: { Gridz: 'writable', kritaNative: 'readonly' },
+    },
     plugins: { style: stylePlugin },
     rules: glueRules,
   },

@@ -1,10 +1,13 @@
-// The two hosts the golden checks run against, behind one shape (Adapter):
+// The hosts the golden checks run against, behind one shape (Adapter):
 // { app, recorded, run(code), addHistory(), addUserStep(name), addGroup(name) }.
 // run(code) takes the panel's call as CEP wrote it ('Gridz.update();') and
-// resolves with its answer: evalScript for CEP, the bridge for UXP.
+// resolves with its answer: evalScript for CEP, the bridge for UXP, the
+// QJSEngine's evaluate for Krita. hasHistory false: a host with no history
+// steps (Krita), whose history checks are skipped.
 const virtualMachine = require('vm');
 const photoshopStub = require('./photoshopStub.js');
 const uxpStub = require('./uxpStub.js');
+const kritaStub = require('./kritaStub.js');
 const hostSource = require('./hostSource.js');
 const { createBridge } = require('../../com.guillaumekuc.gridz-uxp/host/bridge.js');
 
@@ -89,4 +92,28 @@ function createUxpHost(canvas) {
   };
 }
 
-module.exports = { createCepHost, createUxpHost };
+// The facade and core/ as Krita's QJSEngine runs them (gridz-krita/gridz/host.js,
+// built), over a stub of the Python side.
+function createKritaHost(canvas) {
+  const stub = kritaStub.createKritaStub(canvas);
+  const context = virtualMachine.createContext({ kritaNative: stub.kritaNative });
+  virtualMachine.runInContext(hostSource.readKritaHostSource(), context);
+
+  return {
+    name: 'Krita',
+    hasHistory: false,
+    app: stub.app,
+    recorded: stub.recorded,
+    run: async (code) => virtualMachine.runInContext(code, context),
+    addHistory: () => null,
+    addUserStep() {},
+    addGroup(name) {
+      const group = { typename: 'LayerSet', name, layers: [] };
+      stub.app.activeDocument.layers.push(group);
+
+      return group;
+    },
+  };
+}
+
+module.exports = { createCepHost, createUxpHost, createKritaHost };
