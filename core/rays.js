@@ -261,6 +261,53 @@ Gridz.rays = (function () {
     return { segments: segments };
   }
 
+  // The angles (radians) of the rays fromPoint draws out of `point`, each a
+  // line through it: the ones a guide can lie on.
+  function fanAngles(point, canvas, rayCount) {
+    var fan = fanFor(point, canvas, rayCount);
+    var angles = [];
+    var rayIndex;
+    for (rayIndex = 0; rayIndex <= fan.lastIndex; rayIndex++) {
+      angles.push(geometry.toRadians(fan.startDegrees + rayIndex * fan.stepDegrees));
+    }
+
+    return angles;
+  }
+
+  // Between two line directions, half a turn apart being the same line.
+  function lineAngleGap(first, second) {
+    var gap = Math.abs(first - second) % Math.PI;
+
+    return Math.min(gap, Math.PI - gap);
+  }
+
+  // ES3 (ExtendScript): no Array indexOf.
+  function contains(list, value) {
+    var listIndex;
+    for (listIndex = 0; listIndex < list.length; listIndex++) {
+      if (list[listIndex] === value) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  // Index in `angles` of the line nearest `angle`, skipping the indices in
+  // `taken`; -1 when none is left.
+  function nearestAngle(angles, angle, taken) {
+    var best = -1;
+    var angleIndex;
+    for (angleIndex = 0; angleIndex < angles.length; angleIndex++) {
+      if (!contains(taken || [], angleIndex) &&
+        (best === -1 || lineAngleGap(angles[angleIndex], angle) < lineAngleGap(angles[best], angle))) {
+        best = angleIndex;
+      }
+    }
+
+    return best;
+  }
+
   // Strategy choice: a vanishing point at infinity (isAtInfinity) draws
   // parallel lines at `direction`, any other fans out of `point`.
   function forPoint(point, isAtInfinity, direction) {
@@ -274,6 +321,8 @@ Gridz.rays = (function () {
   return {
     fromPoint: fromPoint,
     parallel: parallel,
-    forPoint: forPoint
+    forPoint: forPoint,
+    fanAngles: fanAngles,
+    nearestAngle: nearestAngle
   };
 }());

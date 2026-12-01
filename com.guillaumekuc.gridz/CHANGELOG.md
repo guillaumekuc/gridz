@@ -9,6 +9,7 @@ Changes to the Photoshop CEP panel (`com.guillaumekuc.gridz`, host script and `c
 - Grids read back from a document, Grab and Persp. Match all follow the camera model.
 
 ### Persp. Match tab
+- **New guides lie on the grid** there is: each line on one of its rays, drawn from the grid's own camera (no default turn while its points are finite); with 1 vanishing point the pair meets at the grid's left point, so Validate gives the grid back unchanged.
 - Number of vanishing points and center of vision chosen in **dropdown menus**, no longer buttons side by side.
 - Vanishing points named **Left, Right, Vertical**; no colour marks; titles left-aligned (`7349e34`, `b59622e`).
 - **Preview** on its own line, then **Validate** (✓, was Match) and **Cancel** (✕) side by side (`b59622e`).

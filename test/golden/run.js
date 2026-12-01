@@ -250,7 +250,21 @@ function hasPath(app, name) {
   }
 }
 
-// Guides seeded from a grid give that grid back on Match, with 3, 2 or 1
+// Every guide line lies on one of the grid's rays: both its ends on the
+// line through one grid segment.
+function guidesOnGrid(app, count) {
+  const segments = app.activeDocument.pathItems.getByName(GRID_PATH).subPathItems.slice(HANDLE_COUNT)
+    .map((subPath) => subPath.pathPoints.map((point) => point.anchor));
+  const offLine = ([[startX, startY], [endX, endY]], [pointX, pointY]) =>
+    Math.abs((endX - startX) * (pointY - startY) - (endY - startY) * (pointX - startX)) /
+    Math.hypot(endX - startX, endY - startY);
+
+  return guidesOf(app, count).subPathItems.every((subPath) => segments.some((segment) =>
+    segment.length === 2 && Math.hypot(segment[1][0] - segment[0][0], segment[1][1] - segment[0][1]) > 0 &&
+    subPath.pathPoints.every((point) => offLine(segment, point.anchor) < 1e-6)));
+}
+
+// Guides seeded from a grid lie on its rays and give that grid back on Match, with 3, 2 or 1
 // vanishing points. Preview: only when a guide moved, in its own path, each
 // preview replacing the last, and Match replacing the last preview.
 function checkGuides(source) {
@@ -258,7 +272,7 @@ function checkGuides(source) {
   const expectedByCount = {
     3: [400, 600, 60, 60, 30, 15],
     2: [400, 600, 60, 60, 30, 15],
-    1: [400, 600, 60, 0, 90, 15],
+    1: [400, 600, 60, 60, 30, 15],
   };
   const modeByCount = { 3: 'orthocenter', 2: 'canvas', 1: 'canvas' };
   for (const count of [3, 2, 1]) {
@@ -270,6 +284,7 @@ function checkGuides(source) {
     const history = addHistory(app, context);
     virtualMachine.runInContext(`Gridz.showGuides(${count}, '${modeByCount[count]}')`, context);
     assert.strictEqual(guidesOf(app, count).subPathItems.length, 2 * count);
+    assert.ok(guidesOnGrid(app, count), `${count} VP: each guide lies on a grid ray`);
     const live = () => virtualMachine.runInContext(`Gridz.matchPreview('${modeByCount[count]}')`, context);
     const first = matchAnswer(live());
     assert.deepStrictEqual(first.states, Array(count).fill('ok'), `${count} VP: every pair valid`);

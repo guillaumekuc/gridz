@@ -629,10 +629,38 @@
     return { x: point.x + direction.x * length, y: point.y + direction.y * length };
   }
 
+  // A guide line turned around the vanishing point onto the nearest ray of
+  // the grid (rayAngles, not one in taken), same distance from the point.
+  function onGridRay(line, point, rayAngles, taken, halfLength) {
+    var middle = { x: (line[0].x + line[1].x) / 2, y: (line[0].y + line[1].y) / 2 };
+    var away = { x: middle.x - point.x, y: middle.y - point.y };
+    var distance = Math.sqrt(away.x * away.x + away.y * away.y);
+    var rayIndex = rays.nearestAngle(rayAngles, Math.atan2(away.y, away.x), taken);
+    var along;
+    var through;
+    if (rayIndex === -1 || distance === 0) {
+      return line;
+    }
+
+    taken.push(rayIndex);
+    along = { x: Math.cos(rayAngles[rayIndex]), y: Math.sin(rayAngles[rayIndex]) };
+    if (along.x * away.x + along.y * away.y < 0) {
+      along = { x: -along.x, y: -along.y };
+    }
+    through = offsetBy(point, along, distance);
+    // The ends in the line's own order.
+    if (along.x * (line[1].x - line[0].x) + along.y * (line[1].y - line[0].y) < 0) {
+      along = { x: -along.x, y: -along.y };
+    }
+
+    return [offsetBy(through, along, -halfLength), offsetBy(through, along, halfLength)];
+  }
+
   // Two short lines converging at point, around the canvas center on its
   // side (below the point when it is near the center): each pair in its own
-  // area, so the pairs never cross.
-  function guidePair(point, canvas) {
+  // area, so the pairs never cross. With rayAngles (a grid is there), each
+  // line lies on one of its rays.
+  function guidePair(point, canvas, rayAngles) {
     var shortSide = Math.min(canvas.width, canvas.height);
     var center = { x: canvas.width / 2, y: canvas.height / 2 };
     var toPoint = { x: point.x - center.x, y: point.y - center.y };
@@ -646,6 +674,7 @@
     var sign;
     var through;
     var along;
+    var taken;
     for (sign = -1; sign <= 1; sign += 2) {
       through = offsetBy(area, across, sign * GUIDE_LAYOUT.gap * shortSide);
       along = unitVector({ x: point.x - through.x, y: point.y - through.y });
@@ -653,6 +682,11 @@
         offsetBy(through, along, -GUIDE_LAYOUT.halfLength * shortSide),
         offsetBy(through, along, GUIDE_LAYOUT.halfLength * shortSide)
       ]);
+    }
+    if (rayAngles) {
+      taken = [];
+      lines[0] = onGridRay(lines[0], point, rayAngles, taken, GUIDE_LAYOUT.halfLength * shortSide);
+      lines[1] = onGridRay(lines[1], point, rayAngles, taken, GUIDE_LAYOUT.halfLength * shortSide);
     }
 
     return lines;
@@ -677,12 +711,42 @@
     return true;
   }
 
-  // The camera the guides are seeded from: the current one (the grid's, or
-  // the panel's values), with a default turn for a vanishing point at
-  // infinity or too far to converge visibly.
-  function seedCamera(count, canvas) {
+  // The camera the grid there was drawn from (the panel's, kept in step
+  // with the path, undo included: reading the path back loses precision on
+  // far points), or null without a grid.
+  function gridCamera() {
     var camera = coreCamera();
+
+    return photoshop.hasPath(PATH_NAMES.grid) && camera.fovRadians > 0 && camera.centerOfVision &&
+      isFinitePoint(camera.centerOfVision) ? camera : null;
+  }
+
+  // Every point the count uses is finite (a grid draws rays out of it).
+  function areFinite(points, sides) {
+    var sideIndex;
+    for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
+      if (!isFinitePoint(points[sides[sideIndex]])) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  // The camera the guides are seeded from, and whether it is the grid's: a
+  // grid there, its own camera when its points are finite, so the guides lie
+  // on its rays. Else the panel's values, with a default turn for a
+  // vanishing point at infinity or too far to converge visibly.
+  function seedCamera(count, canvas) {
+    var camera = gridCamera();
     var points;
+    if (camera !== null) {
+      points = geometry.vanishingPoints(camera, state.canvasUnit);
+      if (count === 1 || areFinite(points, MATCH_SIDES_BY_COUNT[count])) {
+        return { camera: camera, isGrid: true };
+      }
+    }
+    camera = coreCamera();
     if (!(camera.fovRadians > 0) || !camera.centerOfVision || !isFinitePoint(camera.centerOfVision)) {
       camera = {
         centerOfVision: { x: canvas.width / 2, y: canvas.height / 2 },
@@ -699,29 +763,54 @@
       };
     }
 
-    return camera;
+    return { camera: camera, isGrid: false };
+  }
+
+  // The grid draws rays out of point: it is one of the camera's finite
+  // vanishing points.
+  function isGridPoint(point, camera) {
+    var points = geometry.vanishingPoints(camera, state.canvasUnit);
+    var sides = ['left', 'right', 'top'];
+    var sideIndex;
+    for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
+      if (isFinitePoint(points[sides[sideIndex]]) &&
+        Math.abs(points[sides[sideIndex]].x - point.x) < 1e-6 &&
+        Math.abs(points[sides[sideIndex]].y - point.y) < 1e-6) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   // Seeded guide lines for count vanishing points, VP 1 first.
   function seededLines(count) {
     var sides = MATCH_SIDES_BY_COUNT[count];
     var canvas = photoshop.canvasSize();
+    var seed;
     var camera;
     var points;
     var lines = [];
     var sideIndex;
+    var point;
     state.canvas = canvas;
     refreshCanvasUnit();
     if (!state.canvasUnit) {
       state.canvasUnit = canvas.width / 2;
     }
-    camera = seedCamera(count, canvas);
+    seed = seedCamera(count, canvas);
+    camera = seed.camera;
     points = geometry.vanishingPoints(camera, state.canvasUnit);
-    if (count === 1) {
+    // One point: the grid's left one when it is finite (a 1 VP match keeps
+    // the camera and moves only that point, so the grid comes back), else
+    // the center of vision.
+    if (count === 1 && !(seed.isGrid && isFinitePoint(points.left))) {
       points.left = camera.centerOfVision;
     }
     for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
-      lines = lines.concat(guidePair(points[sides[sideIndex]], canvas));
+      point = points[sides[sideIndex]];
+      lines = lines.concat(guidePair(point, canvas,
+        seed.isGrid && isGridPoint(point, camera) ? rays.fanAngles(point, canvas, state.rayCount) : null));
     }
 
     return lines;
