@@ -19,13 +19,13 @@ GridzPanel.model = (function () {
   const FOV_AXIS_BY_CLASS = { a: 'h', b: 'v', c: 'k' };
   const MATCH_POLL_MS = 400;
   const GUIDES_HINT = 'Drag the guide ends with Direct Selection: each pair toward its vanishing point.';
+  const MANUAL_HINT = 'Drag the lone point of the guides: it is the center of vision.';
   // What each vanishing point row says, by the host's state for it.
   const VP_STATE_TEXT = {
     ok: '\u2713',
     lost: 'line lost',
     parallel: 'parallel lines',
     wrong: 'fits no camera',
-    unused: 'follows',
   };
   const INVALID_STATES = ['lost', 'parallel', 'wrong'];
   // Grab button: what it reads and says, before, during and after a retry.
@@ -572,7 +572,8 @@ GridzPanel.model = (function () {
     });
   }
 
-  // Rows past the count hidden; Orthocenter only for 3 vanishing points.
+  // Rows past the count hidden. 3 vanishing points: Orthocenter only (a set
+  // center would over-determine the camera); 1 or 2: Midpoint or Manual.
   function showMatchChoices() {
     for (let number = 1; number <= 3; number++) {
       ['#vpName', '#vpState', '#vpReset'].forEach((prefix) => {
@@ -580,7 +581,10 @@ GridzPanel.model = (function () {
       });
     }
     showSegment('#vpCount', 'data-count', matchCount);
-    element('#centerMode button[data-mode="orthocenter"]').disabled = matchCount !== 3;
+    document.querySelectorAll('#centerMode button').forEach((button) => {
+      const isOrthocenter = button.getAttribute('data-mode') === 'orthocenter';
+      button.disabled = isOrthocenter !== (matchCount === 3);
+    });
     showSegment('#centerMode', 'data-mode', centerMode);
   }
 
@@ -593,7 +597,6 @@ GridzPanel.model = (function () {
       const cell = element('#vpState' + number);
       cell.textContent = VP_STATE_TEXT[vpState] || '';
       cell.classList.toggle('invalid', INVALID_STATES.indexOf(vpState) !== -1);
-      cell.classList.toggle('unused', vpState === 'unused');
       isValid = isValid && INVALID_STATES.indexOf(vpState) === -1;
     }
     element('#match').disabled = !isValid;
@@ -722,24 +725,27 @@ GridzPanel.model = (function () {
     }
 
     matchCount = count;
-    if (centerMode === 'orthocenter' && count < 3) {
-      centerMode = 'canvas';
-    } else if (centerMode === 'canvas' && count === 3) {
+    if (count === 3) {
       centerMode = 'orthocenter';
+    } else if (centerMode === 'orthocenter') {
+      centerMode = 'canvas';
     }
     stopLive();
     showGuides();
   }
 
+  // Manual adds the center of vision point to the guides, the others
+  // remove it.
   function setCenterMode(event) {
     const button = event.target.closest('button');
-    if (!button || button.disabled) {
+    if (!button || button.disabled || !isMatchOpen) {
       return;
     }
 
     centerMode = button.getAttribute('data-mode');
     showMatchChoices();
-    pollGuides();
+    showMatchStatus(centerMode === 'manual' ? MANUAL_HINT : GUIDES_HINT);
+    evalHost("Gridz.setMatchCenter('" + centerMode + "')", pollGuides);
   }
 
   // A row's reset button: that pair seeded again.

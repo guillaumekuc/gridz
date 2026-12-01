@@ -334,7 +334,6 @@ button.submitSwitch {
 .vpName.vp3 { border-left : 4px solid #5bb85b; }
 .vpState { padding : 0 6px; border-radius : 3px; justify-self : start; }
 .vpState.invalid { background-color : #c62828; color : #ffffff; }
-.vpState.unused { opacity : 0.5; }
 
 .matchStatus {
   display : block;

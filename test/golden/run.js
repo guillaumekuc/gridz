@@ -265,9 +265,9 @@ function checkGuides(source) {
 }
 
 // The count changed: the pairs there are kept (VP 1 first), missing ones
-// seeded. Reset seeds one pair again. Parallel lines mark their VP, a set
-// center of vision leaves VP 3 unused. Cancel deletes the guides and the
-// preview.
+// seeded. Reset seeds one pair again. Parallel lines mark their VP; 3 VPs
+// solve at the orthocentre whatever the mode; Manual (1 or 2 VPs) adds a
+// center point to the guides. Cancel deletes the guides and the preview.
 function checkGuideEdits(source) {
   const scenario = scenarios.buildScenarios().find((candidate) => candidate.kind === 'match');
   const stub = photoshopStub.createPhotoshopStub(scenario.canvas);
@@ -300,13 +300,34 @@ function checkGuideEdits(source) {
   assert.strictEqual(parallel.message.indexOf('VP 2: '), 0);
   assert.deepStrictEqual(parallel.camera, []);
   run('Gridz.resetGuide(1)');
-  const unused = matchAnswer(run("Gridz.matchPreview('canvas')"));
-  assert.deepStrictEqual(unused.states, ['ok', 'ok', 'unused'], 'a set center of vision leaves VP 3 unused');
-  assert.strictEqual(unused.camera.length, 9);
+  const threeAnswer = matchAnswer(run("Gridz.matchPreview('canvas')"));
+  assert.deepStrictEqual(threeAnswer.states, ['ok', 'ok', 'ok'], '3 VPs always solve at the orthocentre');
+  assert.strictEqual(threeAnswer.camera.length, 9);
+  run("Gridz.setMatchCenter('manual')");
+  assert.strictEqual(guidesOf(app, 3).subPathItems.length, 6, 'no center point with 3 VPs');
+
+  // Manual with 2 VPs: a one-point sub path after the pairs, read as the
+  // center of vision; another choice removes it, Match keeps it.
+  run("Gridz.showGuides(2, 'canvas')");
+  run("Gridz.setMatchCenter('manual')");
+  const pointPath = () => guidesOf(app, 2).subPathItems[4];
+  assert.strictEqual(guidesOf(app, 2).subPathItems.length, 5, 'Manual adds the center point');
+  assert.strictEqual(pointPath().pathPoints.length, 1);
+  const canvas = scenario.canvas;
+  pointPath().pathPoints[0].anchor = [canvas.width / 2 + 30, canvas.height / 2 - 20];
+  const manual = matchAnswer(run("Gridz.matchPreview('manual')"));
+  assert.deepStrictEqual(manual.states, ['ok', 'ok']);
+  assert.deepStrictEqual(manual.camera.slice(0, 2).map(Number),
+    [Math.round(canvas.width / 2 + 30), Math.round(canvas.height / 2 - 20)], 'the point is the center of vision');
+  run("Gridz.setMatchCenter('canvas')");
+  assert.strictEqual(guidesOf(app, 2).subPathItems.length, 4, 'Midpoint removes the center point');
+  run("Gridz.setMatchCenter('manual')");
+  run("Gridz.perspectiveMatch('manual')");
+  assert.strictEqual(guidesOf(app, 2).subPathItems.length, 5, 'Match keeps the center point');
 
   run('Gridz.cancelMatch()');
-  assert.ok(!hasPath(app, 'guides 3VP [Gridz]') && !hasPath(app, 'preview [Gridz]'), 'Cancel deletes both paths');
-  console.log('golden: count change keeps pairs, reset, invalid pairs, cancel');
+  assert.ok(!hasPath(app, 'guides 2VP [Gridz]') && !hasPath(app, 'preview [Gridz]'), 'Cancel deletes both paths');
+  console.log('golden: count change keeps pairs, reset, invalid pairs, manual center point, cancel');
 }
 
 // Persp. Match open then Match: the previews and the user's guide drags

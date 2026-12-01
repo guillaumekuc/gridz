@@ -371,8 +371,10 @@
   // holds the pairs in that order, so changing the count keeps the first
   // ones. The preview (a draft grid) is a path of its own.
   var MATCH_SIDES_BY_COUNT = { 1: ['left'], 2: ['left', 'right'], 3: ['left', 'right', 'top'] };
-  // Where the center of vision is: the orthocentre of 3 vanishing points,
-  // the canvas midpoint, or the panel's own (manual, the Settings fields).
+  // Where the center of vision is: the orthocentre (3 vanishing points, the
+  // only choice there: a set center would over-determine the camera), the
+  // canvas midpoint, or manual (1 or 2 points): a one-point sub path after
+  // the guide pairs, dragged with them.
   var CENTER_MODES = { orthocenter: true, canvas: true, manual: true };
   var ERRORS = {
     lost: 'a guide line was lost: reset it',
@@ -413,9 +415,21 @@
     return photoshop.readSubPaths(name) || [];
   }
 
+  // Manual center of vision: a point in the guides path, 1 or 2 VPs only.
+  function needsCenterPoint(count) {
+    return count < 3 && state.centerMode === 'manual';
+  }
+
+  // The center of vision point after count pairs in lists, or null.
+  function centerPointIn(lists, count) {
+    var list = lists[2 * MATCH_SIDES_BY_COUNT[count].length];
+
+    return list && list.length === 1 && isFinitePoint(list[0]) ? list[0] : null;
+  }
+
   // The guide lines (two per vanishing point, VP 1 first), where each pair
-  // crosses, and each pair's state: 'ok', 'lost' (a line is gone or has
-  // more points) or 'parallel'.
+  // crosses, each pair's state: 'ok', 'lost' (a line is gone or has more
+  // points) or 'parallel', and the manual center of vision point (or null).
   function readGuides(guides) {
     var sides = MATCH_SIDES_BY_COUNT[guides.count];
     var lists = allSubPaths(guides.name);
@@ -433,43 +447,42 @@
       }
     }
 
-    return { count: guides.count, points: points, lines: lists.slice(0, 2 * sides.length), states: states };
+    return {
+      count: guides.count,
+      points: points,
+      lines: lists.slice(0, 2 * sides.length),
+      center: centerPointIn(lists, guides.count),
+      states: states
+    };
   }
 
-  // The center of vision for 1 or 2 vanishing points: the canvas midpoint,
-  // or the panel's (manual).
-  function centerGuess() {
-    var guess = state.camera.centerOfVision;
-    if (state.centerMode === 'canvas' || !guess || !isFinitePoint(guess)) {
-      return { x: state.canvas.width / 2, y: state.canvas.height / 2 };
+  // The center of vision for 1 or 2 vanishing points: the manual point when
+  // there is one, else the canvas midpoint.
+  function centerGuess(point) {
+    if (state.centerMode === 'manual' && point) {
+      return point;
     }
 
-    return guess;
+    return { x: state.canvas.width / 2, y: state.canvas.height / 2 };
   }
 
-  // Only 3 vanishing points have an orthocentre.
-  function usesOrthocenter(count) {
-    return count === 3 && state.centerMode === 'orthocenter';
-  }
-
-  // The camera from 1, 2 or 3 vanishing points, or { error }. With the center
-  // of vision set (canvas or manual), VP 1 and VP 2 give the camera and VP 3
-  // follows.
+  // The camera from 1, 2 or 3 vanishing points, or { error }. 3: the
+  // center of vision is their orthocentre, whatever the mode.
   function solvedMatch(source) {
     var points = source.points;
     var centerOfVision;
     var camera;
-    if (usesOrthocenter(source.count)) {
+    if (source.count === 3) {
       centerOfVision = solve.matchCenterOfVision(points);
       return centerOfVision.error ? centerOfVision :
         solve.matchCamera(points, centerOfVision, state.canvasUnit);
     }
     if (source.count > 1) {
-      return solve.matchTwoPoints(points, centerGuess(), state.canvasUnit);
+      return solve.matchTwoPoints(points, centerGuess(source.center), state.canvasUnit);
     }
 
     camera = coreCamera();
-    camera.centerOfVision = centerGuess();
+    camera.centerOfVision = centerGuess(source.center);
 
     return solve.matchOnePoint(points.left, camera, state.canvasUnit);
   }
@@ -487,16 +500,13 @@
   }
 
   // The guides read and solved: { states, message, solved }. A state per
-  // vanishing point: 'ok', 'lost', 'parallel', 'wrong' (they fit no camera
-  // together) or 'unused' (VP 3 while the center of vision is set).
+  // vanishing point: 'ok', 'lost', 'parallel' or 'wrong' (they fit no
+  // camera together).
   function solveGuides(guides) {
     var read = readGuides(guides);
     var states = read.states;
     var sideIndex;
     var solved;
-    if (read.count === 3 && !usesOrthocenter(3)) {
-      states[2] = 'unused';
-    }
     for (sideIndex = 0; sideIndex < states.length; sideIndex++) {
       if (ERRORS[states[sideIndex]]) {
         return { read: read, states: states, message: 'VP ' + (sideIndex + 1) + ': ' + ERRORS[states[sideIndex]] };
@@ -513,12 +523,16 @@
     return { read: read, states: states, message: '', solved: solved };
   }
 
-  function segmentLists(lines) {
+  // The guides path's sub paths: the lines, then the center point if any.
+  function segmentLists(lines, center) {
     var lists = [];
     var lineIndex;
     for (lineIndex = 0; lineIndex < lines.length; lineIndex++) {
       lists.push([[lines[lineIndex][0].x, lines[lineIndex][0].y],
         [lines[lineIndex][1].x, lines[lineIndex][1].y]]);
+    }
+    if (center) {
+      lists.push([[center.x, center.y]]);
     }
 
     return lists;
@@ -703,12 +717,27 @@
     }
   }
 
+  // Where a new manual center point goes: the one there was, else the
+  // panel's center of vision, else the canvas midpoint.
+  function seededCenter(kept) {
+    var center = state.camera.centerOfVision;
+    if (kept) {
+      return kept;
+    }
+
+    return center && isFinitePoint(center) ? center :
+      { x: state.canvas.width / 2, y: state.canvas.height / 2 };
+  }
+
   // New guides for count vanishing points in one "guides NVP [Gridz]" path,
   // replacing any other: the pairs kept from lines (a list of guide lines,
   // VP 1 first), the others seeded from the current grid (a default view
-  // where it cannot be). The preview is dropped: it was for the old guides.
-  function writeGuides(count, kept) {
+  // where it cannot be), then the manual center point when the mode needs
+  // it (keptCenter, or seeded). The preview is dropped: it was for the old
+  // guides.
+  function writeGuides(count, kept, keptCenter) {
     var lines = seededLines(count);
+    var center = needsCenterPoint(count) ? seededCenter(keptCenter) : null;
     var lineIndex;
     for (lineIndex = 0; lineIndex < kept.length && lineIndex < lines.length; lineIndex++) {
       if (kept[lineIndex]) {
@@ -717,7 +746,7 @@
     }
     photoshop.inHistoryStep(STEPS.guides, function () {
       removeMatchPaths();
-      drawLines(PATH_NAMES['guides' + count], segmentLists(lines));
+      drawLines(PATH_NAMES['guides' + count], segmentLists(lines, center));
     });
     state.guidesSignature = '';
     state.matchView = 'guides';
@@ -742,9 +771,27 @@
     return lines;
   }
 
+  // The manual center point there is, or null.
+  function currentCenter() {
+    var guides = guidesPath();
+
+    return guides === null ? null : centerPointIn(allSubPaths(guides.name), guides.count);
+  }
+
   function setCenterMode(mode) {
     if (CENTER_MODES[mode]) {
       state.centerMode = mode;
+    }
+  }
+
+  // The panel's center of vision choice: Manual adds the point to the
+  // guides, another choice removes it (both one "Gridz: guides" step).
+  function setMatchCenter(mode) {
+    var guides = guidesPath();
+    setCenterMode(mode);
+    state.guidesSignature = '';
+    if (guides !== null && needsCenterPoint(guides.count) !== (currentCenter() !== null)) {
+      writeGuides(guides.count, currentLines(), currentCenter());
     }
   }
 
@@ -756,8 +803,9 @@
     state.matchView = 'guides';
     // Solved again on the next preview: the panel's values may have changed.
     state.guidesSignature = '';
-    if (guides === null || guides.count !== count) {
-      writeGuides(count, currentLines());
+    if (guides === null || guides.count !== count ||
+      needsCenterPoint(count) !== (currentCenter() !== null)) {
+      writeGuides(count, currentLines(), currentCenter());
       return;
     }
 
@@ -775,7 +823,7 @@
 
     lines[2 * index] = undefined;
     lines[2 * index + 1] = undefined;
-    writeGuides(guides.count, lines);
+    writeGuides(guides.count, lines, currentCenter());
   }
 
   // Preview button: the preview path shown ('preview') or the guides again
@@ -910,7 +958,8 @@
     applySolvedCamera(result.solved);
     sendCamera();
     photoshop.inHistoryStep(STEPS.match, function () {
-      drawLines(guides.name, segmentLists(result.read.lines));
+      drawLines(guides.name, segmentLists(result.read.lines,
+        needsCenterPoint(guides.count) ? result.read.center : null));
       photoshop.removePathIfAny(PATH_NAMES.preview);
       construct();
     }, STEPS.matchPreview, mark);
@@ -1038,6 +1087,7 @@
   api.reframe = reframe;
   api.perspectiveMatch = perspectiveMatch;
   api.showGuides = showGuides;
+  api.setMatchCenter = setMatchCenter;
   api.resetGuide = resetGuide;
   api.showMatchPath = showMatchPath;
   api.hideGuides = hideGuides;
