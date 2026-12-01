@@ -251,7 +251,9 @@ async function checkGuides(createHost) {
     end.anchor = [end.anchor[0] + 6, end.anchor[1] - 9];
     assert.notStrictEqual(await live(), '', 'a moved guide is previewed');
     await host.run(`Gridz.perspectiveMatch('${modeByCount[count]}')`);
-    assert.deepStrictEqual(history(), ['Open', 'Gridz: guides', 'Gridz: match'], `${count} VP history`);
+    if (history) {
+      assert.deepStrictEqual(history(), ['Open', 'Gridz: guides', 'Gridz: match'], `${count} VP history`);
+    }
     assert.strictEqual(guidesOf(app, count).subPathItems.length, 2 * count, 'Match keeps the guide lines');
     assert.ok(!hasPath(app, 'preview [Gridz]'), 'Match deletes the preview');
     assert.ok(!host.recorded.events.some((event) => event.type === 'alert'), `${count} VP: no alert`);
@@ -378,6 +380,9 @@ async function checkDensity(createHost) {
   console.log('golden: density kept even, between 32 and 192');
 }
 
+// History checks: only for a host with history steps (not Krita).
+const HISTORY_CHECKS = [checkScrubHistory, checkLiveFold];
+
 // Every check against one host (hosts.js). isRecording: rewrite expected.json
 // from this host's answers instead (CEP only, when a change is intended).
 async function runGolden(createHost, { isRecording = false } = {}) {
@@ -392,8 +397,13 @@ async function runGolden(createHost, { isRecording = false } = {}) {
   assert.deepStrictEqual(actual, expected);
   console.log(`golden: ${actual.length} scenarios match`);
   await checkDrafts(expected, createHost);
+  const hasHistory = createHost({ width: 1, height: 1 }).hasHistory !== false;
   for (const check of [checkReframe, checkUndoneRedraw, checkScrubHistory, checkGuides,
     checkGuideEdits, checkLiveFold, checkDensity]) {
+    if (!hasHistory && HISTORY_CHECKS.includes(check)) {
+      console.log(`golden: ${check.name} skipped (no history steps on this host)`);
+      continue;
+    }
     await check(createHost);
   }
 }
