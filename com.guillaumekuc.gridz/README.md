@@ -89,7 +89,7 @@ The extension generates perspective grids using mathematical calculations based 
 
 #### Method 2: Perspective Match (Persp. Match Tab)
 - **Guides** are the only input: opening the tab shows them (seeded from the grid, or kept from last time) in one "guides 3VP [Gridz]" path (or 2VP, 1VP), two lines per vanishing point, Left, Right, Vertical (VP 1, VP 2, VP 3) in that order, dragged with Direct Selection
-- **Number of vanishing points** 1, 2 or 3: rows past it hidden, the pairs already there kept; each row shows ✓ or a red "⚠ Invalid" (its lines are lost or parallel: no point) and resets its pair; the status line below says why ("⚠ Invalid · …"), also when the points fit no camera together
+- **Number of vanishing points** 1, 2 or 3: rows past it hidden, the pairs already there kept; each row shows ✓ or a red "⚠ Invalid" (its lines are lost or parallel: no point) and resets its pair; the status line below says why ("⚠ Invalid · …"), also when the points fit no camera together; no tips there, the tooltips hold them
 - **Center of vision**: Orthocenter (the only choice with 3 VPs: a set center would over-determine the camera), Midpoint (canvas center, the default for 1 and 2) or Manual (1 or 2: a lone point added to the guides path, dragged with Direct Selection like the guides)
 - Each guide move re-solves the grid (polled every 400 ms) into a "preview [Gridz]" path and the fields; **Preview** shows that path, then **Guides** the guides again
 - **Preview** on its own line, then **Validate** (✓) and **Cancel** (✕) side by side: Validate draws the grid, keeps the guides (hidden) for later edits, deletes the preview (greyed out until the guides solve); Cancel deletes guides and preview and goes back to Settings

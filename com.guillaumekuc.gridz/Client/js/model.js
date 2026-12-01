@@ -18,8 +18,6 @@ GridzPanel.model = (function () {
   const LOCK_NAMES = ['cvxLock', 'cvyLock', 'fovLock', 'rxLock', 'ryLock', 'rzLock'];
   const FOV_AXIS_BY_CLASS = { a: 'h', b: 'v', c: 'k' };
   const MATCH_POLL_MS = 400;
-  const GUIDES_HINT = 'Drag the guide ends with Direct Selection: each pair toward its vanishing point.';
-  const MANUAL_HINT = 'Drag the lone point of the guides: it is the center of vision.';
   // What each vanishing point row says, by the host's state for it: only
   // whether its guides give a point (the status line says why not).
   const INVALID_TEXT = '\u26a0 Invalid';
@@ -621,6 +619,7 @@ GridzPanel.model = (function () {
   }
 
   // The status line: the problem first, in the alert colours, then the note.
+  // No tips here: the tooltips hold them.
   function showMatchStatus(text, problem) {
     const status = element('#matchStatus');
     status.textContent = '';
@@ -762,7 +761,7 @@ GridzPanel.model = (function () {
     storedVisibilityState = element('#visibility').classList.contains('active');
     element('#visibility').classList.add('active');
     syncVars();
-    showMatchStatus(GUIDES_HINT);
+    showMatchStatus('');
     showGuides();
   }
 
@@ -811,7 +810,7 @@ GridzPanel.model = (function () {
 
     centerMode = option.value;
     showMatchChoices();
-    showMatchStatus(centerMode === 'manual' ? MANUAL_HINT : GUIDES_HINT);
+    showMatchStatus('');
     evalHost("Gridz.setMatchCenter('" + centerMode + "')", pollGuides);
   }
 
