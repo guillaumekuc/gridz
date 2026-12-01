@@ -22,7 +22,7 @@ Changes to the Photoshop CEP panel (`com.guillaumekuc.gridz`, host script and `c
 - History: the previews and guide drags since the tab opened fold into one "Gridz: match" step; picking a non-path tool ends the fold (`7d4666f`).
 
 ### Settings tab
-- **Subdivisions** is a number field again, typed or scrubbed like the others (even, 32 to 128), 64 by default instead of 72.
+- **Subdivisions** is a number field again, typed or scrubbed like the others (even, 32 to 192), 64 by default instead of 72.
 - Density renamed **Subdivisions** in the panel (label and lock tooltip).
 - **Density** is a lockable slider in Settings, 24 to 180 rays per vanishing point (even), previewed while sliding, kept between sessions; the density menu entries are gone (`ef68eb0`, `75e8eee`).
 - **Drag grab** (round button in the theme's colours, under test): press and drag; sideways turns Y, up and down turns X, Shift finer, locked fields kept, live drafts, one history step at release (`a8df51a`). The **ring** around it rolls: drag around it, rz turns with the mouse (`c84185b`). The old Grab button is hidden meanwhile (`0d5a8e4`). Maths: `docs/06-grab-drag.md`.
