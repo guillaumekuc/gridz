@@ -44,6 +44,10 @@ GridzPanel.model = (function () {
   const FULL_REDRAW = 'Gridz.update()';
   const DRAFT_REDRAW = 'Gridz.draft()';
   const DENSITY_DRAFT = 'Gridz.draftDensity()';
+  // Idle time left to Photoshop between two coalesced drafts: sent back to
+  // back, they keep it busy and it repaints the canvas only once the mouse
+  // stops, so no preview shows while the mouse keeps moving.
+  const DRAFT_GAP_MS = 50;
   // The density is the panel's, for every document: kept between sessions.
   const DENSITY_KEY = 'gridz.density';
   // The manifest's Extension Id (this CSInterface.js has no getExtensionID).
@@ -522,8 +526,9 @@ GridzPanel.model = (function () {
   }
 
   // One redraw in flight at a time: requests made meanwhile are coalesced
-  // into one, sent with the latest panel values when the host answers. A
-  // full redraw is never replaced by a draft.
+  // into one, sent with the latest panel values when the host answers (a
+  // draft after DRAFT_GAP_MS, so Photoshop shows the previous one). A full
+  // redraw is never replaced by a draft.
   function redraw(hostCall) {
     if (isRedrawing) {
       if (pendingRedraw !== FULL_REDRAW) {
@@ -535,14 +540,19 @@ GridzPanel.model = (function () {
     isRedrawing = true;
     syncVars();
     evalHost(hostCall, () => {
-      const next = pendingRedraw;
-      isRedrawing = false;
-      pendingRedraw = null;
-      if (next) {
-        redraw(next);
-      }
+      const isDraft = hostCall !== FULL_REDRAW;
+      window.setTimeout(sendPending, isDraft && pendingRedraw !== FULL_REDRAW ? DRAFT_GAP_MS : 0);
     });
     element('#visibility').classList.remove('active');
+  }
+
+  function sendPending() {
+    const next = pendingRedraw;
+    isRedrawing = false;
+    pendingRedraw = null;
+    if (next) {
+      redraw(next);
+    }
   }
 
   function update() {
