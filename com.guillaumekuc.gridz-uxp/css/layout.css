@@ -407,6 +407,11 @@ select.dropdown {
   border-color : #1b6acc !important;
 }
 
+/* Spans get the panel's background in UXP: the field's instead */
+.dropText {
+  background-color : inherit;
+}
+
 .dropChevron {
   width : 8px;
   height : 5px;
