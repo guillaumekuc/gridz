@@ -15,10 +15,20 @@
     "check": "npm run check:build && npm test && npm run check:style",
     "hooks": "git config core.hooksPath hooks",
     "test:panel-uxp": "node test/panel-uxp/smoke.js",
+    "test:photoshop-uxp": "node test/photoshop-uxp/run.js",
+    "uxp:load": "node test/photoshop-uxp/run.js --watch",
+    "uxp:devtools": "uxp-cli open-devtools --plugin-path com.guillaumekuc.gridz-uxp",
     "test:krita": "node test/krita/run.js"
   },
   "devDependencies": {
+    "@adobe-uxp-types/photoshop": "^0.1.8",
+    "@adobe-uxp-types/uxp": "^0.1.4",
+    "@bubblydoo/uxp-cli": "^0.0.14",
+    "@bubblydoo/uxp-devtools-common": "^0.0.13",
     "eslint": "^9.39.5",
     "globals": "^17.14.0"
+  },
+  "dependencies": {
+    "@bubblydoo/uxp-toolkit": "^0.0.22"
   }
 }
