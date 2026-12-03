@@ -20,6 +20,7 @@ com.guillaumekuc.gridz-uxp/
     bridge.js        queues panel calls, one core.executeAsModal each
     gridz.js         the facade (fork of Host/gridz.jsx), async
     photoshop.js     the UXP adapter (fork of Host/photoshop.jsx)
+    gridImage.js     the grid's rays as RGBA pixels, for the image layer
     events.js        the 5 host events (varArray, canvasArray, gridExists, docId, grabExit)
     core.js          built from core/ by `npm run build` (never edit)
 ```
@@ -117,10 +118,19 @@ The panel is under Plugins > Gridz. The UXP Developer Tool (Add Plugin >
 Scripting it over CDP: UXP has no default execution context, so
 `Runtime.evaluate` needs the `contextId` from `executionContextCreated`.
 
+## The grid as an image layer (UXP only)
+
+With `require('photoshop').imaging` (Photoshop 24.4+), each grid draw also
+writes the rays as pixels (`host/gridImage.js`, 1px anti-aliased) into a
+locked layer "Gridz grid" on top of the stack, and hides the path: the
+layer is the visualizer, the path stays underneath for Grab, Persp. Match
+and Print. Hide/Show and Delete act on the layer. RGB documents only;
+without `imaging` (Photoshop 24.2 here: not even `imaging_beta`, which was
+prerelease-only) or in another mode, the grid is the path as before.
+
 ## Not in the port yet
 
-- The grid as an Imaging API layer and curvature: wait for Photoshop 24.4+
-  (`imaging` module); 24.2 only has `imaging_beta`.
+- Curvature.
 - Spectrum widgets: the CEP look for now.
 
 ## Unverified until the live check
@@ -130,4 +140,7 @@ and history select, `hostControl.suspendHistory` with a history revert first,
 `createLayerGroup` / `layer.move` in Print, `app.preferences.unitsAndRulers`
 (skipped when absent), `uxpShowModal`, real (not synthetic) mouse and
 keyboard events on the number fields (`keypress` filter, Enter), plugin `id` (a Developer
-Console id is needed for the marketplace).
+Console id is needed for the marketplace). The whole image layer
+(`createImageDataFromBuffer`, `putPixels` into a layer locked again after,
+`createLayer` and `move` to the top, `allLocked`, `colorProfileName`) and its
+speed: a full-canvas buffer per draw, drafts included (192 MB at 8K).

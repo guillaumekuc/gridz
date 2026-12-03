@@ -5,6 +5,8 @@
 // photoshopModule: require('photoshop'), or a stub in the tests.
 // events: the emitter the panel listens to (events.js).
 
+const { rasterize } = require('./gridImage.js');
+
 const GRID_NAME = 'Gridz';
 const PATH_NAMES = {
   grid: GRID_NAME,
@@ -35,6 +37,9 @@ const DIRECTION_LENGTH = 100;
 const DIRECTION_EPSILON = 1e-3;
 const PRINTED_NUMBER = /Gridz (\d+) /g;
 const SYNC = { synchronousExecution: true };
+// The grid shown as pixels (Imaging API): a locked layer on top, the path
+// kept underneath for Grab, Persp. Match and Print.
+const IMAGE_LAYER_NAME = `${GRID_NAME} grid`;
 
 function signOf(value) {
   return value > 0 ? 1 : -1;
@@ -141,6 +146,9 @@ function shapeFromPathDescriptors(strokeWidth) {
 
 function createPhotoshop(photoshopModule, events) {
   const { app, action, constants } = photoshopModule;
+  // Photoshop 24.4+ (24.2 had it in prerelease builds only): without it the
+  // grid is the path alone.
+  const imaging = photoshopModule.imaging || null;
   let executionContext = null;
   // The history state Gridz added last: its name, document and the state
   // count right after it, to tell whether it is still the newest one.
@@ -377,6 +385,75 @@ function createPhotoshop(photoshopModule, events) {
     return scan;
   }
 
+  // RGB documents only: the buffer is RGBA.
+  function canDrawImage() {
+    return Boolean(imaging) && hasDocument() &&
+      app.activeDocument.mode === constants.DocumentMode.RGB;
+  }
+
+  function findImageLayer() {
+    if (!hasDocument()) {
+      return undefined;
+    }
+
+    return allLayers(app.activeDocument.layers, []).find((layer) => layer.name === IMAGE_LAYER_NAME);
+  }
+
+  // Made on top of the stack; the user's selected layers stay selected.
+  async function createImageLayer(document) {
+    const selected = document.activeLayers.slice();
+    const layer = await document.createLayer({ name: IMAGE_LAYER_NAME });
+    if (document.layers[0] !== layer) {
+      layer.move(document.layers[0], constants.ElementPlacement.PLACEBEFORE);
+    }
+    layer.selected = false;
+    selected.forEach((previous) => {
+      previous.selected = true;
+    });
+
+    return layer;
+  }
+
+  // The grid's rays (pointLists, see gridImage.js) as pixels in the image
+  // layer (made if missing), in place of what it held. Unlocked for the
+  // write, locked again after.
+  async function drawImage(pointLists, size) {
+    const pixels = rasterize(pointLists, size.width, size.height);
+    const document = app.activeDocument;
+    const layer = findImageLayer() || await createImageLayer(document);
+    layer.allLocked = false;
+    const options = { width: size.width, height: size.height, components: 4, colorSpace: 'RGB' };
+    if (document.colorProfileName) {
+      options.colorProfile = document.colorProfileName;
+    }
+    const imageData = await imaging.createImageDataFromBuffer(pixels, options);
+    try {
+      await imaging.putPixels({ layerID: layer.id, imageData, replace: true });
+    } finally {
+      imageData.dispose();
+      layer.allLocked = true;
+    }
+  }
+
+  function hasImage() {
+    return findImageLayer() !== undefined;
+  }
+
+  function setImageVisible(isVisible) {
+    const layer = findImageLayer();
+    if (layer) {
+      layer.visible = isVisible;
+    }
+  }
+
+  function removeImageIfAny() {
+    const layer = findImageLayer();
+    if (layer) {
+      layer.allLocked = false;
+      layer.delete();
+    }
+  }
+
   // The grid as a faint shape layer, named after its rotations, inside the
   // group of its camera (groupName).
   async function printGrid(rotationLabel, groupName) {
@@ -531,6 +608,11 @@ function createPhotoshop(photoshopModule, events) {
     currentTool,
     selectTool,
     printGrid,
+    canDrawImage,
+    drawImage,
+    hasImage,
+    setImageVisible,
+    removeImageIfAny,
     alertUser,
   };
 }

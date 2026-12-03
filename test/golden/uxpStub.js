@@ -10,7 +10,8 @@ const constants = {
   ResampleMethod: { NONE: 'none' },
   RulerUnits: { PIXELS: 'pixels' },
   LayerKind: { GROUP: 'group', NORMAL: 'pixel' },
-  ElementPlacement: { PLACEINSIDE: 'placeInside' },
+  ElementPlacement: { PLACEINSIDE: 'placeInside', PLACEBEFORE: 'placeBefore' },
+  DocumentMode: { RGB: 'RGBColorMode' },
 };
 
 function toAnchors(subPath) {

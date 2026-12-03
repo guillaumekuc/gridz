@@ -145,12 +145,10 @@ function createGridz(core, photoshop) {
     return [rayStrategy(points.top), rayStrategy(points.left), rayStrategy(points.right)];
   }
 
-  // The grid path: the four handles (center of vision, left, top, right; the panel and
-  // Grab read them back), then the top, left and right rays.
-  function gridPointLists() {
-    let points = vanishingPoints();
+  // The top, left and right rays.
+  function rayPointLists(points) {
     let strategies = rayStrategies(points);
-    let lists = photoshop.handleLists(points);
+    let lists = [];
     let strategyIndex;
     for (strategyIndex = 0; strategyIndex < strategies.length; strategyIndex++) {
       lists = lists.concat(
@@ -165,12 +163,25 @@ function createGridz(core, photoshop) {
   // document, and without it only the four handles are drawn. A grid already
   // there is replaced: a second "Gridz" path would make Photoshop ask for a
   // new name.
+  // The grid path holds the four handles (center of vision, left, top,
+  // right; the panel and Grab read them back), then the rays. With the
+  // Imaging API the rays are also drawn as pixels in a locked layer, and
+  // that layer is what shows: the path stays underneath, hidden.
   async function construct() {
+    let points;
+    let rayLists;
     state.canvas = photoshop.canvasSize();
     photoshop.removePathIfAny(PATH_NAMES.grid);
     await photoshop.withPixelUnits(async function () {
-      photoshop.drawPath(PATH_NAMES.grid, gridPointLists());
+      points = vanishingPoints();
+      rayLists = rayPointLists(points);
+      photoshop.drawPath(PATH_NAMES.grid, photoshop.handleLists(points).concat(rayLists));
     });
+    if (!photoshop.canDrawImage()) {
+      return;
+    }
+    await photoshop.drawImage(rayLists, state.canvas);
+    photoshop.deselectPath(PATH_NAMES.grid);
   }
 
   const STEPS = {
@@ -588,7 +599,7 @@ function createGridz(core, photoshop) {
     let kept = state.rayCount;
     state.rayCount = rayCount;
     try {
-      return gridPointLists().slice(4);
+      return rayPointLists(vanishingPoints());
     } finally {
       state.rayCount = kept;
     }
@@ -1171,6 +1182,7 @@ function createGridz(core, photoshop) {
 
   function deleteGrid() {
     photoshop.removePath(PATH_NAMES.grid);
+    photoshop.removeImageIfAny();
   }
 
   // Grids of one camera share a group: "Perspective [cvx, cvy, fov, axis]".
@@ -1188,11 +1200,18 @@ function createGridz(core, photoshop) {
     perspectiveGroupName());
   }
 
+  // The image layer when there is one (its path stays hidden), else the path.
   function hideGrid() {
     photoshop.deselectPath(PATH_NAMES.grid);
+    photoshop.setImageVisible(false);
   }
 
   function revealGrid() {
+    if (photoshop.hasImage()) {
+      photoshop.setImageVisible(true);
+      return;
+    }
+
     photoshop.selectPath(PATH_NAMES.grid);
   }
 
