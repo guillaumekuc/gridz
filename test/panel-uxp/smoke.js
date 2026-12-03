@@ -264,6 +264,44 @@ async function checkTooltipModes(session) {
   assert.strictEqual(back, 'flip', 'the mode button cycles back to flip');
 }
 
+// Types a value in a field as the user does: the input's blur reads it and fires.
+async function typeValue(session, selector, value) {
+  await evaluate(session, `(() => {
+    const field = document.querySelector('${selector}');
+    field.value = '${value}';
+    field.dispatchEvent(new Event('blur'));
+  })()`);
+  await wait(SETTLE_MS);
+}
+
+const READ_CURVATURE = `(() => {
+  const grid = require('photoshop').app.activeDocument.pathItems.find((item) => item.name === 'Gridz');
+  return {
+    fovMax: String(document.querySelector('#fov').max),
+    fov: document.querySelector('#fov').value,
+    isMatchOff: document.querySelector('#perspMatchBtn').disabled,
+    lensPoints: grid.subPathItems[4].pathPoints.length,
+  };
+})()`;
+
+// Curvature 60 % (k 0.4): the grid is redrawn curved (a lens sub path of
+// one point), the field of vision may pass 180°, Persp. Match is off. Back
+// to 0 %: the field of vision comes back under 180°, Persp. Match on.
+async function checkCurvature(session) {
+  await typeValue(session, '#curvature', '60');
+  await typeValue(session, '#fov', '220');
+  const curved = await evaluate(session, READ_CURVATURE);
+  assert.deepStrictEqual(curved, { fovMax: '359', fov: '220°', isMatchOff: true, lensPoints: 1 },
+    'curvature 60 %: curved grid, FoV past 180°, Persp. Match off');
+  await screenshot(session, 'settings-curved');
+  await typeValue(session, '#curvature', '0');
+  const straight = await evaluate(session, READ_CURVATURE);
+  assert.deepStrictEqual([straight.fovMax, straight.fov, straight.isMatchOff], ['180', '180°', false],
+    'curvature 0 %: FoV back within 180°, Persp. Match on');
+  assert.ok(straight.lensPoints > 1, 'curvature 0 %: a straight grid again, no lens');
+  await typeValue(session, '#fov', '90');
+}
+
 async function checkPanel(session) {
   await session.send('Runtime.enable');
   await session.send('Page.enable');
@@ -289,6 +327,7 @@ async function checkPanel(session) {
   assert.ok(!panel.isGenerateShown && panel.isPrintShown, 'the grid buttons show');
   await screenshot(session, 'settings-grid');
   await checkScrub(session);
+  await checkCurvature(session);
 
   await evaluate(session, "document.querySelector('#perspMatchBtn').click()");
   await wait(SETTLE_MS);
@@ -310,7 +349,7 @@ async function main() {
     const session = await connect((await pageTarget()).webSocketDebuggerUrl);
     const panel = await checkPanel(session);
     session.close();
-    console.log(`panel-uxp: loads, Generate, Persp. Match at ${PANEL_SIZE.width} px, fields aligned at x=${panel.fieldsLeft}, scrub and type, tooltip layer, flip/title/footer modes; screenshots in test/panel-uxp/out`);
+    console.log(`panel-uxp: loads, Generate, Persp. Match at ${PANEL_SIZE.width} px, fields aligned at x=${panel.fieldsLeft}, scrub and type, curvature, tooltip layer, flip/title/footer modes; screenshots in test/panel-uxp/out`);
   } finally {
     chrome.kill();
   }
