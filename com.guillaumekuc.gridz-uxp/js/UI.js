@@ -10,22 +10,6 @@ GridzPanel.ui = (function () {
   const VP_ROW_COUNT = 3;
   // The rows in the guides' order: the left, right and vertical families.
   const VP_NAMES = ['Left', 'Right', 'Vertical'];
-  // Tooltip holders, and those whose arrow is on a side (the others have it
-  // under the text).
-  const TOOLTIP_HOLDERS = '.tooltip, .ltooltip, .tltooltip, .rtooltip, .brtooltip, .trtooltip';
-  const SIDE_ARROW_HOLDERS = '.ltooltip, .rtooltip, .brtooltip';
-  const TOOLTIP_MARGIN_PX = 4;
-  // Arrow triangles (css/layout.css .tipArrow), by the side they point to.
-  // Each starts with a 1px band laid over the tooltip's edge: placed right
-  // at the edge, UXP's rounding left a 1px gap between arrow and tooltip.
-  const ARROWS = {
-    down: '<svg class="tipArrow down" viewBox="0 0 10 6"><path d="M0 0 H10 V1 L5 6 L0 1 Z"/></svg>',
-    left: '<svg class="tipArrow left" viewBox="0 0 6 10"><path d="M6 0 V10 H5 L0 5 L5 0 Z"/></svg>',
-    right: '<svg class="tipArrow right" viewBox="0 0 6 10"><path d="M0 0 H1 L6 5 L1 10 H0 Z"/></svg>',
-  };
-  // UXP lays a tooltip out a moment after it is shown: measured sooner, it
-  // is an empty box at 0, 0.
-  const LAYOUT_DELAY_MS = 30;
   let isMouseDown = false;
 
   function toggleClass(item, className) {
@@ -180,73 +164,6 @@ GridzPanel.ui = (function () {
     document.querySelector('#vpRows').innerHTML = rows;
   }
 
-  // How far to move a box so it fits in [margin, size - margin] (left edge
-  // first when it is too big).
-  function shiftInside(start, end, size) {
-    if (start < TOOLTIP_MARGIN_PX || end - start > size - 2 * TOOLTIP_MARGIN_PX) {
-      return TOOLTIP_MARGIN_PX - start;
-    }
-    if (end > size - TOOLTIP_MARGIN_PX) {
-      return size - TOOLTIP_MARGIN_PX - end;
-    }
-
-    return 0;
-  }
-
-  // The panel window clips what goes past it: on hover, the tooltip is moved
-  // back inside. The arrow slides back along its edge to keep pointing at
-  // the button; moved across the arrow's direction, it would point at
-  // nothing, so it is hidden.
-  function fitTooltip(holder) {
-    const text = holder.querySelector('.tooltiptext');
-    if (!text) {
-      return;
-    }
-
-    text.style.setProperty('--tipX', '0px');
-    text.style.setProperty('--tipY', '0px');
-    text.classList.remove('noArrow');
-    const box = text.getBoundingClientRect();
-    const shiftX = shiftInside(box.left, box.right, document.documentElement.clientWidth);
-    const shiftY = shiftInside(box.top, box.bottom, document.documentElement.clientHeight);
-    const isSideArrow = holder.matches(SIDE_ARROW_HOLDERS);
-    text.style.setProperty('--tipX', shiftX + 'px');
-    text.style.setProperty('--tipY', shiftY + 'px');
-    text.style.setProperty('--arrowShiftX', isSideArrow ? '0px' : -shiftX + 'px');
-    text.style.setProperty('--arrowShiftY', isSideArrow ? -shiftY + 'px' : '0px');
-    if ((isSideArrow && shiftX) || (!isSideArrow && shiftY)) {
-      text.classList.add('noArrow');
-    }
-  }
-
-  function keepTooltipsInside() {
-    document.addEventListener('mouseover', (event) => {
-      const holder = event.target.closest && event.target.closest(TOOLTIP_HOLDERS);
-      if (holder && !holder.contains(event.relatedTarget)) {
-        setTimeout(() => fitTooltip(holder), LAYOUT_DELAY_MS);
-      }
-    });
-  }
-
-  // UXP draws the CSS border triangle (::after) as a square: each tooltip
-  // gets an SVG arrow on the side facing its holder.
-  function addArrows() {
-    document.querySelectorAll(TOOLTIP_HOLDERS).forEach((holder) => {
-      const text = holder.querySelector('.tooltiptext');
-      if (!text || text.querySelector('.tipArrow')) {
-        return;
-      }
-
-      let side = 'down';
-      if (holder.matches('.ltooltip')) {
-        side = 'right';
-      } else if (holder.matches('.rtooltip, .brtooltip')) {
-        side = 'left';
-      }
-      text.insertAdjacentHTML('beforeend', ARROWS[side]);
-    });
-  }
-
   function init() {
     // Theme: css/themes.css follows Photoshop's (prefers-color-scheme);
     // flyout menu: manifest.json and host.js.
@@ -257,8 +174,7 @@ GridzPanel.ui = (function () {
     listenToTabs();
     styleInputs();
     styleButtons();
-    addArrows();
-    keepTooltipsInside();
+    GridzPanel.tooltip.init();
     listenToSwitches();
     listenToLocks();
     listenToResets();

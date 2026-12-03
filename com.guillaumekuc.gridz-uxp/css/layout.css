@@ -254,24 +254,6 @@ input, select, .btn {
   display : none;
 }
 
-/* Tooltips: out of the layout until hovered (hidden ones still took room) */
-.tooltiptext {
-  display : none;
-}
-
-.tooltip:hover > .tooltiptext,
-.ltooltip:hover > .tooltiptext,
-.tltooltip:hover > .tooltiptext,
-.rtooltip:hover > .tooltiptext,
-.brtooltip:hover > .tooltiptext,
-.trtooltip:hover > .tooltiptext {
-  display : block;
-}
-
-.hideTooltip .tooltiptext {
-  display : none !important;
-}
-
 /* Drag grab ring: UXP places a flex child as if the box had no border, so
    the button sat in the ring's corner. The ring is a disc padded by 8px,
    the button on the panel's background in its middle. */
@@ -345,17 +327,40 @@ input.disabled + .numField {
   cursor : default;
 }
 
-/* Tooltips above everything, their arrow an inline SVG (UI.js addArrows):
-   UXP draws the CSS border triangle as a square. */
+/* Tooltips: one layer drawn last, on top of everything (js/tooltip.js).
+   The texts stay in their holders, never shown there. */
 .tooltiptext {
-  z-index : 100;
+  display : none !important;
 }
 
-.tooltiptext::after {
-  content : none;
+.tooltipLayer {
   display : none;
+  position : absolute;
+  z-index : 1000;
+  max-width : 100px;
+  padding : 5px;
+  border-radius : 6px;
+  background-color : #555;
+  color : #fff;
+  text-align : center;
 }
 
+.tooltipLayer * {
+  color : #fff;
+}
+
+.tooltipLayer.measuring {
+  display : block;
+  opacity : 0;
+}
+
+.tooltipLayer.shown {
+  display : block;
+  opacity : 1;
+}
+
+/* Arrows: inline SVG (UXP draws the CSS border triangle as a square),
+   placed along the edge by js/tooltip.js */
 .tipArrow {
   position : absolute;
   display : block;
@@ -365,29 +370,20 @@ input.disabled + .numField {
   fill : #555;
 }
 
-.tipArrow.down {
-  top : calc(100% - 1px);
+.tipArrow.down, .tipArrow.up {
   width : 10px;
   height : 6px;
-  transform : translate(var(--arrowShiftX, 0px), 0px);
 }
 
 .tipArrow.left, .tipArrow.right {
   width : 6px;
   height : 10px;
-  transform : translate(0px, var(--arrowShiftY, 0px));
 }
 
-.tooltip .tipArrow { left : 50%; margin-left : -5px; }
-.tltooltip .tipArrow { right : 7.5px; }
-.trtooltip .tipArrow { left : 25%; }
-.ltooltip .tipArrow { left : calc(100% - 1px); top : 50%; margin-top : -5px; }
-.rtooltip .tipArrow { right : calc(100% - 1px); top : 50%; margin-top : -5px; }
-.brtooltip .tipArrow { right : calc(100% - 1px); top : 10px; }
-
-.tooltiptext.noArrow .tipArrow {
-  display : none;
-}
+.tipArrow.down { top : calc(100% - 1px); }
+.tipArrow.up { bottom : calc(100% - 1px); }
+.tipArrow.right { left : calc(100% - 1px); }
+.tipArrow.left { right : calc(100% - 1px); }
 
 /* Dropdowns: a div (.dropField, js/dropdown.js) shown in place of each
    native select, which UXP draws above every tooltip; its menu is divs too. */
@@ -422,6 +418,10 @@ select.dropdown {
 
 .dropChevron path {
   fill : var(--uxp-host-text-color);
+}
+
+.pmField {
+  position : relative;
 }
 
 .dropMenu {

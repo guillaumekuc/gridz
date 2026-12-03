@@ -910,8 +910,7 @@ GridzPanel.model = (function () {
 
   function showGrabState(name) {
     element('#grabLabel').textContent = GRAB_STATES[name].label;
-    // Its first node only: the tooltip's SVG arrow follows it.
-    element('#grabTip').firstChild.nodeValue = GRAB_STATES[name].tip;
+    element('#grabTip').textContent = GRAB_STATES[name].tip;
   }
 
   // First click: every input locked, the four handles drawn as a pen path.
