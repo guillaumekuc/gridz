@@ -100,6 +100,8 @@ GridzPanel.host = (function () {
     uxp.entrypoints.setup({
       panels: {
         gridzPanel: {
+          // UXP 6 (Photoshop 24) rejects a panel without create or show.
+          show() {},
           invokeMenu(menuId) {
             if (menuId === 'more') {
               openUrl(MORE_PRODUCTS_URL);
