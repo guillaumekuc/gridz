@@ -15,6 +15,15 @@ GridzPanel.ui = (function () {
   const TOOLTIP_HOLDERS = '.tooltip, .ltooltip, .tltooltip, .rtooltip, .brtooltip, .trtooltip';
   const SIDE_ARROW_HOLDERS = '.ltooltip, .rtooltip, .brtooltip';
   const TOOLTIP_MARGIN_PX = 4;
+  // Arrow triangles (css/layout.css .tipArrow), by the side they point to.
+  const ARROWS = {
+    down: '<svg class="tipArrow down" viewBox="0 0 10 5"><path d="M0 0 L10 0 L5 5 Z"/></svg>',
+    left: '<svg class="tipArrow left" viewBox="0 0 5 10"><path d="M5 0 L5 10 L0 5 Z"/></svg>',
+    right: '<svg class="tipArrow right" viewBox="0 0 5 10"><path d="M0 0 L5 5 L0 10 Z"/></svg>',
+  };
+  // UXP lays a tooltip out a moment after it is shown: measured sooner, it
+  // is an empty box at 0, 0.
+  const LAYOUT_DELAY_MS = 30;
   let isMouseDown = false;
 
   function toggleClass(item, className) {
@@ -50,7 +59,7 @@ GridzPanel.ui = (function () {
     document.querySelectorAll('input').forEach((item) => {
       listenForHover(item);
       item.addEventListener('focus', () => item.classList.add('focus'));
-      item.addEventListener('focusout', () => item.classList.remove('focus'));
+      item.addEventListener('blur', () => item.classList.remove('focus'));
     });
   }
 
@@ -212,8 +221,27 @@ GridzPanel.ui = (function () {
     document.addEventListener('mouseover', (event) => {
       const holder = event.target.closest && event.target.closest(TOOLTIP_HOLDERS);
       if (holder && !holder.contains(event.relatedTarget)) {
-        fitTooltip(holder);
+        setTimeout(() => fitTooltip(holder), LAYOUT_DELAY_MS);
       }
+    });
+  }
+
+  // UXP draws the CSS border triangle (::after) as a square: each tooltip
+  // gets an SVG arrow on the side facing its holder.
+  function addArrows() {
+    document.querySelectorAll(TOOLTIP_HOLDERS).forEach((holder) => {
+      const text = holder.querySelector('.tooltiptext');
+      if (!text || text.querySelector('.tipArrow')) {
+        return;
+      }
+
+      let side = 'down';
+      if (holder.matches('.ltooltip')) {
+        side = 'right';
+      } else if (holder.matches('.rtooltip, .brtooltip')) {
+        side = 'left';
+      }
+      text.insertAdjacentHTML('beforeend', ARROWS[side]);
     });
   }
 
@@ -226,6 +254,7 @@ GridzPanel.ui = (function () {
     listenToTabs();
     styleInputs();
     styleButtons();
+    addArrows();
     keepTooltipsInside();
     listenToSwitches();
     listenToLocks();

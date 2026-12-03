@@ -50,6 +50,21 @@ its text; hidden (`visibility`) tooltips are `display: none` until hovered; a
 flex child is placed as if its parent had no border (the Drag ring uses
 padding); rows do not stretch without `width: 100%`.
 
+UXP 6.5 input and event traps, measured in Photoshop 24.2:
+
+- `<input>` is a native text field: it sits above every HTML element whatever
+  the `z-index` (tooltips went behind it), draws a rectangular frame of its own
+  and takes the mouse (a drag selects text: no scrub). Each number input is
+  shown as a `div.numField` that scrubs; a click swaps the input in to type
+  (`js/numInput.js`).
+- Only `focus` and `blur` fire, never `focusin` or `focusout`.
+- The CSS border triangle draws as a square: tooltip arrows are inline SVG
+  (`UI.js` `addArrows`). `calc()` and CSS variables in `transform` work.
+- An element shown a moment ago measures as an empty box at 0, 0: measure on
+  a timer (`fitTooltip`).
+- `classList` does not spread (`Array.from` gives empty names): use `className`.
+- Synthetic `MouseEvent`s carry no `clientX` or `button`.
+
 ## Tests
 
 - `npm test` runs the golden checks against **both** hosts (`test/golden/run.js`,
@@ -97,6 +112,6 @@ Scripting it over CDP: UXP has no default execution context, so
 APIs written from the docs, never run in Photoshop: `batchPlay` tool get/select
 and history select, `hostControl.suspendHistory` with a history revert first,
 `createLayerGroup` / `layer.move` in Print, `app.preferences.unitsAndRulers`
-(skipped when absent), `uxpShowModal`, tooltips'
-`::after` arrows and CSS variables in UXP's renderer, plugin `id` (a Developer
+(skipped when absent), `uxpShowModal`, real (not synthetic) mouse and
+keyboard events on the number fields (`keypress` filter, Enter), plugin `id` (a Developer
 Console id is needed for the marketplace).

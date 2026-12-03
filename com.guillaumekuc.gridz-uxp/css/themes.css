@@ -7,7 +7,7 @@
   	color : #e1e1e1;
   }
 
-  input, select {
+  input, select, .numField {
   	background-color:#292929 !important; 
   	border-color : #474747 !important;
   }
@@ -22,7 +22,7 @@
       border-color:#3e3e3e !important;
   }
 
-  input.disabled {
+  input.disabled, input.disabled + .numField {
   	background-color: #323232 !important;
   	color: #737373 !important;
   }
@@ -52,7 +52,7 @@
   	color : #f0f0f0;
   }
 
-  input, select {
+  input, select, .numField {
   	background-color:#454545 !important;
   	border-color : #666666 !important;
   }
@@ -67,7 +67,7 @@
       border-color:#636363 !important;
   }
 
-  input.disabled {
+  input.disabled, input.disabled + .numField {
   	background-color: #535353 !important;
   	color: #878787 !important;
   }
@@ -97,7 +97,7 @@
   	color : #0f0f0f;
   }
 
-  input, select {
+  input, select, .numField {
   	background-color:#d1d1d1 !important;
   	border-color : #949494 !important;
   }
@@ -112,7 +112,7 @@
       border-color:#707070 !important;
   }
 
-  input.disabled {
+  input.disabled, input.disabled + .numField {
   	background-color: #b8b8b8 !important;
   	color: #808080 !important;
   }
@@ -142,7 +142,7 @@
   	color : #292929;
   }
 
-  input, select {
+  input, select, .numField {
   	background-color:#fcfcfc !important;
   	border-color : #cccccc !important;
   }
@@ -157,7 +157,7 @@
       border-color:#a8a8a8 !important;
   }
 
-  input.disabled {
+  input.disabled, input.disabled + .numField {
   	background-color: #f0f0f0 !important;
   	color: #a8a8a8 !important;
   }

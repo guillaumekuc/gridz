@@ -142,9 +142,36 @@ const READ_PANEL = `(() => ({
     .map((item) => item.id || item.className).slice(0, 5),
   isGenerateShown: document.querySelector('#generate').offsetParent !== null,
   isPrintShown: document.querySelector('#print').offsetParent !== null,
+  // The div shown for each number input (js/numInput.js)
   fieldsLeft: ['#cvx', '#fov', '#rx', '#density'].map((selector) =>
-    Math.round(document.querySelector(selector).getBoundingClientRect().left)),
+    Math.round(document.querySelector(selector).numField.getBoundingClientRect().left)),
 }))()`;
+
+// Rotation X's field: dragged 20 px right it reads 20°; clicked without a
+// drag, its input shows for typing.
+async function checkScrub(session) {
+  const box = await evaluate(session, `(() => {
+    const box = document.querySelector('#rx').numField.getBoundingClientRect();
+    return { left: Math.round(box.left + box.width / 2), top: Math.round(box.top + box.height / 2) };
+  })()`);
+  const mouse = (type, left) => session.send('Input.dispatchMouseEvent',
+    { type, x: left, y: box.top, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+  await mouse('mousePressed', box.left);
+  await mouse('mouseMoved', box.left + 10);
+  await mouse('mouseMoved', box.left + 20);
+  await mouse('mouseReleased', box.left + 20);
+  await wait(SETTLE_MS);
+  const scrubbed = await evaluate(session, `[document.querySelector('#rx').value,
+    document.querySelector('#rx').numField.textContent]`);
+  assert.deepStrictEqual(scrubbed, ['20°', '20°'], 'dragging Rotation X scrubs it');
+  await mouse('mousePressed', box.left);
+  await mouse('mouseReleased', box.left);
+  await wait(SETTLE_MS);
+  const typing = await evaluate(session, `[document.querySelector('#rx').offsetParent !== null,
+    document.activeElement === document.querySelector('#rx')]`);
+  assert.deepStrictEqual(typing, [true, true], 'a click shows the input of Rotation X, focused');
+  await evaluate(session, "document.querySelector('#rx').blur()");
+}
 
 async function checkPanel(session) {
   await session.send('Runtime.enable');
@@ -170,6 +197,7 @@ async function checkPanel(session) {
   assert.ok(panel.paths.includes('Gridz'), 'Generate draws the grid');
   assert.ok(!panel.isGenerateShown && panel.isPrintShown, 'the grid buttons show');
   await screenshot(session, 'settings-grid');
+  await checkScrub(session);
 
   await evaluate(session, "document.querySelector('#perspMatchBtn').click()");
   await wait(SETTLE_MS);
@@ -189,7 +217,7 @@ async function main() {
     const session = await connect((await pageTarget()).webSocketDebuggerUrl);
     const panel = await checkPanel(session);
     session.close();
-    console.log(`panel-uxp: loads, Generate, Persp. Match at ${PANEL_SIZE.width} px, fields aligned at x=${panel.fieldsLeft}; screenshots in test/panel-uxp/out`);
+    console.log(`panel-uxp: loads, Generate, Persp. Match at ${PANEL_SIZE.width} px, fields aligned at x=${panel.fieldsLeft}, scrub and type; screenshots in test/panel-uxp/out`);
   } finally {
     chrome.kill();
   }
