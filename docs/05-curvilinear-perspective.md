@@ -1,6 +1,6 @@
 # 05 · Curvilinear perspective
 
-From Gridz's straight grid to a curved one that still turns with rx, ry, rz. Starts from [02](02-vanishing-points.md) (VPs at R·tan) and changes one step. Try it: [curved grid](interactive/curved-grid.html) (formulas in [`curved-math.js`](interactive/curved-math.js)). Not in the plugin yet; see [Porting to Gridz](#porting-to-gridz).
+From Gridz's straight grid to a curved one that still turns with rx, ry, rz. Starts from [02](02-vanishing-points.md) (VPs at R·tan) and changes one step. Try it: [curved grid](interactive/curved-grid.html) (formulas in [`curved-math.js`](interactive/curved-math.js)). In the UXP plugin (Curvature field); see [Porting to Gridz](#porting-to-gridz).
 
 ## Step by step in GeoGebra
 
@@ -91,7 +91,7 @@ He drew by eye, and to our knowledge left no construction to match. What the pag
 
 ## Porting to Gridz
 
-What changes in the plugin (`construct()`, `hostScript.jsx`):
+Done in the UXP plugin (2026-12-03, `feature/uxp-curvature`): `core/curves.js`, `com.guillaumekuc.gridz-uxp/host/curvedGrid.js`, the Curvature field; details in its `MIGRATION_NOTES.md`. CEP stays straight. Gridz already uses the real camera ([07](07-camera-model.md)), so the horizon moves off f with rx as here. What changed, as first planned:
 
 - **Rays become sampled curves.** One family = a pencil of planes around the axis a, each giving the half great circle cos t·a + sin t·m (t from 0 to 180°), flattened with g. `family()` spaces the planes at equal angles around a; Gridz today spaces rays at equal angles on the page around the VP. Both are fans, only the spacing differs.
 - **Photoshop paths**: stereographic lines are exact circles, so 4 Bézier arcs each (or ellipse subpaths); other k need a Bézier fit of the samples (a few per half circle).
