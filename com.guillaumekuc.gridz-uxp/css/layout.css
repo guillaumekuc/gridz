@@ -7,12 +7,13 @@
    c13. Labels wrap inside their column. Total 198 px: fits the 207 px
    minimum panel. */
 
+/* Only the page takes the panel's color: given to every element, it showed
+   behind a button's text when the button darkened on hover. */
 * {
-  background-color : var(--uxp-host-background-color);
   font-size : var(--uxp-host-font-size);
 }
 
-body {
+html, body {
   background-color : var(--uxp-host-background-color);
   color : var(--uxp-host-text-color);
 }
@@ -405,11 +406,6 @@ select.dropdown {
 
 .dropField:hover {
   border-color : #1b6acc !important;
-}
-
-/* Spans get the panel's background in UXP: the field's instead */
-.dropText {
-  background-color : inherit;
 }
 
 .dropChevron {
