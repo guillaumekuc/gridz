@@ -1,13 +1,13 @@
 // The UXP plugin loads modules (require), not ExtendScript includes: core/
 // is joined into com.guillaumekuc.gridz-uxp/host/core.js, a CommonJS module
-// exporting the `Gridz` namespace (geometry, rays, solve). Committed so the
+// exporting the `Gridz` namespace (geometry, rays, curves, solve). Committed so the
 // plugin folder loads as is. --check: fail when it differs from core/.
 const fileSystem = require('fs');
 const path = require('path');
 
 const WINDOWS_LINE_ENDING = /\r\n/g;
 const rootFolder = path.join(__dirname, '..');
-const coreFiles = ['geometry.js', 'rays.js', 'solve.js'].map((name) =>
+const coreFiles = ['geometry.js', 'rays.js', 'curves.js', 'solve.js'].map((name) =>
   path.join(rootFolder, 'core', name),
 );
 const builtFile = path.join(
