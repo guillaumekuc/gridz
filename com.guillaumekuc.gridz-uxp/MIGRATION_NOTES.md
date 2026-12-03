@@ -40,7 +40,7 @@ com.guillaumekuc.gridz-uxp/
 | `document.cookie` per document | `localStorage`, same `docId[key]` names |
 | `confirm()` | `<dialog>` with `uxpShowModal` |
 | theme from `getSkinInfo()` | `prefers-color-scheme` and `--uxp-host-*` CSS variables |
-| `PlayerDebugMode` + `.debug` | UXP Developer Tool |
+| `PlayerDebugMode` + `.debug` | UXP Developer Mode, `npm run uxp:load` (below) |
 
 ## Tests
 
@@ -51,12 +51,32 @@ com.guillaumekuc.gridz-uxp/
 - `npm run test:panel-uxp`: the panel, bridge and host together in headless
   Chrome at 207 px (`test/panel-uxp/smoke.js`). Chrome, not Photoshop's UXP
   renderer: UXP's own CSS limits show only in Photoshop.
+- `npm run test:photoshop-uxp`: live, in Photoshop (`test/photoshop-uxp/run.js`).
+  Loads the plugin folder, fails on any exception while loading or if
+  `GridzPanel.host` is unset, then unloads. Caught the UXP 6 panel entrypoint
+  rule that the Chrome smoke test missed.
 
 ## Loading it in Photoshop
 
-1. Install the **UXP Developer Tool** (Creative Cloud app > Apps > Developer tools).
-2. Photoshop open, UXP Developer Tool > Add Plugin > `com.guillaumekuc.gridz-uxp/manifest.json`.
-3. Load. The panel is under Plugins > Gridz. Debug opens its DevTools (console errors).
+From the command line, with [@bubblydoo/uxp-cli](https://github.com/bubblydoo/uxp-toolkit/tree/main/packages/uxp-cli)
+(no UXP Developer Tool needed):
+
+1. Developer Mode, once: Photoshop > Preferences > Plugins > Enable Developer
+   Mode, **and** the file `%CommonProgramFiles%\Adobe\UXP\Developer\settings.json`
+   (`C:\Program Files\Common Files\Adobe\UXP\Developer\settings.json`, admin) with
+   `{"developer": true}`. Not `C:\ProgramData`. Restart Photoshop after.
+   Without it: `No PS client found`.
+2. `pnpm install` (the native helper's build is allowed in `pnpm-workspace.yaml`).
+3. Photoshop open, then:
+   - `npm run uxp:load`: loads, streams the plugin's console and exceptions to the
+     terminal; Enter or Ctrl+C unloads. Run it again to reload after a change.
+   - `npm run uxp:devtools`: loads and opens Chrome DevTools on it (Chrome on PATH).
+
+The panel is under Plugins > Gridz. The UXP Developer Tool (Add Plugin >
+`manifest.json`, Load) works too.
+
+Scripting it over CDP: UXP has no default execution context, so
+`Runtime.evaluate` needs the `contextId` from `executionContextCreated`.
 
 ## Not in the port yet
 
