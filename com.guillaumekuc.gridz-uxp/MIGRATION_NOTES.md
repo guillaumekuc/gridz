@@ -41,6 +41,14 @@ com.guillaumekuc.gridz-uxp/
 | `confirm()` | `<dialog>` with `uxpShowModal` |
 | theme from `getSkinInfo()` | `prefers-color-scheme` and `--uxp-host-*` CSS variables |
 | `PlayerDebugMode` + `.debug` | UXP Developer Mode, `npm run uxp:load` (below) |
+| `<button>` styled by the CSS | `<div class="btn">`: UXP draws `<button>` as its own widget (`js/buttons.js` adds `disabled`) |
+| icon font (`@font-face`) | inline SVG from `icons/svg` (`js/icons.js`, `npm run build`): UXP loads no web fonts |
+
+UXP 6.5 layout traps, measured in Photoshop 24.2 (`css/layout.css`): inputs and
+buttons carry an 8px margin of their own; a native text field under 24px clips
+its text; hidden (`visibility`) tooltips are `display: none` until hovered; a
+flex child is placed as if its parent had no border (the Drag ring uses
+padding); rows do not stretch without `width: 100%`.
 
 ## Tests
 
@@ -89,6 +97,6 @@ Scripting it over CDP: UXP has no default execution context, so
 APIs written from the docs, never run in Photoshop: `batchPlay` tool get/select
 and history select, `hostControl.suspendHistory` with a history revert first,
 `createLayerGroup` / `layer.move` in Print, `app.preferences.unitsAndRulers`
-(skipped when absent), `uxpShowModal`, the icon font in UXP, tooltips'
+(skipped when absent), `uxpShowModal`, tooltips'
 `::after` arrows and CSS variables in UXP's renderer, plugin `id` (a Developer
 Console id is needed for the marketplace).
