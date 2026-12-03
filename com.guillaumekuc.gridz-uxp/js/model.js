@@ -37,7 +37,7 @@ GridzPanel.model = (function () {
     retry: { label: 'Done', tip: 'Two points moved: move only one, then Done.' },
   };
   // Host events carry comma-separated values in this order.
-  const CAMERA_FIELDS = ['cvx', 'cvy', 'fov', 'rx', 'ry', 'rz', 'axis', 'height', 'width'];
+  const CAMERA_FIELDS = ['cvx', 'cvy', 'fov', 'rx', 'ry', 'rz', 'axis', 'height', 'width', 'curvature'];
   const CANVAS_FIELDS = ['width', 'height'];
   const FULL_REDRAW = 'update';
   const DRAFT_REDRAW = 'draft';
@@ -183,7 +183,7 @@ GridzPanel.model = (function () {
       return;
     }
 
-    focalLength.mm = Math.round(filmFrameFor(fov.axis) / (2 * Math.tan(fov.rad / 2)));
+    focalLength.mm = Math.round(filmFrameFor(fov.axis) / (2 * GridzPanel.curvature.radial(fov.rad / 2)));
     element('#fLength').value = focalLength.mm + focalLength.unit;
   }
 
@@ -191,7 +191,7 @@ GridzPanel.model = (function () {
     debug('focal length to fov conversion');
     const value = element('#fLength').value;
     focalLength.mm = value === '∞' ? Infinity : parseInt(value);
-    fov.rad = 2 * Math.atan(filmFrameFor(fov.axis) / (2 * focalLength.mm));
+    fov.rad = 2 * GridzPanel.curvature.radialInverse(filmFrameFor(fov.axis) / (2 * focalLength.mm));
     fov.deg = Math.round(toDegrees(fov.rad));
     element('#fov').value = fov.deg + fov.unit;
   }
@@ -217,9 +217,10 @@ GridzPanel.model = (function () {
   // To change the grid, type a value.
   function fovAxisHandler() {
     const degrees = parseInt(element('#fov').value);
-    const radius = (1 / Math.tan((1 / 2) * toRadians(degrees))) * canvasUnitFor(fov.axis);
+    const curvature = GridzPanel.curvature;
+    const radius = canvasUnitFor(fov.axis) / curvature.radial((1 / 2) * toRadians(degrees));
     fov.axis = fovAxisFromButton();
-    fov.rad = 2 * Math.atan(canvasUnitFor(fov.axis) / radius) || Math.PI / 2;
+    fov.rad = 2 * curvature.radialInverse(canvasUnitFor(fov.axis) / radius) || Math.PI / 2;
     fov.deg = Math.round(toDegrees(fov.rad));
     element('#fov').value = fov.deg + fov.unit;
     fovToF();
@@ -276,6 +277,7 @@ GridzPanel.model = (function () {
       ryRad: rotation.y.rad,
       rzDeg: rotation.z.deg,
       rzRad: rotation.z.rad,
+      curvature: GridzPanel.curvature.percent(),
     };
     callHost('receiveVars', vars);
     debug('sent variables to hostScript');
@@ -331,6 +333,7 @@ GridzPanel.model = (function () {
     fov.axis = camera.axis;
     state.canvas.h = parseInt(camera.height);
     state.canvas.w = parseInt(camera.width);
+    GridzPanel.curvature.show(camera.curvature);
     showValues();
   }
 
@@ -462,6 +465,7 @@ GridzPanel.model = (function () {
     fov.rad = toRadians(fov.deg);
     fov.axis = 'h';
     setFovAxisButton('a');
+    GridzPanel.curvature.show(0);
     focalLength.mm = Math.round(filmFrameFor(fov.axis) / (2 * Math.tan(fov.rad / 2)));
     ['x', 'y', 'z'].forEach((axis) => {
       rotation[axis].deg = 0;
@@ -970,6 +974,7 @@ GridzPanel.model = (function () {
     document.querySelectorAll('.btn').forEach((item) => {
       item.disabled = false;
     });
+    GridzPanel.curvature.apply();
     callHost('revealGrid');
   }
 

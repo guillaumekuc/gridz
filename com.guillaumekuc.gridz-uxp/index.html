@@ -99,7 +99,7 @@ TAB #1 : SETTINGS
 				<div class="row">
 					<div class="label c12 resets" data-resets="fov">
 						<span class="trtooltip">Focal length
-							<span class="tooltiptext">35 mm equivalent: the canvas diagonal maps to the full-frame diagonal (43.3 mm), so the value is the same on every axis. Rectilinear lens. Double-click for a 90° field of vision.</span>
+							<span class="tooltiptext">35 mm equivalent: the canvas diagonal maps to the full-frame diagonal (43.3 mm), so the value is the same on every axis. Rectilinear lens; with curvature, the same focal distance. Double-click for a 90° field of vision.</span>
 						</span>
 					</div>
 					<div class="c3 tooltip">
@@ -122,6 +122,25 @@ TAB #1 : SETTINGS
 					</span>
 				</div>
 			</div>
+			<div class="c7"></div>
+		</div>
+
+		<div class="separator"></div>
+
+		<!-- CURVATURE -->
+		<div class="row">
+			<div class="label c12 resets" data-resets="curvature">
+				<span class="trtooltip">Curvature
+					<span class="tooltiptext">Bends the grid: 0 % straight lines, 50 % circles (stereographic), 100 % fisheye. From 50 %, the field of vision goes past 180°. Persp. Match needs 0 %. Double-click for 0 %.</span>
+				</span>
+			</div>
+			<div class="c3 tooltip">
+				<input type="text" id="curvature" class="numInput" min="0" max="100" value="0" unit=" %">
+				<span class="tooltiptext">Drag sideways or type, 0 to 100 %</span>
+			</div>
+			<div class="c4"></div>
+			<div class="c5"></div>
+			<div class="c6"></div>
 			<div class="c7"></div>
 		</div>
 
@@ -346,6 +365,7 @@ SCRIPTS
 	<script src="js/tooltip.js"></script>
 	<script src="js/UI.js"></script>
 	<script src="js/dragGrab.js"></script>
+	<script src="js/curvature.js"></script>
 	<script src="js/model.js"></script>
 	<script src="js/controller.js"></script>
 </body>

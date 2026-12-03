@@ -125,6 +125,13 @@ GridzPanel.numInput = (function () {
     item.value = even + item.unit;
   }
 
+  // Curvature: a whole percentage from 0 to 100, 0 when unreadable.
+  function interpretCurvature(item) {
+    const value = parseInt(item.value);
+    item.value = (isNaN(value) ? 0 : clampIntoRange(item, value)) + item.unit;
+    item.dispatchEvent(new Event('change'));
+  }
+
   // Strategy per input: how a typed value reads.
   const interpreters = {
     cvx: (item) => interpretCenterOfVision(item, GridzPanel.state.canvas.w, false),
@@ -135,10 +142,11 @@ GridzPanel.numInput = (function () {
     ry: interpretRotation,
     rz: interpretRotation,
     density: interpretDensity,
+    curvature: interpretCurvature,
   };
 
   function interpretValue(item) {
-    if (DIGITS_ONLY.test(item.value) && item.id !== 'density') {
+    if (DIGITS_ONLY.test(item.value) && item.id !== 'density' && item.id !== 'curvature') {
       item.value = parseInt(item.value) + item.unit;
     } else if (interpreters[item.id]) {
       interpreters[item.id](item);

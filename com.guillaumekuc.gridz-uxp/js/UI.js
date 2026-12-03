@@ -129,7 +129,7 @@ GridzPanel.ui = (function () {
     }
 
     input.value = (input.id === 'fov' ? DEFAULT_FOV_DEG : 0) + input.unit;
-    if (input.id === 'fov') {
+    if (input.id === 'fov' || input.id === 'curvature') {
       input.dispatchEvent(new Event('change'));
     }
   }
