@@ -15,6 +15,9 @@
     "check": "npm run check:build && npm test && npm run check:style",
     "hooks": "git config core.hooksPath hooks",
     "test:panel-uxp": "node test/panel-uxp/smoke.js",
+    "test:photoshop-uxp": "node test/photoshop-uxp/run.js",
+    "uxp:load": "node test/photoshop-uxp/run.js --watch",
+    "uxp:devtools": "uxp-cli open-devtools --plugin-path com.guillaumekuc.gridz-uxp",
     "test:krita": "node test/krita/run.js"
   },
   "devDependencies": {
