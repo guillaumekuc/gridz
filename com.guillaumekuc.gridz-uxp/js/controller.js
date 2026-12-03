@@ -18,6 +18,7 @@ var GridzPanel = GridzPanel || {};
   };
   // GridzPanel.host: host.js, loaded first.
   GridzPanel.ui.init();
+  GridzPanel.curvature.init();
   model.initDebugMode();
 
   // On load and on every document switch: read the grid back, or defaults.

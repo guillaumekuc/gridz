@@ -4,9 +4,12 @@
 // adapter (photoshop.js). The fork of Host/gridz.jsx (CEP 2.0): same
 // functions and answers, async wherever Photoshop is (history steps, layer
 // groups, alerts), so each panel call returns a promise.
-// core: { geometry, rays, solve }; photoshop: createPhotoshop(...).
+// core: { geometry, rays, curves, solve }; photoshop: createPhotoshop(...).
+const { createCurvedGrid } = require('./curvedGrid.js');
+
 function createGridz(core, photoshop) {
-  const { geometry, rays, solve } = core;
+  const { geometry, rays, curves, solve } = core;
+  const curvedGrid = createCurvedGrid(core, photoshop);
   const PATH_NAMES = photoshop.PATH_NAMES;
   const TARGET_DPI = 72;
   const DRAFT_RAY_COUNT = 16;
@@ -15,6 +18,8 @@ function createGridz(core, photoshop) {
   const RAY_COUNT_RANGE = { min: 32, max: 192 };
   const state = {
     rayCount: 64,
+    // Curvature (docs/05): 1 straight, ½ stereographic, 0 equidistant fisheye.
+    curveK: 1,
     storedTool: false,
     canvas: { width: undefined, height: undefined },
     canvasUnit: undefined,
@@ -78,16 +83,32 @@ function createGridz(core, photoshop) {
     }
   }
 
-  // The panel reads it as [cvx, cvy, fov, rx, ry, rz, axis, height, width].
+  // The panel shows the curvature as 0-100 % (1 - k).
+  function curvaturePercent() {
+    return Math.round((1 - state.curveK) * 100);
+  }
+
+  function setCurvaturePercent(percent) {
+    let value = Number(percent);
+    if (!isFinite(value)) {
+      return;
+    }
+
+    state.curveK = 1 - Math.max(0, Math.min(100, value)) / 100;
+  }
+
+  // The panel reads it as [cvx, cvy, fov, rx, ry, rz, axis, height, width],
+  // then the curvature when curved (none reads as 0 %, as CEP sends it).
   function cameraValues() {
     let camera = state.camera;
-
-    return [
+    let values = [
       camera.centerOfVision.x, camera.centerOfVision.y, camera.fov.degrees,
       camera.rotation.x.degrees, camera.rotation.y.degrees,
       camera.rotation.z.degrees, camera.fov.axis,
       state.canvas.height, state.canvas.width
     ];
+
+    return curves.isStraight(state.curveK) ? values : values.concat(curvaturePercent());
   }
 
   function sendCamera() {
@@ -102,6 +123,9 @@ function createGridz(core, photoshop) {
     camera.rotation.x = { degrees: vars.rxDeg, radians: vars.rxRad };
     camera.rotation.y = { degrees: vars.ryDeg, radians: vars.ryRad };
     camera.rotation.z = { degrees: vars.rzDeg, radians: vars.rzRad };
+    if (vars.curvature !== undefined) {
+      setCurvaturePercent(vars.curvature);
+    }
   }
 
   function setFovAxis(axis) {
@@ -167,20 +191,31 @@ function createGridz(core, photoshop) {
   // right; the panel and Grab read them back), then the rays. With the
   // Imaging API the rays are also drawn as pixels in a locked layer, and
   // that layer is what shows: the path stays underneath, hidden.
+  function drawCurvedPath() {
+    refreshCanvasUnit();
+
+    return curvedGrid.drawPath(coreCamera(), state.canvasUnit, state.curveK, state.canvas, state.rayCount);
+  }
+
+  function drawStraightPath() {
+    let points = vanishingPoints();
+    let rayLists = rayPointLists(points);
+    photoshop.drawPath(PATH_NAMES.grid, photoshop.handleLists(points).concat(rayLists));
+
+    return rayLists;
+  }
+
   async function construct() {
-    let points;
-    let rayLists;
+    let lineLists;
     state.canvas = photoshop.canvasSize();
     photoshop.removePathIfAny(PATH_NAMES.grid);
     await photoshop.withPixelUnits(async function () {
-      points = vanishingPoints();
-      rayLists = rayPointLists(points);
-      photoshop.drawPath(PATH_NAMES.grid, photoshop.handleLists(points).concat(rayLists));
+      lineLists = curves.isStraight(state.curveK) ? drawStraightPath() : drawCurvedPath();
     });
     if (!photoshop.canDrawImage()) {
       return;
     }
-    await photoshop.drawImage(rayLists, state.canvas);
+    await photoshop.drawImage(lineLists, state.canvas);
     photoshop.deselectPath(PATH_NAMES.grid);
   }
 
@@ -231,11 +266,29 @@ function createGridz(core, photoshop) {
     await photoshop.inHistoryStep(STEPS.preview, construct, STEPS.preview);
   }
 
+  // The camera a grid path draws, its curvature set (curvedGrid.js).
+  // radius: a curved grid's focal distance when drawn, if the canvas
+  // changed since. null when it cannot be read.
+  function cameraFromPath(handles, previous, radius) {
+    let read = curvedGrid.cameraFromPath(handles, previous, state.canvasUnit, radius);
+    if (read === null) {
+      return null;
+    }
+
+    state.curveK = read.curveK;
+
+    return read.camera;
+  }
+
   function fetchFromPath() {
     let points = photoshop.readHandles(PATH_NAMES.grid);
+    let solved;
     getCanvas();
     refreshCanvasUnit();
-    applySolvedCamera(geometry.cameraFromGrid(points, state.canvasUnit, coreCamera()));
+    solved = cameraFromPath(points, coreCamera());
+    if (solved !== null) {
+      applySolvedCamera(solved);
+    }
     sendCamera();
   }
 
@@ -326,10 +379,16 @@ function createGridz(core, photoshop) {
   // distance); one Photoshop moved keeps the stored camera, at its new center of vision.
   function followHistory(handles, oldCanvasUnit) {
     let previous = coreCamera();
+    let lens = photoshop.readLens(PATH_NAMES.grid);
+    let solved = null;
+    if (lens === null) {
+      previous.fovRadians = 2 * Math.atan(state.canvasUnit / geometry.radiusFor(previous.fovRadians, oldCanvasUnit));
+    }
     if (hasReadableHandles(handles)) {
-      previous.fovRadians = 2 * Math.atan(state.canvasUnit /
-        geometry.radiusFor(previous.fovRadians, oldCanvasUnit));
-      applySolvedCamera(geometry.cameraFromGrid(handles, state.canvasUnit, previous));
+      solved = cameraFromPath(handles, previous, lens && curves.radiusFor(lens.fovRadians, oldCanvasUnit, lens.k));
+    }
+    if (solved !== null) {
+      applySolvedCamera(solved);
       return;
     }
 
@@ -358,14 +417,16 @@ function createGridz(core, photoshop) {
   // own steps while scrubbing or dragging) or cannot be read.
   function followGridHistory() {
     let handles = photoshop.readHandles(PATH_NAMES.grid);
+    let before = { camera: coreCamera(), curveK: state.curveK };
     let solved;
     if (!hasReadableHandles(handles)) {
       return '';
     }
 
-    solved = geometry.cameraFromGrid(handles, state.canvasUnit, coreCamera());
-    if (!solved || !solved.centerOfVision || !isFinitePoint(solved.centerOfVision) ||
-      !(solved.fovRadians > 0) || cameraKey(solved) === cameraKey(coreCamera())) {
+    solved = cameraFromPath(handles, before.camera);
+    if (!solved || !solved.centerOfVision || !isFinitePoint(solved.centerOfVision) || !(solved.fovRadians > 0) ||
+      (cameraKey(solved) === cameraKey(before.camera) && state.curveK === before.curveK)) {
+      state.curveK = before.curveK;
       return '';
     }
 

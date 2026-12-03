@@ -21,6 +21,7 @@ com.guillaumekuc.gridz-uxp/
     gridz.js         the facade (fork of Host/gridz.jsx), async
     photoshop.js     the UXP adapter (fork of Host/photoshop.jsx)
     gridImage.js     the grid's rays as RGBA pixels, for the image layer
+    curvedGrid.js    curved grids: drawn (handles, lens, Béziers) and read back
     events.js        the 5 host events (varArray, canvasArray, gridExists, docId, grabExit)
     core.js          built from core/ by `npm run build` (never edit)
 ```
@@ -92,7 +93,9 @@ UXP 6.5 input and event traps, measured in Photoshop 24.2:
 - `npm test` runs the golden checks against **both** hosts (`test/golden/run.js`,
   `runUxp.js`): the 72 scenarios, drafts, crop and rotation, undo, scrub history,
   guides, live fold and density, one `expected.json`. The UXP host runs on a stub
-  of `require('photoshop')` (`test/golden/uxpStub.js`).
+  of `require('photoshop')` (`test/golden/uxpStub.js`). Curved grids, UXP only:
+  `test/golden/curvedUxp.js` (drawn with a lens, read back) and
+  `test/core/curves.test.js` (against `docs/interactive/curved-math.js`).
 - `npm run test:panel-uxp`: the panel, bridge and host together in headless
   Chrome at 207 px (`test/panel-uxp/smoke.js`). Chrome, not Photoshop's UXP
   renderer: UXP's own CSS limits show only in Photoshop.
@@ -133,9 +136,41 @@ and Print. Hide/Show and Delete act on the layer. RGB documents only;
 without `imaging` (Photoshop 24.2 here: not even `imaging_beta`, which was
 prerelease-only) or in another mode, the grid is the path as before.
 
+## Curvature (UXP only)
+
+The Curvature field (`js/curvature.js`, 0–100 % = 1 − k) bends the grid as in
+[doc 05](../docs/05-curvilinear-perspective.md): 0 % is the straight grid,
+drawn by the same code as before; 50 % stereographic (circles); 100 %
+equidistant fisheye. The value goes to the host with the others (`curvature`
+in `receiveVars`, a 10th `varArray` value only when curved, so straight
+grids report as CEP does).
+
+- **Curves**: `core/curves.js`. Each family is a pencil of half great circles
+  around its axis (VP to anti-VP), flattened with r = R·g_k(θ),
+  R = canvasUnit / g_k(FoV/2); planes spread over the angles that reach the
+  canvas, like the straight fans. Sampled every 1.875°, cut where g is
+  undefined or the curve wraps behind the eye, kept where it crosses the
+  canvas, fitted with Hermite Béziers (within 0.35 px of the samples, ~8
+  points per curve). The image layer gets them flattened, 8 lines per Bézier.
+- **Path**: the four handles where the axes land with g (a direction when
+  off the sphere), then a **lens** sub path, then the curves. The lens is one
+  point at the center of vision: left handle up, 100 px; right handle
+  (k, FoV/π) in that length. Read in the left handle's frame, it survives a
+  crop, resize or rotation. A path with no single-point fifth sub path is
+  straight.
+- **Read-back** (document switch, undo, frame follow): the handles are turned
+  back into directions (θ = g⁻¹(r/R)), placed as a straight grid with focal
+  distance one canvas unit, and `cameraFromGrid` gives the rotations; the
+  FoV comes from the lens.
+- **Panel**: FoV max follows k (180°/k, 359° from 50 %); focal length =
+  frame / 2·g_k(FoV/2), the same focal distance; Persp. Match off while
+  curved (lines are not straight). The Drag grab changes rx, ry, rz only, so
+  it works curved; the pen Grab is off in UXP.
+- Speed: ~60 ms of maths for 64 rays in Node; the path holds ~8 points per
+  curve instead of 2. Unchecked in Photoshop.
+
 ## Not in the port yet
 
-- Curvature.
 - Spectrum widgets: the CEP look for now.
 
 ## Unverified until the live check

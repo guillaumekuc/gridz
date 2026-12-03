@@ -24,6 +24,7 @@ function toPathItem(name, subPaths, items) {
     subPathItems: subPaths.map((subPath) => ({
       pathPoints: subPath.entireSubPath.map((point) => ({
         anchor: point.anchor,
+        leftDirection: point.leftDirection || point.anchor,
         rightDirection: point.rightDirection || point.anchor,
       })),
     })),

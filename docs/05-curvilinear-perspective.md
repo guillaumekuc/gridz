@@ -1,6 +1,6 @@
 # 05 · Curvilinear perspective
 
-From Gridz's straight grid to a curved one that still turns with rx, ry, rz. Starts from [02](02-vanishing-points.md) (VPs at R·tan) and changes one step. Try it: [curved grid](interactive/curved-grid.html) (formulas in [`curved-math.js`](interactive/curved-math.js)). Not in the plugin yet; see [Porting to Gridz](#porting-to-gridz).
+From Gridz's straight grid to a curved one that still turns with rx, ry, rz. Starts from [02](02-vanishing-points.md) (VPs at R·tan) and changes one step. Try it: [curved grid](interactive/curved-grid.html) (formulas in [`curved-math.js`](interactive/curved-math.js)). In the UXP plugin (Curvature field); see [Porting to Gridz](#porting-to-gridz).
 
 ## Step by step in GeoGebra
 
@@ -53,7 +53,7 @@ All of them start with slope R at f (g(θ) ≈ θ for small θ): **the middle of
 
 Nothing in the rotation changes, so the grid stays dynamic. In `curved-math.js` the box's three axes start as r = (sin ry, 0, cos ry), l = (−cos ry, 0, sin ry), t = up; the camera tilts up by rx and rolls by rz; each axis is then flattened with g. At k = 1 and rx = 0 this gives exactly Gridz's lVP, rVP (checked against `gridz-math.js`), and tVP at R·cot(rx) above f for any rx.
 
-One difference with today's plugin: this is a real camera. With rx ≠ 0 the horizon (lVP–rVP) moves off f, by R·tan(rx) at k = 1, where Gridz keeps it through f. That is the "Gridz camera ≠ physical camera" note of [04](04-inverse-problems.md#gridz-camera-vs-a-real-camera); a curved grid has no sensible version of Gridz's shortcut, because the bending is centred on f.
+This is a real camera: with rx ≠ 0 the horizon (lVP–rVP) moves off f, by R·tan(rx) at k = 1. Gridz used to keep it through f (the artist model, [legacy 04](legacy/04-inverse-problems-artist-model.md)); a curved grid has no sensible version of that shortcut, because the bending is centred on f. Since the camera model ([07](07-camera-model.md)) Gridz does the same.
 
 ## Five and six VPs
 
@@ -91,7 +91,7 @@ He drew by eye, and to our knowledge left no construction to match. What the pag
 
 ## Porting to Gridz
 
-What changes in the plugin (`construct()`, `hostScript.jsx`):
+Done in the UXP plugin (2026-12-03, `feature/uxp-curvature`): `core/curves.js`, `com.guillaumekuc.gridz-uxp/host/curvedGrid.js`, the Curvature field; details in its `MIGRATION_NOTES.md`. CEP stays straight. Gridz already uses the real camera ([07](07-camera-model.md)), so the horizon moves off f with rx as here. What changed, as first planned:
 
 - **Rays become sampled curves.** One family = a pencil of planes around the axis a, each giving the half great circle cos t·a + sin t·m (t from 0 to 180°), flattened with g. `family()` spaces the planes at equal angles around a; Gridz today spaces rays at equal angles on the page around the VP. Both are fans, only the spacing differs.
 - **Photoshop paths**: stereographic lines are exact circles, so 4 Bézier arcs each (or ellipse subpaths); other k need a Bézier fit of the samples (a few per half circle).

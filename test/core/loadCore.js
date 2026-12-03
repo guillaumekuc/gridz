@@ -5,7 +5,7 @@ const path = require('path');
 const virtualMachine = require('vm');
 
 const coreFolder = path.join(__dirname, '..', '..', 'core');
-const CORE_FILES = ['geometry.js', 'rays.js', 'solve.js'];
+const CORE_FILES = ['geometry.js', 'rays.js', 'curves.js', 'solve.js'];
 
 function loadCore() {
   const context = virtualMachine.createContext({});
