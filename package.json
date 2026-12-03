@@ -5,8 +5,8 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "build": "node build/buildHost.js && node build/buildUxpCore.js && node build/buildKritaHost.js",
-    "check:build": "node build/buildHost.js --check && node build/buildUxpCore.js --check && node build/buildKritaHost.js --check",
+    "build": "node build/buildHost.js && node build/buildUxpCore.js && node build/buildUxpIcons.js && node build/buildKritaHost.js",
+    "check:build": "node build/buildHost.js --check && node build/buildUxpCore.js --check && node build/buildUxpIcons.js --check && node build/buildKritaHost.js --check",
     "test": "node test/golden/run.js && node test/golden/runUxp.js && node test/golden/runKrita.js && node test/photoshop/run.js --stub && node --test \"test/core/*.test.js\"",
     "test:photoshop": "node test/photoshop/run.js",
     "test:panel": "node test/panel/run.js",
