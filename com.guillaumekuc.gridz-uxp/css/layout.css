@@ -380,3 +380,75 @@ input.disabled + .numField {
 .tooltiptext.noArrow .tipArrow {
   display : none;
 }
+
+/* Dropdowns: a div (.dropField, js/dropdown.js) shown in place of each
+   native select, which UXP draws above every tooltip; its menu is divs too. */
+select.dropdown {
+  display : none;
+}
+
+.dropField {
+  display : flex;
+  align-items : center;
+  justify-content : space-between;
+  box-sizing : border-box;
+  min-width : 8.5em;
+  height : 22px;
+  margin : 2px 0;
+  padding : 0 6px;
+  border-width : 1px;
+  border-style : solid;
+  border-radius : 3px;
+  cursor : pointer;
+}
+
+.dropField:hover {
+  border-color : #1b6acc !important;
+}
+
+.dropChevron {
+  width : 8px;
+  height : 5px;
+  margin-left : 6px;
+}
+
+.dropChevron path {
+  fill : var(--uxp-host-text-color);
+}
+
+.dropMenu {
+  display : none;
+  position : absolute;
+  top : calc(100% - 2px);
+  left : 0;
+  right : 0;
+  z-index : 200;
+  padding : 2px 0;
+  border-width : 1px;
+  border-style : solid;
+  border-radius : 3px;
+}
+
+.dropMenu.open {
+  display : block;
+}
+
+.dropOption {
+  padding : 2px 6px;
+  cursor : pointer;
+}
+
+.dropOption.selected {
+  font-weight : bold;
+}
+
+.dropOption:hover {
+  background-color : #1b6acc;
+  color : #ffffff;
+}
+
+.dropOption.disabled, .dropOption.disabled:hover {
+  background-color : transparent;
+  color : #878787;
+  cursor : default;
+}

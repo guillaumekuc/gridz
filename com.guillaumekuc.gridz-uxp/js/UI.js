@@ -251,6 +251,7 @@ GridzPanel.ui = (function () {
     // Theme: css/themes.css follows Photoshop's (prefers-color-scheme);
     // flyout menu: manifest.json and host.js.
     GridzPanel.numInput.init();
+    GridzPanel.dropdown.init();
     fillVpRows();
     listenForMouseUp();
     listenToTabs();

@@ -7,7 +7,7 @@
   	color : #e1e1e1;
   }
 
-  input, select, .numField {
+  input, select, .numField, .dropField, .dropMenu {
   	background-color:#292929 !important; 
   	border-color : #474747 !important;
   }
@@ -52,7 +52,7 @@
   	color : #f0f0f0;
   }
 
-  input, select, .numField {
+  input, select, .numField, .dropField, .dropMenu {
   	background-color:#454545 !important;
   	border-color : #666666 !important;
   }
@@ -97,7 +97,7 @@
   	color : #0f0f0f;
   }
 
-  input, select, .numField {
+  input, select, .numField, .dropField, .dropMenu {
   	background-color:#d1d1d1 !important;
   	border-color : #949494 !important;
   }
@@ -142,7 +142,7 @@
   	color : #292929;
   }
 
-  input, select, .numField {
+  input, select, .numField, .dropField, .dropMenu {
   	background-color:#fcfcfc !important;
   	border-color : #cccccc !important;
   }
