@@ -63,14 +63,21 @@ UXP 6.5 input and event traps, measured in Photoshop 24.2:
   the value and fires `change` (`js/dropdown.js`).
 - Only `focus` and `blur` fire, never `focusin` or `focusout`.
 - The CSS border triangle draws as a square: tooltip arrows are inline SVG
-  (`UI.js` `addArrows`), laid 1px over the tooltip's edge (placed right at it,
+  (`js/tooltip.js`), laid 1px over the tooltip's edge (placed right at it,
   rounding left a 1px gap). `calc()` and CSS variables in `transform` work.
-- A `<span>` gets the panel's background, not its parent's: set
-  `background-color : inherit` on one inside a field.
+- Tooltips: one layer, the last element of `<body>`, shows the hovered
+  holder's text (`js/tooltip.js`): drawn inside their holders, they went
+  behind later elements (the Persp. Match status line) whatever the
+  `z-index`. The holder classes only say which side.
+- An inline element's background is painted on its first line only: a
+  wrapped alert is a block (`.matchAlert`).
+- Never give `*` a background: every span and text box then paints the
+  panel's color over its parent's (a darkened button showed its text on
+  the old color). Only `html, body` take it.
 - `getComputedStyle` keeps every `cursor` value: which ones UXP draws shows
   only with the mouse (`grab` does).
 - An element shown a moment ago measures as an empty box at 0, 0: measure on
-  a timer (`fitTooltip`).
+  a timer (`js/tooltip.js` measures after its show delay).
 - `classList` does not spread (`Array.from` gives empty names): use `className`.
 - Synthetic `MouseEvent`s carry no `clientX` or `button`.
 

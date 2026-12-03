@@ -173,6 +173,37 @@ async function checkScrub(session) {
   await evaluate(session, "document.querySelector('#rx').blur()");
 }
 
+// The Preview button's tooltip, over a two-line alert in the status line:
+// shown by the one layer (js/tooltip.js) after its delay, inside the panel,
+// on top at its middle, with its arrow; a press hides it.
+const TOOLTIP_DELAY_MS = 1300;
+async function checkTooltip(session) {
+  const box = await evaluate(session, `(() => {
+    document.querySelector('#matchStatus').innerHTML =
+      '<span class="matchAlert">A problem long enough to take two lines</span>';
+    const box = document.querySelector('#preview').getBoundingClientRect();
+    return { left: Math.round(box.left + box.width / 2), top: Math.round(box.top + box.height / 2) };
+  })()`);
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.left, y: box.top });
+  await wait(TOOLTIP_DELAY_MS);
+  const tip = await evaluate(session, `(() => {
+    const layer = document.querySelector('.tooltipLayer');
+    const box = layer.getBoundingClientRect();
+    const top = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    return { isShown: layer.classList.contains('shown'), isOnTop: layer.contains(top),
+      isInside: box.left >= 0 && box.right <= document.documentElement.clientWidth && box.top >= 0,
+      hasArrow: Boolean(layer.querySelector('.tipArrow')), text: layer.textContent.trim() };
+  })()`);
+  assert.deepStrictEqual([tip.isShown, tip.isOnTop, tip.isInside, tip.hasArrow], [true, true, true, true],
+    `the Preview tooltip shows on top, inside the panel, with its arrow (${JSON.stringify(tip)})`);
+  assert.ok(tip.text.startsWith('Shows the grid solved'), `the tooltip holds Preview's text (${tip.text})`);
+  await screenshot(session, 'tooltip');
+  await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.left, y: box.top, button: 'left', buttons: 1, clickCount: 1 });
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.left, y: box.top, button: 'left', buttons: 0, clickCount: 1 });
+  const isHidden = await evaluate(session, "!document.querySelector('.tooltipLayer').classList.contains('shown')");
+  assert.ok(isHidden, 'a press hides the tooltip');
+}
+
 async function checkPanel(session) {
   await session.send('Runtime.enable');
   await session.send('Page.enable');
@@ -205,6 +236,7 @@ async function checkPanel(session) {
   assert.ok(panel.paths.includes('guides 3VP [Gridz]'), 'Persp. Match seeds the guides');
   assert.ok(panel.overflow <= 0, `Persp. Match: no sideways overflow (${panel.pastEdge})`);
   await screenshot(session, 'persp-match');
+  await checkTooltip(session);
   server.close();
   assert.deepStrictEqual(session.errors, [], 'no error while used');
 
@@ -217,7 +249,7 @@ async function main() {
     const session = await connect((await pageTarget()).webSocketDebuggerUrl);
     const panel = await checkPanel(session);
     session.close();
-    console.log(`panel-uxp: loads, Generate, Persp. Match at ${PANEL_SIZE.width} px, fields aligned at x=${panel.fieldsLeft}, scrub and type; screenshots in test/panel-uxp/out`);
+    console.log(`panel-uxp: loads, Generate, Persp. Match at ${PANEL_SIZE.width} px, fields aligned at x=${panel.fieldsLeft}, scrub and type, tooltip layer; screenshots in test/panel-uxp/out`);
   } finally {
     chrome.kill();
   }
