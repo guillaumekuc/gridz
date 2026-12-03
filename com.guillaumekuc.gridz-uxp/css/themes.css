@@ -12,12 +12,12 @@
   	border-color : #474747 !important;
   }
 
-  button.hover {
+  .btn.hover {
   	background-color:#292929 !important;
       border-color:#474747 !important;
   }
 
-  button.active {
+  .btn.active {
   	background-color:#1f1f1f !important;
       border-color:#3e3e3e !important;
   }
@@ -37,11 +37,11 @@
   	border-left-color : #474747;
   }
 
-  button.submit {
+  .btn.submit {
   	border-color : #474747 !important;
   }
 
-  button.submitSwitch {
+  .btn.submitSwitch {
   	border-color : #474747 !important;
   }
 }
@@ -57,12 +57,12 @@
   	border-color : #666666 !important;
   }
 
-  button.hover {
+  .btn.hover {
   	background-color:#454545 !important;
       border-color:#666666 !important;
   }
 
-  button.active {
+  .btn.active {
   	background-color:#383838 !important;
       border-color:#636363 !important;
   }
@@ -82,11 +82,11 @@
   	border-left-color : #666666;
   }
 
-  button.submit {
+  .btn.submit {
   	border-color : #666666 !important;
   }
 
-  button.submitSwitch {
+  .btn.submitSwitch {
   	border-color : #666666 !important;
   }
 }
@@ -102,12 +102,12 @@
   	border-color : #949494 !important;
   }
 
-  button.hover {
+  .btn.hover {
   	background-color:#d1d1d1 !important;
       border-color:#949494 !important;
   }
 
-  button.active {
+  .btn.active {
   	background-color:#808080 !important;
       border-color:#707070 !important;
   }
@@ -127,11 +127,11 @@
   	border-left-color : #949494;
   }
 
-  button.submit {
+  .btn.submit {
   	border-color : #949494 !important;
   }
 
-  button.submitSwitch {
+  .btn.submitSwitch {
   	border-color : #949494 !important;
   }
 }
@@ -147,12 +147,12 @@
   	border-color : #cccccc !important;
   }
 
-  button.hover {	
+  .btn.hover {	
   	background-color:#fcfcfc !important ;
       border-color:#cccccc !important;
   }
 
-  button.active {
+  .btn.active {
   	background-color:#bfbfbf !important;
       border-color:#a8a8a8 !important;
   }
@@ -172,11 +172,11 @@
   	border-left-color : #cccccc;
   }
 
-  button.submit {
+  .btn.submit {
   	border-color : #cccccc !important;
   }
 
-  button.submitSwitch {
+  .btn.submitSwitch {
   	border-color : #cccccc !important;
   }
 }

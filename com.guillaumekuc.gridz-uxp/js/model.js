@@ -797,7 +797,7 @@ GridzPanel.model = (function () {
 
   // A row's reset button: that pair seeded again.
   function resetGuide(event) {
-    const button = event.target.closest('button');
+    const button = event.target.closest('.btn');
     if (!button || !isMatchOpen) {
       return;
     }
@@ -966,7 +966,7 @@ GridzPanel.model = (function () {
     element('#grabBtn').classList.remove('active');
     showGrabState('idle');
     loadCookies();
-    document.querySelectorAll('button').forEach((item) => {
+    document.querySelectorAll('.btn').forEach((item) => {
       item.disabled = false;
     });
     callHost('revealGrid');

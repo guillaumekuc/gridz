@@ -30,35 +30,6 @@ body {
   animation: 1s ease-out 0s 1 slideInFromLeft;
 }
 
-@font-face {
-  font-family: 'gridzIcons';
-  src:  url('../icons/icons.eot?ai530');
-  src:  url('../icons/icons.eot?ai530#iefix') format('embedded-opentype'),
-    url('../icons/icons.ttf?ai530') format('truetype'),
-    url('../icons/icons.woff?ai530') format('woff');
-  font-weight: normal;
-  font-style: normal;
-  font-display: block;
-}
-
-/*
-svg to font conversion courtesy of icomoon.io
-List of icon codes below.
-  icon-invisible : \e905 ;
-  icon-visible : \e90e ;
-  icon-arrows_h : \e900 ;
-  icon-arrows_k : \e901;
-  icon-arrows_v : \e902;
-  icon-delete : \e904;
-  icon-LockClosed : \e906;
-  icon-LockOpen : \e907;
-  icon-printer : \e908;
-  icon-rotate1 : \e909;
-  icon-rotate2 : \e90a;
-  icon-rotate3 : \e90b;
-  icon-rotate4 : \e90c;
-  icon-rubber : \e90d;
-*/
 html, body {
   height : 100%;
   margin : 0;
@@ -287,7 +258,7 @@ input.mid {
 
 /* Buttons */
 
-button {
+.btn {
 	background-color : transparent;
   border-style :solid;
   border-width:1px;
@@ -296,7 +267,7 @@ button {
   font-size : 1.25em;
 }
 
-button.submit {
+.btn.submit {
   text-align : center;
   vertical-align: middle;
   height : 22px;
@@ -305,7 +276,7 @@ button.submit {
   border-radius: 11px;
 }
 
-button.submitSwitch {
+.btn.submitSwitch {
   vertical-align: middle;
   border-color : #b3b3b3;
   border-width : 1px;
@@ -321,9 +292,9 @@ button.submitSwitch {
 .pmField .dropdown { min-width : 8.5em; margin : 2px 0; }
 
 .groupTitle { padding-bottom : 2px; text-align : left; }
-#perspMatch button.submit { padding : 0 7px; margin : 0 1px; }
+#perspMatch .btn.submit { padding : 0 7px; margin : 0 1px; }
 .pmActions { padding-top : 4px; }
-#perspMatch button.iconBtn { font-size : 1.3em; min-width : 34px; }
+#perspMatch .btn.iconBtn { font-size : 1.3em; min-width : 34px; }
 
 /* One choice among a few, in a dropdown (theme colours: the theme files) */
 .dropdown { border : 1px solid; border-radius : 3px; padding : 1px 4px; font-size : 1em; outline : none; }
@@ -351,12 +322,11 @@ button.submitSwitch {
   line-height : 14px;
 }
 
-button.submit:disabled {
+.btn.submit[disabled] {
   opacity : 0.4;
 }
 
 .lock {
-  font-family: 'gridzIcons' !important;
   padding : 0;
   float: left;
   font-size : 12px;
@@ -364,12 +334,9 @@ button.submit:disabled {
   width : 18px;
 
 }
-.lock:before {content : "\e907";}
-.lock.active:before {content : "\e906";}
 
 
 .fovAxis {
-  font-family: 'gridzIcons' !important;
   padding : 0;
   font-size : 12px;
   float : left ;
@@ -377,24 +344,18 @@ button.submit:disabled {
   height:18px;
 }
 
-.fovAxis.a:before { content : "\e900";}
 
-.fovAxis.b:before { content : "\e902";}
 
-.fovAxis.c:before { content : "\e901";}
 
 
 .visibility {
   vertical-align: middle;
   height : 20px;
   width : 20px;
-  font-family: 'gridzIcons' !important;
   padding : 0;
   font-size : 14px;
 }
-.visibility:before { content: "\e90e"; }
 
-.visibility.active:before { content: "\e905"; }
 
 #grabBtn, #dragGrabBtn {
   width : 34px;
@@ -419,13 +380,9 @@ button.submit:disabled {
 }
 #dragGrabRing.active { border-color : rgba(128, 128, 128, 0.6); cursor : grabbing; }
 .ico-grab {
-  font-family: 'gridzIcons' !important;
   padding : 0;
   font-size : 14px;
   background-color : inherit;
-}
-.ico-grab:before {
-  content: "\e903";
 }
 
 .delete 
@@ -433,21 +390,17 @@ button.submit:disabled {
   vertical-align: middle;
   height : 20px;
   width : 20px;
-  font-family: 'gridzIcons' !important;
   padding : 0;
   font-size : 14px;
 }
-.delete:before { content : "\e904"; }
 
 .print{
   vertical-align: middle;
   height : 20px;
   width : 20px;
-  font-family: 'gridzIcons' !important;
   padding : 0;
   font-size : 14px;
 }
-.print:before { content : "\e908"; }
 
 
 

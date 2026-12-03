@@ -65,6 +65,7 @@ module.exports = [
       'com.guillaumekuc.gridz/Host/hostScript.jsx',
       // Built from core/.
       'com.guillaumekuc.gridz-uxp/host/core.js',
+      'com.guillaumekuc.gridz-uxp/js/icons.js',
       // Built from core/, gridz-krita/src/ and Host/gridz.jsx.
       'gridz-krita/gridz/host.js',
     ],
