@@ -55,7 +55,7 @@ GridzPanel.ui = (function () {
   }
 
   function styleButtons() {
-    document.querySelectorAll('button').forEach((item) => {
+    document.querySelectorAll('.btn').forEach((item) => {
       listenForHover(item);
       item.addEventListener('mouseout', () => item.classList.remove('hideTooltip'));
       item.addEventListener('click', () => item.classList.add('hideTooltip'));
@@ -162,8 +162,8 @@ GridzPanel.ui = (function () {
       rows += '<div class="vpRow">' +
         `<div id="vpName${number}" class="vpName">${VP_NAMES[number - 1]}</div>` +
         `<div id="vpState${number}" class="vpState"></div>` +
-        `<button id="vpReset${number}" class="reset triggerBtn tltooltip" data-vp="${number}">&#8634;` +
-        '<span class="tooltiptext">Puts its two guide lines back where they started.</span></button>' +
+        `<div role="button" id="vpReset${number}" class="btn reset triggerBtn tltooltip" data-vp="${number}">&#8634;` +
+        '<span class="tooltiptext">Puts its two guide lines back where they started.</span></div>' +
         '</div>';
     }
     document.querySelector('#vpRows').innerHTML = rows;

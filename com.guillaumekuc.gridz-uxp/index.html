@@ -16,8 +16,8 @@
 TOP NAV
 -------------------------------------------------------------------------------------------------------->
 	<div id="topnav">
-		<button id="settingsBtn" target="settings" class="topnav active">Settings</button>
-		<button id="perspMatchBtn" target="perspMatch" class="topnav"> Persp. Match</button>
+		<div role="button" id="settingsBtn" target="settings" class="btn topnav active">Settings</div>
+		<div role="button" id="perspMatchBtn" target="perspMatch" class="btn topnav"> Persp. Match</div>
 	</div>
 	
 <div class="outertab">
@@ -49,9 +49,9 @@ TAB #1 : SETTINGS
 					</div>
 					<div class="c4"></div>
 					<div class="c5">
-						<button id="cvxLock" class="lock ml2 tltooltip" target="cvx">
+						<div role="button" id="cvxLock" class="btn lock ml2 tltooltip" target="cvx">
 							<span class="tooltiptext">Locks the field.</span>
-						</button>
+						</div>
 					</div>
 					<div class="c6"></div>
 				</div>
@@ -63,9 +63,9 @@ TAB #1 : SETTINGS
 					</div>
 					<div class="c4"></div>
 					<div class="c5">
-						<button id="cvyLock" class="lock ml2 tltooltip" target="cvy">
+						<div role="button" id="cvyLock" class="btn lock ml2 tltooltip" target="cvy">
 							<span class="tooltiptext">Locks the field.</span>
-						</button>
+						</div>
 					</div>
 					<div class="c6"></div>
 				</div>
@@ -106,17 +106,17 @@ TAB #1 : SETTINGS
 			</div>
 			<div class="c4 spanCell"><div id="bracket"></div></div>
 			<div class="c5 spanCell">
-				<button id="fovLock" class="lock ml2 tltooltip" target="fov fLength">
+				<div role="button" id="fovLock" class="btn lock ml2 tltooltip" target="fov fLength">
 					<span class="tooltiptext">Locks both fields.</span>
-				</button>
+				</div>
 			</div>
 			<div class="c6 spanCell">
-				<button id="fovAxis" class="ml2 switch3 fovAxis a ltooltip">
+				<div role="button" id="fovAxis" class="btn ml2 switch3 fovAxis a ltooltip">
 					<span class="tooltiptext">
 						Axis the field of vision is measured on: width, height, diagonal.<br>
 						The grid stays; type a value to change it.
 					</span>
-				</button>
+				</div>
 			</div>
 			<div class="c7"></div>
 		</div>
@@ -143,9 +143,9 @@ TAB #1 : SETTINGS
 					</div>
 					<div class="c4"></div>
 					<div class="c5">
-						<button id="rxLock" class="lock ml2 tltooltip" target="rx">
+						<div role="button" id="rxLock" class="btn lock ml2 tltooltip" target="rx">
 							<span class="tooltiptext">Locks the field.</span>
-						</button>
+						</div>
 					</div>
 					<div class="c6"></div>
 				</div>
@@ -161,9 +161,9 @@ TAB #1 : SETTINGS
 					</div>
 					<div class="c4"></div>
 					<div class="c5">
-						<button id="ryLock" class="lock ml2 tltooltip" target="ry">
+						<div role="button" id="ryLock" class="btn lock ml2 tltooltip" target="ry">
 							<span class="tooltiptext">Locks the field.</span>
-						</button>
+						</div>
 					</div>
 					<div class="c6"></div>
 				</div>
@@ -179,9 +179,9 @@ TAB #1 : SETTINGS
 					</div>
 					<div class="c4"></div>
 					<div class="c5">
-						<button id="rzLock" class="ml2 lock tltooltip" target="rz">
+						<div role="button" id="rzLock" class="btn ml2 lock tltooltip" target="rz">
 							<span class="tooltiptext">Locks the field.</span>
-						</button>
+						</div>
 					</div>
 					<div class="c6"></div>
 				</div>
@@ -204,9 +204,9 @@ TAB #1 : SETTINGS
 			</div>
 			<div class="c4"></div>
 			<div class="c5">
-				<button id="densityLock" class="lock ml2 tltooltip" target="density">
+				<div role="button" id="densityLock" class="btn lock ml2 tltooltip" target="density">
 					<span class="tooltiptext">Locks the subdivisions.</span>
-				</button>
+				</div>
 			</div>
 			<div class="c6"></div>
 			<div class="c7"></div>
@@ -217,25 +217,25 @@ TAB #1 : SETTINGS
 		<!-- SUBMIT BUTTONS -->
 			<!--WHEN NO GRID-->
 				<div class="whenNoGrid buttonRow">
-					<button id="generate" class="submit tooltip">
+					<div role="button" id="generate" class="btn submit tooltip">
 						Generate
 						<span class="tooltiptext">
 							Set the values, then Generate. Or build the grid from vanishing points in Persp. Match.
 						</span>
-					</button>
+					</div>
 				</div>
 			<!--WHEN GRID-->
 				<div class="whenGrid hidden buttonRow">
 					<!-- Old Grab (pen): off while the Drag grab and its roll ring are tested -->
-					<button id="grabBtn" class="switch submitSwitch tooltip hidden" disabled>
+					<div role="button" id="grabBtn" class="btn switch submitSwitch tooltip hidden" disabled>
 						<div class="ico-grab"></div>
 						<span id="grabLabel">Grab</span>
 						<span id="grabTip" class="tooltiptext">Move one point of the grid with the pen.</span>
-					</button>
+					</div>
 					<div id="dragGrabRing" class="tooltip">
-						<button id="dragGrabBtn" class="submitSwitch">
+						<div role="button" id="dragGrabBtn" class="btn submitSwitch">
 							<div class="ico-grab"></div>
-						</button>
+						</div>
 						<span class="tooltiptext">Center: press and drag, sideways turns Y, up and down turns X.<br>Ring: drag around it to roll (Z).<br>Shift: finer.</span>
 					</div>
 				</div>
@@ -243,18 +243,18 @@ TAB #1 : SETTINGS
 				<div class="whenGrid hidden separator"></div>
 
 				<div class="whenGrid hidden buttonRow">
-					<button id="print" class="print triggerBtn tooltip">
+					<div role="button" id="print" class="btn print triggerBtn tooltip">
 						<span class="tooltiptext">Copies the grid to a new layer.</span>
-					</button>
-					<button id="visibility" class="visibility switch tooltip">
+					</div>
+					<div role="button" id="visibility" class="btn visibility switch tooltip">
 						<span class="tooltiptext">Shows or hides the grid.</span>
-					</button>
-					<button id="delete" class="delete triggerBtn tooltip">
+					</div>
+					<div role="button" id="delete" class="btn delete triggerBtn tooltip">
 						<span class="tooltiptext">Deletes the grid.</span>
-					</button>
+					</div>
 				</div>
 			<!--INSPECT (for debugging only)-->
-				<div class="buttonRow"><button id="inspect" class="submit">Inspect</button></div>
+				<div class="buttonRow"><div role="button" id="inspect" class="btn submit">Inspect</div></div>
 	</div>
 
 <!------------------------------------------------------------------------------------------------------
@@ -300,18 +300,18 @@ TAB #2 : PERSP. MATCH
 
 		<!-- PREVIEW, then VALIDATE and CANCEL -->
 			<div class="pmWide h-center">
-				<button id="preview" class="submit tooltip" disabled><span id="previewLabel">Preview</span>
+				<div role="button" id="preview" class="btn submit tooltip" disabled><span id="previewLabel">Preview</span>
 					<span class="tooltiptext">Shows the grid solved from the guides, updated after each move. Click again for the guides.</span>
-				</button>
+				</div>
 			</div>
 
 			<div class="pmWide h-center pmActions">
-				<button id="match" class="submit iconBtn tooltip">&#10003;
+				<div role="button" id="match" class="btn submit iconBtn tooltip">&#10003;
 					<span class="tooltiptext">Validate: draws the grid from the guides. The guides are kept for later edits.</span>
-				</button>
-				<button id="cancelMatch" class="submit iconBtn tooltip">&#10005;
+				</div>
+				<div role="button" id="cancelMatch" class="btn submit iconBtn tooltip">&#10005;
 					<span class="tooltiptext">Cancel: deletes the guides and the preview, back to the grid and its settings.</span>
-				</button>
+				</div>
 			</div>
 
 	</div>
@@ -331,6 +331,8 @@ SCRIPTS
 		</form>
 	</dialog>
 	<script src="js/host.js"></script>
+	<script src="js/icons.js"></script>
+	<script src="js/buttons.js"></script>
 	<script src="js/centeredUnit.js"></script>
 	<script src="js/numInput.js"></script>
 	<script src="js/UI.js"></script>
