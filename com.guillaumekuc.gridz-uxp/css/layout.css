@@ -287,3 +287,47 @@ input, select, .btn {
 #dragGrabBtn {
   background-color : var(--uxp-host-background-color);
 }
+
+/* Tooltips above everything, their arrow an inline SVG (UI.js addArrows):
+   UXP draws the CSS border triangle as a square. */
+.tooltiptext {
+  z-index : 100;
+}
+
+.tooltiptext::after {
+  content : none;
+  display : none;
+}
+
+.tipArrow {
+  position : absolute;
+  display : block;
+}
+
+.tipArrow path {
+  fill : #555;
+}
+
+.tipArrow.down {
+  top : 100%;
+  width : 10px;
+  height : 5px;
+  transform : translate(var(--arrowShiftX, 0px), 0px);
+}
+
+.tipArrow.left, .tipArrow.right {
+  width : 5px;
+  height : 10px;
+  transform : translate(0px, var(--arrowShiftY, 0px));
+}
+
+.tooltip .tipArrow { left : 50%; margin-left : -5px; }
+.tltooltip .tipArrow { right : 7.5px; }
+.trtooltip .tipArrow { left : 25%; }
+.ltooltip .tipArrow { left : 100%; top : 50%; margin-top : -5px; }
+.rtooltip .tipArrow { right : 100%; top : 50%; margin-top : -5px; }
+.brtooltip .tipArrow { right : 100%; top : 10px; }
+
+.tooltiptext.noArrow .tipArrow {
+  display : none;
+}
