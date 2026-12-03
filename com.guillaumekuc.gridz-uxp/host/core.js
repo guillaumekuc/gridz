@@ -1107,14 +1107,14 @@ Gridz.curves = (function () {
     }
   }
 
-  // The circle sampled at `count` steps, as runs of page points where it is
-  // defined and continuous.
+  // The circle sampled at `count` steps, both ends (VP and anti-VP)
+  // included, as runs of page points where it is defined and continuous.
   function sampledRuns(circle, lens, count, farDistance) {
     var runs = [];
     var run = [];
     var sampleIndex;
     var point;
-    for (sampleIndex = 1; sampleIndex < count; sampleIndex++) {
+    for (sampleIndex = 0; sampleIndex <= count; sampleIndex++) {
       point = project(circlePoint(circle, HALF_TURN * sampleIndex / count), lens);
       if (point !== null && isFar(point, lens, farDistance)) {
         point = null;
