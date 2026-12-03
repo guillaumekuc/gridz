@@ -1,6 +1,14 @@
 // Number inputs (.numInput): type a value in %, px, °, rad or mm, or drag
 // sideways to scrub it. Each fires 'scrub' while the value is dragged and
 // 'fire' when the user is done.
+//
+// UXP draws <input> as a native text field: it takes the mouse (a drag
+// selects its text, so it never scrubbed), sits above every HTML element
+// whatever the z-index (tooltips went behind it) and adds a rectangular
+// frame of its own. So each input is shown as a plain div (.numField, right
+// after it) that scrubs; a click without a drag swaps the input in to type,
+// and leaving it swaps the div back. The input keeps the value: writing
+// input.value updates the div.
 /* exported GridzPanel */
 var GridzPanel = GridzPanel || {};
 
@@ -183,7 +191,6 @@ GridzPanel.numInput = (function () {
     }
 
     item.parentNode.classList.add('hideTooltip');
-    item.focus();
     item.classList.add('isMoving');
     item.isMouseMoving = true;
     const previous = item.value;
@@ -201,14 +208,63 @@ GridzPanel.numInput = (function () {
 
     item.parentNode.classList.remove('hideTooltip');
     item.isMouseDown = false;
+    item.classList.remove('isMoving');
     if (item.isMouseMoving === true) {
       item.isMouseMoving = false;
       item.dispatchEvent(new Event('change'));
+      fireEvent(item);
+      return;
     }
-    item.blur();
+    startTyping(item);
+  }
+
+  // The input in place of its div, focused with its text selected (UXP
+  // focuses a field only once it is laid out: a tick later).
+  function startTyping(item) {
+    item.classList.add('typing');
+    item.numField.classList.add('typing');
+    setTimeout(() => {
+      item.focus();
+      item.select();
+    }, 0);
+  }
+
+  function stopTyping(item) {
+    item.classList.remove('typing');
+    item.numField.classList.remove('typing');
+  }
+
+  // The div shown for the input, kept in step with input.value (also when
+  // the model writes it).
+  function addField(item) {
+    const field = document.createElement('div');
+    // className, not classList: UXP's classList does not spread.
+    field.className = item.className.replace('numInput', 'numField');
+    item.parentNode.insertBefore(field, item.nextSibling);
+    item.numField = field;
+    let prototype = Object.getPrototypeOf(item);
+    let native = null;
+    while (prototype && !native) {
+      native = Object.getOwnPropertyDescriptor(prototype, 'value');
+      prototype = Object.getPrototypeOf(prototype);
+    }
+    Object.defineProperty(item, 'value', {
+      configurable: true,
+      get() {
+        return native.get.call(this);
+      },
+      set(value) {
+        native.set.call(this, value);
+        field.textContent = native.get.call(this);
+      },
+    });
+    item.addEventListener('input', () => {
+      field.textContent = item.value;
+    });
   }
 
   function setUpState(item) {
+    addField(item);
     item.isMouseDown = false;
     item.isMouseMoving = false;
     item.isEnterDown = false;
@@ -229,17 +285,11 @@ GridzPanel.numInput = (function () {
         event.preventDefault();
       }
     });
-    item.addEventListener('click', () => {
-      if (item.isMouseMoving === false) {
-        item.select();
-      }
-      item.isMouseMoving = false;
-      item.classList.remove('isMoving');
-    });
     // focus and blur, not focusin and focusout: UXP fires only these.
     item.addEventListener('focus', () => item.select());
     item.addEventListener('blur', () => {
       interpretValue(item);
+      stopTyping(item);
       fireEvent(item);
     });
     // Enter leaves the field on keyup, not keydown: blurring on keydown handed
@@ -277,7 +327,12 @@ GridzPanel.numInput = (function () {
   }
 
   function listenForScrubbing(item) {
-    item.addEventListener('mousedown', (event) => {
+    const field = item.numField;
+    field.addEventListener('mousedown', (event) => {
+      if (item.disabled || event.button > 0) {
+        return;
+      }
+
       item.isMouseDown = true;
       item.mouseDownX = event.clientX;
       item.mouseDownValue = parseInt(item.value);
@@ -285,7 +340,7 @@ GridzPanel.numInput = (function () {
     });
     document.addEventListener('mousemove', (event) => onScrub(item, event));
     document.addEventListener('mouseup', () => onScrubEnd(item));
-    item.addEventListener('contextmenu', (event) => event.preventDefault(), false);
+    field.addEventListener('contextmenu', (event) => event.preventDefault(), false);
   }
 
   // Field of view and focal length are one value: while one is edited, the

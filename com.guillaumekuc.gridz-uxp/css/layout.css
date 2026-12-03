@@ -288,6 +288,55 @@ input, select, .btn {
   background-color : var(--uxp-host-background-color);
 }
 
+/* Number fields: a div (.numField, js/numInput.js) shown in place of each
+   native input, which UXP draws above every tooltip, with a frame of its
+   own and a mouse grab that selects text instead of scrubbing. The input
+   shows only while typing. */
+.numInput {
+  display : none;
+}
+
+.numInput.typing {
+  display : block;
+}
+
+.numField {
+  display : flex;
+  align-items : center;
+  justify-content : center;
+  box-sizing : border-box;
+  width : 100%;
+  height : 24px;
+  border-width : 1px;
+  border-style : solid;
+  font-size : 1.166em;
+  cursor : w-resize;
+}
+
+.numField.typing {
+  display : none;
+}
+
+.numField.top {
+  border-radius : 5px 5px 0px 0px;
+}
+
+.numField.bot {
+  border-radius : 0px 0px 5px 5px;
+}
+
+.numField.mid {
+  border-radius : 0px;
+}
+
+.numField:hover {
+  border-color : #1b6acc !important;
+}
+
+input.disabled + .numField {
+  cursor : default;
+}
+
 /* Tooltips above everything, their arrow an inline SVG (UI.js addArrows):
    UXP draws the CSS border triangle as a square. */
 .tooltiptext {
