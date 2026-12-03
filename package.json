@@ -20,6 +20,8 @@
   "devDependencies": {
     "@adobe-uxp-types/photoshop": "^0.1.8",
     "@adobe-uxp-types/uxp": "^0.1.4",
+    "@bubblydoo/uxp-cli": "^0.0.14",
+    "@bubblydoo/uxp-devtools-common": "^0.0.13",
     "eslint": "^9.39.5",
     "globals": "^17.14.0"
   },
