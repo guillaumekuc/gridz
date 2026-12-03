@@ -359,6 +359,47 @@ input.disabled + .numField {
   opacity : 1;
 }
 
+/* Tooltip mode switch (testing) and the footer mode's status line, which
+   takes its height from the scrolling tab above it */
+.topnav, .tipMode {
+  flex-shrink : 0;
+  white-space : nowrap;
+}
+
+.tipMode {
+  margin-left : auto;
+  margin-right : 0;
+  padding : 2px 1px;
+}
+
+#tipModeLabel {
+  font-size : 9px;
+  opacity : 0.7;
+}
+
+.tipFooter {
+  display : none;
+}
+
+body.footerTips .tipFooter {
+  display : block;
+  position : absolute;
+  left : 0;
+  right : 0;
+  bottom : 0;
+  z-index : 900;
+  background-color : var(--uxp-host-background-color);
+  box-sizing : border-box;
+  height : 88px;
+  padding : 4px 8px;
+  overflow : hidden;
+  border-top : 1px solid rgba(128, 128, 128, 0.5);
+}
+
+body.footerTips .outertab {
+  height : calc(100% - 37px - 88px);
+}
+
 /* Arrows: inline SVG (UXP draws the CSS border triangle as a square),
    placed along the edge by js/tooltip.js */
 .tipArrow {
