@@ -43,7 +43,15 @@
     smoke.listeners.push({ names, listener });
   };
   smoke.uxp = {
-    entrypoints: { setup: (config) => { smoke.entrypoints = config; } },
+    entrypoints: { setup: (config) => {
+      // As UXP 6 (Photoshop 24): a panel needs create or show.
+      Object.values(config.panels || {}).forEach((panel) => {
+        if (!panel.create && !panel.show) {
+          throw new Error("entrypoints.panels.{panel} should contain either of 'create' or 'show'.");
+        }
+      });
+      smoke.entrypoints = config;
+    } },
     shell: { openExternal: (url) => { smoke.opened = url; } },
   };
   // The host theme UXP gives as CSS variables (Photoshop's dark theme).
