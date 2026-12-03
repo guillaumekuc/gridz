@@ -151,11 +151,12 @@ input, select, .btn {
   align-items : center;
   justify-content : center;
   box-sizing : border-box;
-  cursor : default;
+  cursor : pointer;
 }
 
 .btn[disabled] {
   opacity : 0.4;
+  cursor : default;
 }
 
 #topnav {
@@ -310,7 +311,7 @@ input, select, .btn {
   border-width : 1px;
   border-style : solid;
   font-size : 1.166em;
-  cursor : w-resize;
+  cursor : ew-resize;
 }
 
 .numField.typing {
