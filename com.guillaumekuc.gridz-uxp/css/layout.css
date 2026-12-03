@@ -135,3 +135,155 @@ body {
   display : flex;
   justify-content : flex-end;
 }
+
+/* ---- UXP widget defaults, measured in Photoshop 24.2 (UXP 6.5) ---- */
+
+/* Inputs and buttons get an 8px margin of their own: it tripled the row
+   heights and pushed the Settings tab above the panel's top. */
+input, select, .btn {
+  margin : 0;
+}
+
+/* The panel's buttons are <div class="btn"> (js/buttons.js): UXP's own
+   <button> ignores the panel's CSS. */
+.btn {
+  display : inline-flex;
+  align-items : center;
+  justify-content : center;
+  box-sizing : border-box;
+  cursor : default;
+}
+
+.btn[disabled] {
+  opacity : 0.4;
+}
+
+#topnav {
+  display : flex;
+  flex-direction : row;
+  align-items : center;
+}
+
+.topnav {
+  padding : 2px 8px;
+  margin-right : 4px;
+}
+
+/* Taller than the panel: start at the top and scroll, never centred above it */
+.outertab {
+  align-items : flex-start;
+  overflow-y : auto;
+}
+
+/* 198px at the 207px minimum, up to 222px when the panel is wider: the
+   label columns (c1, c12, c13) take the extra, so Field of Vision fits on
+   one line and its field stays joined to Focal length's. */
+#settings {
+  flex : 0 1 222px;
+  min-width : 198px;
+  align-self : flex-start;
+}
+
+#perspMatch {
+  align-self : flex-start;
+}
+
+/* Column widths: width as well as flex-basis, so a label never widens
+   its column and the fields line up from group to group. The label
+   columns grow alike, keeping c12 = c1 + c2 and c13 = c12 + c3. */
+.c1 { flex : 1 0 62px; }
+.c12 { flex : 1 0 76px; }
+.c13 { flex : 1 0 148px; }
+.c2 { width : 14px; }
+
+/* Rows do not stretch on their own: full width, so every label column
+   gets the same extra */
+#settings > .group, #settings > .row, .c13 > .row {
+  width : 100%;
+}
+.c3 { width : 72px; }
+.c4 { width : 6px; }
+.c5 { width : 22px; }
+.c6 { width : 22px; }
+
+.label.c2 {
+  padding-right : 4px;
+}
+
+.c3, .c5, .c6 {
+  display : flex;
+  align-items : center;
+}
+
+/* Below 24px the native field clips its text (0° showed as its top half) */
+.numInput {
+  height : 24px;
+}
+
+/* Icons: inline SVG (js/buttons.js), the one for the button's state shown */
+.icon {
+  display : none;
+  width : 12px;
+  height : 12px;
+}
+
+.icon path, .icon circle {
+  fill : var(--uxp-host-text-color);
+}
+
+.visibility .icon, .print .icon, .delete .icon, .ico-grab .icon {
+  width : 14px;
+  height : 14px;
+}
+
+.lock .icon-LockOpen,
+.lock.active .icon-LockClosed,
+.fovAxis.a .icon-arrows_h,
+.fovAxis.b .icon-arrows_v,
+.fovAxis.c .icon-arrows_k,
+.visibility .icon-visible,
+.visibility.active .icon-invisible,
+.icon-printer, .icon-delete, .icon-grab {
+  display : block;
+}
+
+.lock.active .icon-LockOpen,
+.visibility.active .icon-visible {
+  display : none;
+}
+
+/* Tooltips: out of the layout until hovered (hidden ones still took room) */
+.tooltiptext {
+  display : none;
+}
+
+.tooltip:hover > .tooltiptext,
+.ltooltip:hover > .tooltiptext,
+.tltooltip:hover > .tooltiptext,
+.rtooltip:hover > .tooltiptext,
+.brtooltip:hover > .tooltiptext,
+.trtooltip:hover > .tooltiptext {
+  display : block;
+}
+
+.hideTooltip .tooltiptext {
+  display : none !important;
+}
+
+/* Drag grab ring: UXP places a flex child as if the box had no border, so
+   the button sat in the ring's corner. The ring is a disc padded by 8px,
+   the button on the panel's background in its middle. */
+#dragGrabRing {
+  display : flex;
+  padding : 8px;
+  border-width : 0;
+  background-color : rgba(128, 128, 128, 0.3);
+}
+
+#dragGrabRing.active {
+  background-color : rgba(128, 128, 128, 0.6);
+}
+
+#dragGrabBtn {
+  background-color : var(--uxp-host-background-color);
+}
