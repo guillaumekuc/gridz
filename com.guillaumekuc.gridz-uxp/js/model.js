@@ -783,7 +783,8 @@ GridzPanel.model = (function () {
   // Manual adds the center of vision point to the guides, the others
   // remove it.
   function setCenterMode(event) {
-    const option = event.target.selectedOptions[0];
+    // By value: the dropdown div (dropdown.js) sets the select's value.
+    const option = event.target.querySelector(`option[value="${event.target.value}"]`);
     if (!option || option.disabled || !isMatchOpen) {
       showMatchChoices();
       return;

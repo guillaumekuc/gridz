@@ -151,11 +151,12 @@ input, select, .btn {
   align-items : center;
   justify-content : center;
   box-sizing : border-box;
-  cursor : default;
+  cursor : pointer;
 }
 
 .btn[disabled] {
   opacity : 0.4;
+  cursor : default;
 }
 
 #topnav {
@@ -310,7 +311,7 @@ input, select, .btn {
   border-width : 1px;
   border-style : solid;
   font-size : 1.166em;
-  cursor : w-resize;
+  cursor : ew-resize;
 }
 
 .numField.typing {
@@ -358,14 +359,14 @@ input.disabled + .numField {
 }
 
 .tipArrow.down {
-  top : 100%;
+  top : calc(100% - 1px);
   width : 10px;
-  height : 5px;
+  height : 6px;
   transform : translate(var(--arrowShiftX, 0px), 0px);
 }
 
 .tipArrow.left, .tipArrow.right {
-  width : 5px;
+  width : 6px;
   height : 10px;
   transform : translate(0px, var(--arrowShiftY, 0px));
 }
@@ -373,10 +374,87 @@ input.disabled + .numField {
 .tooltip .tipArrow { left : 50%; margin-left : -5px; }
 .tltooltip .tipArrow { right : 7.5px; }
 .trtooltip .tipArrow { left : 25%; }
-.ltooltip .tipArrow { left : 100%; top : 50%; margin-top : -5px; }
-.rtooltip .tipArrow { right : 100%; top : 50%; margin-top : -5px; }
-.brtooltip .tipArrow { right : 100%; top : 10px; }
+.ltooltip .tipArrow { left : calc(100% - 1px); top : 50%; margin-top : -5px; }
+.rtooltip .tipArrow { right : calc(100% - 1px); top : 50%; margin-top : -5px; }
+.brtooltip .tipArrow { right : calc(100% - 1px); top : 10px; }
 
 .tooltiptext.noArrow .tipArrow {
   display : none;
+}
+
+/* Dropdowns: a div (.dropField, js/dropdown.js) shown in place of each
+   native select, which UXP draws above every tooltip; its menu is divs too. */
+select.dropdown {
+  display : none;
+}
+
+.dropField {
+  display : flex;
+  align-items : center;
+  justify-content : space-between;
+  box-sizing : border-box;
+  min-width : 8.5em;
+  height : 22px;
+  margin : 2px 0;
+  padding : 0 6px;
+  border-width : 1px;
+  border-style : solid;
+  border-radius : 3px;
+  cursor : pointer;
+}
+
+.dropField:hover {
+  border-color : #1b6acc !important;
+}
+
+/* Spans get the panel's background in UXP: the field's instead */
+.dropText {
+  background-color : inherit;
+}
+
+.dropChevron {
+  width : 8px;
+  height : 5px;
+  margin-left : 6px;
+}
+
+.dropChevron path {
+  fill : var(--uxp-host-text-color);
+}
+
+.dropMenu {
+  display : none;
+  position : absolute;
+  top : calc(100% - 2px);
+  left : 0;
+  right : 0;
+  z-index : 200;
+  padding : 2px 0;
+  border-width : 1px;
+  border-style : solid;
+  border-radius : 3px;
+}
+
+.dropMenu.open {
+  display : block;
+}
+
+.dropOption {
+  padding : 2px 6px;
+  cursor : pointer;
+}
+
+.dropOption.selected {
+  font-weight : bold;
+}
+
+.dropOption:hover {
+  background-color : #1b6acc;
+  color : #ffffff;
+}
+
+.dropOption.disabled, .dropOption.disabled:hover {
+  background-color : transparent;
+  color : #878787;
+  cursor : default;
 }

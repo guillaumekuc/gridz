@@ -16,10 +16,12 @@ GridzPanel.ui = (function () {
   const SIDE_ARROW_HOLDERS = '.ltooltip, .rtooltip, .brtooltip';
   const TOOLTIP_MARGIN_PX = 4;
   // Arrow triangles (css/layout.css .tipArrow), by the side they point to.
+  // Each starts with a 1px band laid over the tooltip's edge: placed right
+  // at the edge, UXP's rounding left a 1px gap between arrow and tooltip.
   const ARROWS = {
-    down: '<svg class="tipArrow down" viewBox="0 0 10 5"><path d="M0 0 L10 0 L5 5 Z"/></svg>',
-    left: '<svg class="tipArrow left" viewBox="0 0 5 10"><path d="M5 0 L5 10 L0 5 Z"/></svg>',
-    right: '<svg class="tipArrow right" viewBox="0 0 5 10"><path d="M0 0 L5 5 L0 10 Z"/></svg>',
+    down: '<svg class="tipArrow down" viewBox="0 0 10 6"><path d="M0 0 H10 V1 L5 6 L0 1 Z"/></svg>',
+    left: '<svg class="tipArrow left" viewBox="0 0 6 10"><path d="M6 0 V10 H5 L0 5 L5 0 Z"/></svg>',
+    right: '<svg class="tipArrow right" viewBox="0 0 6 10"><path d="M0 0 H1 L6 5 L1 10 H0 Z"/></svg>',
   };
   // UXP lays a tooltip out a moment after it is shown: measured sooner, it
   // is an empty box at 0, 0.
@@ -249,6 +251,7 @@ GridzPanel.ui = (function () {
     // Theme: css/themes.css follows Photoshop's (prefers-color-scheme);
     // flyout menu: manifest.json and host.js.
     GridzPanel.numInput.init();
+    GridzPanel.dropdown.init();
     fillVpRows();
     listenForMouseUp();
     listenToTabs();
