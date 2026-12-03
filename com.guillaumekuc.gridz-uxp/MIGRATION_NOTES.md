@@ -57,9 +57,18 @@ UXP 6.5 input and event traps, measured in Photoshop 24.2:
   and takes the mouse (a drag selects text: no scrub). Each number input is
   shown as a `div.numField` that scrubs; a click swaps the input in to type
   (`js/numInput.js`).
+- `<select>` too: the Persp. Match tooltips went behind the dropdowns, and
+  flipping them under their button only moved some behind the other one.
+  Each is shown as a `div.dropField` with a menu of divs; the select keeps
+  the value and fires `change` (`js/dropdown.js`).
 - Only `focus` and `blur` fire, never `focusin` or `focusout`.
 - The CSS border triangle draws as a square: tooltip arrows are inline SVG
-  (`UI.js` `addArrows`). `calc()` and CSS variables in `transform` work.
+  (`UI.js` `addArrows`), laid 1px over the tooltip's edge (placed right at it,
+  rounding left a 1px gap). `calc()` and CSS variables in `transform` work.
+- A `<span>` gets the panel's background, not its parent's: set
+  `background-color : inherit` on one inside a field.
+- `getComputedStyle` keeps every `cursor` value: which ones UXP draws shows
+  only with the mouse (`grab` does).
 - An element shown a moment ago measures as an empty box at 0, 0: measure on
   a timer (`fitTooltip`).
 - `classList` does not spread (`Array.from` gives empty names): use `className`.
