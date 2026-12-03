@@ -290,6 +290,12 @@ input, select, .btn {
   background-color : var(--uxp-host-background-color);
 }
 
+/* A problem in the status line: a block, red on every line (UXP paints an
+   inline span's background on its first line only) */
+.matchAlert {
+  display : block;
+}
+
 /* Number fields: a div (.numField, js/numInput.js) shown in place of each
    native input, which UXP draws above every tooltip, with a frame of its
    own and a mouse grab that selects text instead of scrubbing. The input

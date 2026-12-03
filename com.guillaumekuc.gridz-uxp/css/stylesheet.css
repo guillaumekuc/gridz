@@ -304,7 +304,7 @@ input.mid {
 .vpName { padding : 0 8px 0 0; }
 .vpState { padding : 0 6px; border-radius : 3px; justify-self : start; }
 .vpState.invalid, .matchAlert { background-color : #c62828; color : #ffffff; }
-.matchAlert { padding : 0 4px; border-radius : 3px; -webkit-box-decoration-break : clone; box-decoration-break : clone; }
+.matchAlert { padding : 0 4px; border-radius : 3px; }
 
 .matchStatus {
   display : block;
