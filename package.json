@@ -18,7 +18,12 @@
     "test:krita": "node test/krita/run.js"
   },
   "devDependencies": {
+    "@adobe-uxp-types/photoshop": "^0.1.8",
+    "@adobe-uxp-types/uxp": "^0.1.4",
     "eslint": "^9.39.5",
     "globals": "^17.14.0"
+  },
+  "dependencies": {
+    "@bubblydoo/uxp-toolkit": "^0.0.22"
   }
 }
