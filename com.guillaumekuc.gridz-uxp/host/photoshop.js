@@ -97,6 +97,37 @@ function readHandle(pathPoint) {
   };
 }
 
+// A curved grid's path has a fifth sub path, its lens: one point at the
+// center of vision whose handles hold k and the field of view. The left
+// handle points up, DIRECTION_LENGTH long; the right one is
+// (k, FoV / π) in that length, across and down from it. Read in the left
+// handle's own frame, a crop, resize or rotation keeps both values.
+// Returns the sub path: a list of one point.
+function lensList(centerOfVision, curveK, fovRadians) {
+  const { x: centerX, y: centerY } = centerOfVision;
+
+  return [[centerX, centerY, centerX, centerY - DIRECTION_LENGTH,
+    centerX + curveK * DIRECTION_LENGTH, centerY + fovRadians / Math.PI * DIRECTION_LENGTH]];
+}
+
+function readLensPoint(pathPoint) {
+  const [anchorX, anchorY] = pathPoint.anchor;
+  const left = { x: pathPoint.leftDirection[0] - anchorX, y: pathPoint.leftDirection[1] - anchorY };
+  const right = { x: pathPoint.rightDirection[0] - anchorX, y: pathPoint.rightDirection[1] - anchorY };
+  const length = Math.hypot(left.x, left.y);
+  if (!(length > DIRECTION_EPSILON)) {
+    return null;
+  }
+
+  const across = { x: -left.y / length, y: left.x / length };
+  const down = { x: -left.x / length, y: -left.y / length };
+
+  return {
+    k: (right.x * across.x + right.y * across.y) / length,
+    fovRadians: (right.x * down.x + right.y * down.y) / length * Math.PI,
+  };
+}
+
 // "Gridz N": the first number no printed layer uses yet.
 function freeLayerNumber(usedNumbers) {
   for (let number = 0; number < MAX_PRINTED_LAYERS; number++) {
@@ -172,14 +203,16 @@ function createPhotoshop(photoshopModule, events) {
     return app.activeDocument.pathItems;
   }
 
-  // coordinates: [x, y], or [x, y, handleX, handleY] for a point whose
-  // bezier handle (rightDirection) carries a direction.
+  // coordinates: [x, y]; [x, y, handleX, handleY] for a point whose
+  // bezier handle (rightDirection) carries a direction; or [x, y, inX, inY,
+  // outX, outY] for a curve's point with both handles (curved grids).
   function cornerPoint(coordinates) {
     const point = new app.PathPointInfo();
     point.kind = constants.PointKind.CORNERPOINT;
     point.anchor = [coordinates[0], coordinates[1]];
-    point.leftDirection = point.anchor;
-    point.rightDirection = coordinates.length > 2 ? [coordinates[2], coordinates[3]] : point.anchor;
+    point.leftDirection = coordinates.length > 4 ? [coordinates[2], coordinates[3]] : point.anchor;
+    point.rightDirection = coordinates.length > 4 ? [coordinates[4], coordinates[5]] :
+      coordinates.length > 2 ? [coordinates[2], coordinates[3]] : point.anchor;
 
     return point;
   }
@@ -227,6 +260,20 @@ function createPhotoshop(photoshopModule, events) {
     });
 
     return handles;
+  }
+
+  // The lens of a curved grid ({ k, fovRadians }), or null for a straight
+  // one: its fifth sub path is then a ray, two points or more.
+  function readLens(name) {
+    const found = findPath(name);
+    const lensIndex = HANDLE_ORDER.length;
+    if (found === null || found.subPathItems.length <= lensIndex) {
+      return null;
+    }
+
+    const points = found.subPathItems[lensIndex].pathPoints;
+
+    return points.length === 1 ? readLensPoint(points[0]) : null;
   }
 
   function anchorsOf(subPath) {
@@ -594,7 +641,9 @@ function createPhotoshop(photoshopModule, events) {
     historyMark,
     drawPath,
     handleLists,
+    lensList,
     readHandles,
+    readLens,
     readSubPaths,
     hasPath,
     removePath,
