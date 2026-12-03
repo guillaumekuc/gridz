@@ -50,7 +50,7 @@ GridzPanel.ui = (function () {
     document.querySelectorAll('input').forEach((item) => {
       listenForHover(item);
       item.addEventListener('focus', () => item.classList.add('focus'));
-      item.addEventListener('focusout', () => item.classList.remove('focus'));
+      item.addEventListener('blur', () => item.classList.remove('focus'));
     });
   }
 

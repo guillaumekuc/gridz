@@ -236,8 +236,9 @@ GridzPanel.numInput = (function () {
       item.isMouseMoving = false;
       item.classList.remove('isMoving');
     });
-    item.addEventListener('focusin', () => item.select());
-    item.addEventListener('focusout', () => {
+    // focus and blur, not focusin and focusout: UXP fires only these.
+    item.addEventListener('focus', () => item.select());
+    item.addEventListener('blur', () => {
       interpretValue(item);
       fireEvent(item);
     });
@@ -292,10 +293,10 @@ GridzPanel.numInput = (function () {
   function linkFovAndFocalLength() {
     const pairs = [['#fov', '#fLength'], ['#fLength', '#fov']];
     pairs.forEach(([edited, other]) => {
-      document.querySelector(edited).addEventListener('focusin', () => {
+      document.querySelector(edited).addEventListener('focus', () => {
         document.querySelector(other).classList.add('disabled');
       });
-      document.querySelector(edited).addEventListener('focusout', () => {
+      document.querySelector(edited).addEventListener('blur', () => {
         document.querySelector(other).classList.remove('disabled');
       });
     });
