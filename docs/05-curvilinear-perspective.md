@@ -53,7 +53,7 @@ All of them start with slope R at f (g(θ) ≈ θ for small θ): **the middle of
 
 Nothing in the rotation changes, so the grid stays dynamic. In `curved-math.js` the box's three axes start as r = (sin ry, 0, cos ry), l = (−cos ry, 0, sin ry), t = up; the camera tilts up by rx and rolls by rz; each axis is then flattened with g. At k = 1 and rx = 0 this gives exactly Gridz's lVP, rVP (checked against `gridz-math.js`), and tVP at R·cot(rx) above f for any rx.
 
-One difference with today's plugin: this is a real camera. With rx ≠ 0 the horizon (lVP–rVP) moves off f, by R·tan(rx) at k = 1, where Gridz keeps it through f. That is the "Gridz camera ≠ physical camera" note of [04](04-inverse-problems.md#gridz-camera-vs-a-real-camera); a curved grid has no sensible version of Gridz's shortcut, because the bending is centred on f.
+This is a real camera: with rx ≠ 0 the horizon (lVP–rVP) moves off f, by R·tan(rx) at k = 1. Gridz used to keep it through f (the artist model, [legacy 04](legacy/04-inverse-problems-artist-model.md)); a curved grid has no sensible version of that shortcut, because the bending is centred on f. Since the camera model ([07](07-camera-model.md)) Gridz does the same.
 
 ## Five and six VPs
 
