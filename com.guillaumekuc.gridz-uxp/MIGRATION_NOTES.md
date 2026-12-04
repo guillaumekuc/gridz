@@ -70,12 +70,10 @@ UXP 6.5 input and event traps, measured in Photoshop 24.2:
 - Tooltips: one layer, the last element of `<body>`, shows the hovered
   holder's text (`js/tooltip.js`): drawn inside their holders, they went
   behind later elements (the Persp. Match status line) whatever the
-  `z-index`. The holder classes only say which side. Three modes on trial,
-  switched by the button at the right of the top bar (kept in
-  `localStorage`): flip (the layer, tried on the holder's side, the opposite
-  one, then the other two, first that crosses no panel edge), title (the
-  holder's `title`, drawn by the host if it draws them: unchecked) and footer
-  (a status line under the tab).
+  `z-index`. The holder classes only say which side: placed there, else on
+  the opposite side, else the other two, the first that crosses no panel
+  edge (picked over the host's `title` and a status-line footer, tried
+  side by side).
 - An inline element's background is painted on its first line only: a
   wrapped alert is a block (`.matchAlert`).
 - Never give `*` a background: every span and text box then paints the

@@ -213,11 +213,9 @@ async function hover(session, selector) {
   await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
 }
 
-// The three tooltip modes (js/tooltip.js), switched by the top bar's button.
-// flip: tooltips at the panel's edges (the top lock, the right-hand reset)
-// stay inside it and off their holder; title: the text in the holder's
-// title, no layer; footer: the status line under the tab shows it at once.
-async function checkTooltipModes(session) {
+// Flip (js/tooltip.js): tooltips at the panel's edges (the top lock, the
+// right-hand reset) stay inside it and off their holder.
+async function checkTooltipFlip(session) {
   for (const selector of ['#vpReset1', '#vpReset3', '#match']) {
     await hover(session, selector);
     await wait(TOOLTIP_DELAY_MS);
@@ -232,36 +230,6 @@ async function checkTooltipModes(session) {
     assert.deepStrictEqual(tip, { isShown: true, isInside: true, coversHolder: false },
       `flip: the ${selector} tooltip stays inside the panel, off its holder`);
   }
-
-  await evaluate(session, "document.querySelector('#tipModeBtn').click()");
-  await hover(session, '#preview');
-  await wait(TOOLTIP_DELAY_MS);
-  const titled = await evaluate(session, `[document.querySelector('#tipModeLabel').textContent,
-    document.querySelector('#preview').getAttribute('title') || '',
-    document.querySelector('.tooltipLayer').classList.contains('shown')]`);
-  assert.strictEqual(titled[0], 'title', 'the mode button switches to title');
-  assert.ok(titled[1].startsWith('Shows the grid solved') && !titled[2], `title: in the title attribute, no layer (${titled})`);
-
-  await evaluate(session, "document.querySelector('#tipModeBtn').click()");
-  await hover(session, '#preview');
-  const footer = await evaluate(session, `(() => {
-    const footer = document.querySelector('#tipFooter');
-    const box = footer.getBoundingClientRect();
-    return { text: footer.textContent.trim(), isShown: footer.offsetParent !== null,
-      isAtBottom: Math.abs(box.bottom - document.documentElement.clientHeight) <= 1,
-      titles: document.querySelectorAll('[title]').length,
-      overflow: document.documentElement.scrollHeight - document.documentElement.clientHeight,
-      sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
-  })()`);
-  assert.ok(footer.isShown && footer.isAtBottom && footer.text.startsWith('Shows the grid solved'),
-    `footer: shows the hovered text at the bottom (${JSON.stringify(footer)})`);
-  assert.deepStrictEqual([footer.titles, footer.overflow <= 0, footer.sideways <= 0], [0, true, true],
-    `footer: no titles left, the page does not scroll (${JSON.stringify(footer)})`);
-  await screenshot(session, 'tooltip-footer');
-
-  await evaluate(session, "document.querySelector('#tipModeBtn').click()");
-  const back = await evaluate(session, "document.querySelector('#tipModeLabel').textContent");
-  assert.strictEqual(back, 'flip', 'the mode button cycles back to flip');
 }
 
 // Types a value in a field as the user does: the input's blur reads it and fires.
@@ -336,7 +304,7 @@ async function checkPanel(session) {
   assert.ok(panel.overflow <= 0, `Persp. Match: no sideways overflow (${panel.pastEdge})`);
   await screenshot(session, 'persp-match');
   await checkTooltip(session);
-  await checkTooltipModes(session);
+  await checkTooltipFlip(session);
   server.close();
   assert.deepStrictEqual(session.errors, [], 'no error while used');
 
@@ -349,7 +317,7 @@ async function main() {
     const session = await connect((await pageTarget()).webSocketDebuggerUrl);
     const panel = await checkPanel(session);
     session.close();
-    console.log(`panel-uxp: loads, Generate, Persp. Match at ${PANEL_SIZE.width} px, fields aligned at x=${panel.fieldsLeft}, scrub and type, curvature, tooltip layer, flip/title/footer modes; screenshots in test/panel-uxp/out`);
+    console.log(`panel-uxp: loads, Generate, Persp. Match at ${PANEL_SIZE.width} px, fields aligned at x=${panel.fieldsLeft}, scrub and type, curvature, tooltip layer, flip at the edges; screenshots in test/panel-uxp/out`);
   } finally {
     chrome.kill();
   }
