@@ -449,6 +449,17 @@ function createPhotoshop(photoshopModule, events) {
     return allLayers(app.activeDocument.layers, []).find((layer) => layer.name === IMAGE_LAYER_NAME);
   }
 
+  // Photoshop 2026 ignores the DOM's allLocked setter: the lock goes through
+  // the Lock All action, the DOM flag kept in step for the getter.
+  function setLocked(layer, isLocked) {
+    action.batchPlay([{
+      _obj: 'applyLocking',
+      _target: [{ _ref: 'layer', _id: layer.id }],
+      layerLocking: { _obj: 'layerLocking', protectAll: isLocked },
+    }], SYNC);
+    layer.allLocked = isLocked;
+  }
+
   // Made on top of the stack; the user's selected layers stay selected.
   async function createImageLayer(document) {
     const selected = document.activeLayers.slice();
@@ -471,7 +482,7 @@ function createPhotoshop(photoshopModule, events) {
     const pixels = rasterize(pointLists, size.width, size.height);
     const document = app.activeDocument;
     const layer = findImageLayer() || await createImageLayer(document);
-    layer.allLocked = false;
+    setLocked(layer, false);
     const options = { width: size.width, height: size.height, components: 4, colorSpace: 'RGB' };
     if (document.colorProfileName) {
       options.colorProfile = document.colorProfileName;
@@ -481,7 +492,7 @@ function createPhotoshop(photoshopModule, events) {
       await imaging.putPixels({ layerID: layer.id, imageData, replace: true });
     } finally {
       imageData.dispose();
-      layer.allLocked = true;
+      setLocked(layer, true);
     }
   }
 
@@ -499,7 +510,7 @@ function createPhotoshop(photoshopModule, events) {
   function removeImageIfAny() {
     const layer = findImageLayer();
     if (layer) {
-      layer.allLocked = false;
+      setLocked(layer, false);
       layer.delete();
     }
   }
