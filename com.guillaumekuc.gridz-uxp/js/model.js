@@ -15,7 +15,7 @@ GridzPanel.model = (function () {
   // focal length is the 35 mm equivalent.
   const FULL_FRAME_DIAGONAL_MM = Math.sqrt(36 * 36 + 24 * 24);
   const DEFAULT_FOV_DEG = 90;
-  const LOCK_NAMES = ['cvxLock', 'cvyLock', 'fovLock', 'rxLock', 'ryLock', 'rzLock'];
+  const LOCK_NAMES = ['cvxLock', 'cvyLock', 'fovLock', 'rxLock', 'ryLock', 'rzLock', 'curvatureLock'];
   const FOV_AXIS_BY_CLASS = { a: 'h', b: 'v', c: 'k' };
   const MATCH_POLL_MS = 400;
   // What each vanishing point row says, by the host's state for it: only
