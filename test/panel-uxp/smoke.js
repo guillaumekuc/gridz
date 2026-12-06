@@ -252,6 +252,27 @@ const READ_CURVATURE = `(() => {
   };
 })()`;
 
+// The curvature lock: the field disabled, a double-click on its label
+// keeps the value; pressed again, the field back.
+async function checkCurvatureLock(session) {
+  const PRESS_LOCK = `(() => {
+    const lock = document.querySelector('#curvatureLock');
+    lock.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  })()`;
+  await evaluate(session, PRESS_LOCK);
+  await evaluate(session, "document.querySelector('.resets[data-resets=\"curvature\"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))");
+  await wait(SETTLE_MS);
+  const locked = await evaluate(session, `(() => ({
+    isDisabled: document.querySelector('#curvature').disabled,
+    value: document.querySelector('#curvature').value,
+  }))()`);
+  assert.deepStrictEqual(locked, { isDisabled: true, value: '60 %' }, 'curvature lock: field disabled, reset skipped');
+  await evaluate(session, PRESS_LOCK);
+  assert.strictEqual(await evaluate(session, "document.querySelector('#curvature').disabled"), false,
+    'curvature lock: pressed again, the field back');
+}
+
 // Curvature 60 % (k 0.4): the grid is redrawn curved (a lens sub path of
 // one point), the field of vision may pass 180°, Persp. Match is off. Back
 // to 0 %: the field of vision comes back under 180°, Persp. Match on.
@@ -262,6 +283,7 @@ async function checkCurvature(session) {
   assert.deepStrictEqual(curved, { fovMax: '359', fov: '220°', isMatchOff: true, lensPoints: 1 },
     'curvature 60 %: curved grid, FoV past 180°, Persp. Match off');
   await screenshot(session, 'settings-curved');
+  await checkCurvatureLock(session);
   await typeValue(session, '#curvature', '0');
   const straight = await evaluate(session, READ_CURVATURE);
   assert.deepStrictEqual([straight.fovMax, straight.fov, straight.isMatchOff], ['180', '180°', false],
