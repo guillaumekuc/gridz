@@ -23,8 +23,6 @@ const PATH_NAMES = {
   guides3: `guides 3VP [${GRID_NAME}]`,
   // The grid solved from the guides, a path of its own beside them.
   preview: `preview [${GRID_NAME}]`,
-  // Print's own grid, controls and rays, removed once printed.
-  print: `print [${GRID_NAME}]`,
 };
 const HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
 const PRINT_LAYER_OPACITY = 30;
@@ -449,6 +447,29 @@ function createPhotoshop(photoshopModule, events) {
     return allLayers(app.activeDocument.layers, []).find((layer) => layer.name === IMAGE_LAYER_NAME);
   }
 
+  // Photoshop 2026 ignores the DOM's allLocked setter: the lock goes through
+  // the Lock All action, the DOM flag kept in step for the getter.
+  function setLocked(layer, isLocked) {
+    action.batchPlay([{
+      _obj: 'applyLocking',
+      _target: [{ _ref: 'layer', _id: layer.id }],
+      layerLocking: { _obj: 'layerLocking', protectAll: isLocked },
+    }], SYNC);
+    layer.allLocked = isLocked;
+  }
+
+  // The live grid back on top of the stack (a print may have put its group above).
+  function keepImageOnTop(layer) {
+    const document = app.activeDocument;
+    if (document.layers[0] === layer) {
+      return;
+    }
+
+    setLocked(layer, false);
+    layer.move(document.layers[0], constants.ElementPlacement.PLACEBEFORE);
+    setLocked(layer, true);
+  }
+
   // Made on top of the stack; the user's selected layers stay selected.
   async function createImageLayer(document) {
     const selected = document.activeLayers.slice();
@@ -471,7 +492,7 @@ function createPhotoshop(photoshopModule, events) {
     const pixels = rasterize(pointLists, size.width, size.height);
     const document = app.activeDocument;
     const layer = findImageLayer() || await createImageLayer(document);
-    layer.allLocked = false;
+    setLocked(layer, false);
     const options = { width: size.width, height: size.height, components: 4, colorSpace: 'RGB' };
     if (document.colorProfileName) {
       options.colorProfile = document.colorProfileName;
@@ -481,7 +502,7 @@ function createPhotoshop(photoshopModule, events) {
       await imaging.putPixels({ layerID: layer.id, imageData, replace: true });
     } finally {
       imageData.dispose();
-      layer.allLocked = true;
+      setLocked(layer, true);
     }
   }
 
@@ -499,28 +520,43 @@ function createPhotoshop(photoshopModule, events) {
   function removeImageIfAny() {
     const layer = findImageLayer();
     if (layer) {
-      layer.allLocked = false;
+      setLocked(layer, false);
       layer.delete();
     }
   }
 
-  // The grid as a faint shape layer, named after its rotations, inside the
-  // group of its camera (groupName), from the path pathName.
-  async function printGrid(rotationLabel, groupName, pathName) {
-    const document = app.activeDocument;
-    selectPath(pathName);
-    action.batchPlay(shapeFromPathDescriptors(PRINT_STROKE_WIDTH), SYNC);
-    const layer = document.activeLayers[0];
+  // A printed grid: faint, named after its rotations, inside the group of
+  // its camera (groupName), selected.
+  async function placePrinted(layer, rotationLabel, groupName) {
     layer.opacity = PRINT_LAYER_OPACITY;
     const scan = scanLayers(groupName);
     const number = freeLayerNumber(scan.usedNumbers);
     if (number !== undefined) {
       layer.name = `${GRID_NAME} ${number} ${rotationLabel}`;
     }
-    const group = scan.group || await document.createLayerGroup({ name: groupName });
+    const group = scan.group || await app.activeDocument.createLayerGroup({ name: groupName });
     layer.move(group, constants.ElementPlacement.PLACEINSIDE);
     layer.selected = true;
-    deselectPath(pathName);
+  }
+
+  // The image layer frozen: a copy no longer tied to the panel, shown even
+  // when the grid is hidden, locked like it.
+  async function printImage(rotationLabel, groupName) {
+    const image = findImageLayer();
+    const layer = await image.duplicate();
+    setLocked(layer, false);
+    layer.visible = true;
+    await placePrinted(layer, rotationLabel, groupName);
+    setLocked(layer, true);
+    keepImageOnTop(image);
+  }
+
+  // Without the image layer: the grid path as a shape layer.
+  async function printGrid(rotationLabel, groupName) {
+    selectPath(PATH_NAMES.grid);
+    action.batchPlay(shapeFromPathDescriptors(PRINT_STROKE_WIDTH), SYNC);
+    await placePrinted(app.activeDocument.activeLayers[0], rotationLabel, groupName);
+    deselectPath(PATH_NAMES.grid);
   }
 
   // rename(name): the group's new name, or undefined to leave it.
@@ -660,6 +696,7 @@ function createPhotoshop(photoshopModule, events) {
     currentTool,
     selectTool,
     printGrid,
+    printImage,
     canDrawImage,
     drawImage,
     hasImage,
