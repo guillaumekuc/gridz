@@ -23,6 +23,8 @@ const PATH_NAMES = {
   guides3: `guides 3VP [${GRID_NAME}]`,
   // The grid solved from the guides, a path of its own beside them.
   preview: `preview [${GRID_NAME}]`,
+  // Print's own grid, controls and rays, removed once printed.
+  print: `print [${GRID_NAME}]`,
 };
 const HANDLE_ORDER = ['centerOfVision', 'left', 'top', 'right'];
 const PRINT_LAYER_OPACITY = 30;
@@ -503,10 +505,10 @@ function createPhotoshop(photoshopModule, events) {
   }
 
   // The grid as a faint shape layer, named after its rotations, inside the
-  // group of its camera (groupName).
-  async function printGrid(rotationLabel, groupName) {
+  // group of its camera (groupName), from the path pathName.
+  async function printGrid(rotationLabel, groupName, pathName) {
     const document = app.activeDocument;
-    selectPath(PATH_NAMES.grid);
+    selectPath(pathName);
     action.batchPlay(shapeFromPathDescriptors(PRINT_STROKE_WIDTH), SYNC);
     const layer = document.activeLayers[0];
     layer.opacity = PRINT_LAYER_OPACITY;
@@ -518,7 +520,7 @@ function createPhotoshop(photoshopModule, events) {
     const group = scan.group || await document.createLayerGroup({ name: groupName });
     layer.move(group, constants.ElementPlacement.PLACEINSIDE);
     layer.selected = true;
-    deselectPath(PATH_NAMES.grid);
+    deselectPath(pathName);
   }
 
   // rename(name): the group's new name, or undefined to leave it.

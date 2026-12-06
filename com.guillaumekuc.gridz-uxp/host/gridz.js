@@ -187,35 +187,37 @@ function createGridz(core, photoshop) {
   // document, and without it only the four handles are drawn. A grid already
   // there is replaced: a second "Gridz" path would make Photoshop ask for a
   // new name.
-  // The grid path holds the four handles (center of vision, left, top,
-  // right; the panel and Grab read them back), then the rays. With the
-  // Imaging API the rays are also drawn as pixels in a locked layer, and
-  // that layer is what shows: the path stays underneath, hidden.
-  function drawCurvedPath() {
-    refreshCanvasUnit();
-
-    return curvedGrid.drawPath(coreCamera(), state.canvasUnit, state.curveK, state.canvas, state.rayCount);
-  }
-
-  function drawStraightPath() {
+  // The grid path holds the controls: the four handles (center of vision,
+  // left, top, right; the panel, Grab, undo and frame changes read them
+  // back), then a curved grid's lens. With the Imaging API the rays go
+  // straight into a locked image layer, which is what shows; without it
+  // (or outside RGB) they are drawn in the path after the controls.
+  // { controls, rays, lines }: sub path lists, lines for the image layer.
+  function gridLists() {
     let points = vanishingPoints();
-    let rayLists = rayPointLists(points);
-    photoshop.drawPath(PATH_NAMES.grid, photoshop.handleLists(points).concat(rayLists));
+    let rayLists;
+    if (!curves.isStraight(state.curveK)) {
+      return curvedGrid.gridLists(coreCamera(), state.canvasUnit, state.curveK, state.canvas, state.rayCount);
+    }
 
-    return rayLists;
+    rayLists = rayPointLists(points);
+
+    return { controls: photoshop.handleLists(points), rays: rayLists, lines: rayLists };
   }
 
   async function construct() {
-    let lineLists;
+    let lists;
+    let isImage = photoshop.canDrawImage();
     state.canvas = photoshop.canvasSize();
     photoshop.removePathIfAny(PATH_NAMES.grid);
     await photoshop.withPixelUnits(async function () {
-      lineLists = curves.isStraight(state.curveK) ? drawStraightPath() : drawCurvedPath();
+      lists = gridLists();
+      photoshop.drawPath(PATH_NAMES.grid, isImage ? lists.controls : lists.controls.concat(lists.rays));
     });
-    if (!photoshop.canDrawImage()) {
+    if (!isImage) {
       return;
     }
-    await photoshop.drawImage(lineLists, state.canvas);
+    await photoshop.drawImage(lists.lines, state.canvas);
     photoshop.deselectPath(PATH_NAMES.grid);
   }
 
@@ -224,7 +226,8 @@ function createGridz(core, photoshop) {
     redraw: 'Gridz: redraw',
     matchPreview: 'Gridz: match preview',
     match: 'Gridz: match',
-    guides: 'Gridz: guides'
+    guides: 'Gridz: guides',
+    print: 'Gridz: print'
   };
 
   // A value changed in the panel. No grid generated yet: the values only
@@ -1248,11 +1251,22 @@ function createGridz(core, photoshop) {
       state.canvas);
   }
 
+  // Printed from a path of its own, controls and rays, removed after: the
+  // grid path may hold the controls only. One history step.
   async function printGrid() {
-    let rotation = state.camera.rotation;
-    await photoshop.printGrid('[' + Math.round(rotation.x.degrees) + ',' +
-      Math.round(rotation.y.degrees) + ',' + Math.round(rotation.z.degrees) + ']',
-    perspectiveGroupName());
+    let label = '[' + ['x', 'y', 'z'].map((axis) => Math.round(state.camera.rotation[axis].degrees)) + ']';
+    await photoshop.inHistoryStep(STEPS.print, async function () {
+      photoshop.removePathIfAny(PATH_NAMES.print);
+      await photoshop.withPixelUnits(async function () {
+        let lists = gridLists();
+        photoshop.drawPath(PATH_NAMES.print, lists.controls.concat(lists.rays));
+      });
+      try {
+        await photoshop.printGrid(label, perspectiveGroupName(), PATH_NAMES.print);
+      } finally {
+        photoshop.removePathIfAny(PATH_NAMES.print);
+      }
+    });
   }
 
   // The image layer when there is one (its path stays hidden), else the path.
