@@ -1251,21 +1251,17 @@ function createGridz(core, photoshop) {
       state.canvas);
   }
 
-  // Printed from a path of its own, controls and rays, removed after: the
-  // grid path may hold the controls only. One history step.
+  // The image layer copied when there is one, else the path as a shape
+  // layer. One history step.
   async function printGrid() {
     let label = '[' + ['x', 'y', 'z'].map((axis) => Math.round(state.camera.rotation[axis].degrees)) + ']';
     await photoshop.inHistoryStep(STEPS.print, async function () {
-      photoshop.removePathIfAny(PATH_NAMES.print);
-      await photoshop.withPixelUnits(async function () {
-        let lists = gridLists();
-        photoshop.drawPath(PATH_NAMES.print, lists.controls.concat(lists.rays));
-      });
-      try {
-        await photoshop.printGrid(label, perspectiveGroupName(), PATH_NAMES.print);
-      } finally {
-        photoshop.removePathIfAny(PATH_NAMES.print);
+      if (photoshop.hasImage()) {
+        await photoshop.printImage(label, perspectiveGroupName());
+        return;
       }
+
+      await photoshop.printGrid(label, perspectiveGroupName());
     });
   }
 
