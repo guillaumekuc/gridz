@@ -333,8 +333,10 @@ GridzPanel.model = (function () {
     fov.axis = camera.axis;
     state.canvas.h = parseInt(camera.height);
     state.canvas.w = parseInt(camera.width);
-    GridzPanel.curvature.show(camera.curvature);
+    // Values first: curvature.show fires the field of vision's change, which
+    // reads the field back (fovToF).
     showValues();
+    GridzPanel.curvature.show(camera.curvature);
   }
 
   // Crop, canvas size, image size, image rotation, trim, reveal all, and
