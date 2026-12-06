@@ -1,7 +1,8 @@
 // The grid as an image layer (UXP, Imaging API): the rasterizer draws clipped
 // anti-aliased lines; with `imaging` the host draws the rays into a locked
-// layer on top and hides the path, Hide/Show/Delete follow the layer; without
-// it nothing changes (the golden checks run that case).
+// layer on top, the path keeps only the controls (handles, lens), Print draws
+// a path of its own, Hide/Show/Delete follow the layer; without it nothing
+// changes (the golden checks run that case).
 const test = require('node:test');
 const assert = require('assert');
 const { rasterize, clipSegment, LINE_ALPHA } = require('../../com.guillaumekuc.gridz-uxp/host/gridImage.js');
@@ -47,7 +48,7 @@ test('given a steep diagonal, when rasterized, then about one pixel per row is p
 function imagingHost() {
   const stub = uxpStub.createUxpStub({ width: WIDTH, height: HEIGHT });
   const document = stub.app.activeDocument;
-  const userLayer = { name: 'Paint', selected: true, kind: 'pixel' };
+  const userLayer = { name: 'Paint', selected: true, kind: 'pixel', opacity: 100, move() {} };
   const puts = [];
   document.mode = uxpStub.constants.DocumentMode.RGB;
   document.layers.push(userLayer);
@@ -69,14 +70,15 @@ function imagingHost() {
   return { stub, document, userLayer, puts, bridge: createBridge(stub.photoshopModule) };
 }
 
-async function generate(bridge) {
+async function generate(bridge, curvature) {
   await bridge.call('receiveVars', { cvx: WIDTH / 2, cvy: HEIGHT / 2, fovDeg: 90, fovRad: Math.PI / 2,
-    fovAxis: 'h', fLengthMm: 24, rxDeg: 10, rxRad: 0.17, ryDeg: 30, ryRad: 0.52, rzDeg: 0, rzRad: 0 });
+    fovAxis: 'h', fLengthMm: 24, rxDeg: 10, rxRad: 0.17, ryDeg: 30, ryRad: 0.52, rzDeg: 0, rzRad: 0,
+    curvature: curvature || 0 });
   await bridge.call('getCanvas');
   await bridge.call('construct');
 }
 
-test('given the Imaging API, when the grid is generated, then its rays fill a locked layer on top and the path stays', async () => {
+test('given the Imaging API, when the grid is generated, then its rays fill a locked layer on top and the path keeps the handles', async () => {
   const host = imagingHost();
   await generate(host.bridge);
   const layer = host.document.layers[0];
@@ -86,10 +88,32 @@ test('given the Imaging API, when the grid is generated, then its rays fill a lo
   assert.strictEqual(host.puts[0].isLocked, false, 'unlocked while written');
   assert.strictEqual(host.puts[0].imageData.pixels.length, WIDTH * HEIGHT * 4);
   assert.ok(paintedCount(host.puts[0].imageData.pixels) > 0, 'rays drawn');
-  assert.ok(host.stub.recorded.paths.some((recorded) => recorded.name === 'Gridz'), 'the path is kept');
+  assert.strictEqual(gridPath(host).subPathItems.length, 4, 'the path keeps the four handles, no rays');
   assert.strictEqual(host.userLayer.selected, true, "the user's layer stays selected");
   await generate(host.bridge);
   assert.strictEqual(host.document.layers.filter((each) => each.name === 'Gridz grid').length, 1, 'one layer, rewritten');
+});
+
+function gridPath(host) {
+  return host.document.pathItems.find((item) => item.name === 'Gridz');
+}
+
+test('given a curved image grid, when generated, then the path keeps the handles and the lens', async () => {
+  const host = imagingHost();
+  await generate(host.bridge, 60);
+  const subPaths = gridPath(host).subPathItems;
+  assert.strictEqual(subPaths.length, 5);
+  assert.strictEqual(subPaths[4].pathPoints.length, 1, 'the lens: one point');
+});
+
+test('given an image grid, when printed, then a path of its own with the rays is drawn and removed', async () => {
+  const host = imagingHost();
+  await generate(host.bridge);
+  await host.bridge.call('printGrid');
+  const printed = host.stub.recorded.paths.find((recorded) => recorded.name === 'print [Gridz]');
+  assert.ok(printed && printed.subPaths.length > 4, 'printed with its rays');
+  assert.ok(!host.document.pathItems.some((item) => item.name === 'print [Gridz]'), 'its path removed');
+  assert.strictEqual(gridPath(host).subPathItems.length, 4, 'the grid path untouched');
 });
 
 test('given an image grid, when hidden, shown and deleted, then the layer follows', async () => {

@@ -1,8 +1,8 @@
 // Curved grids in Photoshop (docs/05): how gridz.js draws one and reads one
 // back. The path holds the four handles where the axes land with g, then a
-// lens sub path (k and the field of view, photoshop.lensList), then the
-// curves as Béziers (core curves.js). A path without a lens is a straight
-// grid, read as before.
+// lens sub path (k and the field of view, photoshop.lensList), then, when
+// no image layer shows the grid, the curves as Béziers (core curves.js). A
+// path without a lens is a straight grid, read as before.
 // core: { geometry, curves }; photoshop: createPhotoshop(...).
 
 // Each Bézier as this many lines in the image layer.
@@ -12,15 +12,18 @@ function createCurvedGrid(core, photoshop) {
   const { geometry, curves } = core;
   const PATH_NAMES = photoshop.PATH_NAMES;
 
-  // Draws the grid path; returns the curves as polylines for the image layer.
-  function drawPath(camera, canvasUnit, curveK, canvas, rayCount) {
+  // The grid as sub path lists: controls (the four handles, then the lens),
+  // the curves as Béziers, and the curves as polylines for the image layer.
+  function gridLists(camera, canvasUnit, curveK, canvas, rayCount) {
     const points = curves.vanishingPoints(camera, canvasUnit, curveK);
     const curveLists = curves.curveLists(camera, canvasUnit, curveK, canvas, rayCount);
-    photoshop.drawPath(PATH_NAMES.grid, photoshop.handleLists(points)
-      .concat([photoshop.lensList(camera.centerOfVision, curveK, camera.fovRadians)])
-      .concat(curveLists));
 
-    return curves.flatten(curveLists, CURVE_FLATTEN_STEPS);
+    return {
+      controls: photoshop.handleLists(points)
+        .concat([photoshop.lensList(camera.centerOfVision, curveK, camera.fovRadians)]),
+      rays: curveLists,
+      lines: curves.flatten(curveLists, CURVE_FLATTEN_STEPS),
+    };
   }
 
   // { camera, curveK } of the grid path, or null when it cannot be read. A
@@ -50,7 +53,7 @@ function createCurvedGrid(core, photoshop) {
     return { camera, curveK: lens.k };
   }
 
-  return { drawPath, cameraFromPath };
+  return { gridLists, cameraFromPath };
 }
 
 module.exports = { createCurvedGrid };
