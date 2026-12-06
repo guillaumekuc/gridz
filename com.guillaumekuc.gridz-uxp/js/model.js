@@ -339,70 +339,25 @@ GridzPanel.model = (function () {
     GridzPanel.curvature.show(camera.curvature);
   }
 
-  // Crop, canvas size, image size, image rotation, trim, reveal all, and
-  // history steps: Photoshop moves the grid path with the document, the host
-  // reads the camera back on the new canvas and the panel shows it, silently.
-  // Event data: "ver1,{json}" or the parsed object, by Photoshop version.
-  function eventPayload(data) {
-    if (typeof data === 'object' && data !== null) {
-      return data;
-    }
-
-    const text = String(data);
-    try {
-      return JSON.parse(text.slice(text.indexOf('{')));
-    } catch (unreadable) {
-      return null;
-    }
-  }
-
-  // A history step selected, not a layer or a tool (same "select" event).
-  function isHistorySelect(payload) {
-    const text = JSON.stringify(payload.eventData || {});
-
-    return text.indexOf('historyState') !== -1 || text.indexOf('HstS') !== -1;
-  }
-
-  // Image Rotation and a straightened crop carry their turn in degrees
-  // (clockwise), as a number or { _unit, _value } by Photoshop version.
-  function eventAngle(payload) {
-    const angle = (payload.eventData || {}).angle;
-    const degrees = Number(angle && typeof angle === 'object' ? angle._value : angle);
-
-    return isFinite(degrees) ? degrees : 0;
-  }
-
-  // UXP hands each event as (name, descriptor): the payload CEP's JSON
-  // callback carried.
-  function onFrameEvent(kind, eventName, descriptor) {
-    const payload = { eventID: eventName, eventData: descriptor || {} };
-    if (state.isInGrabMode || (kind === 'history' && !isHistorySelect(payload))) {
+  // A frame or history change the host watcher saw (js/host.js), whatever
+  // made it: Photoshop moved the grid path with the document (or the
+  // history brought another one back), the host reads the camera back on
+  // the new canvas and the panel shows it, silently.
+  function onDocumentChanged(event) {
+    if (state.isInGrabMode) {
       return;
     }
 
-    callHost('reframe', kind, eventAngle(payload)).then((camera) => {
+    callHost('reframe', event.data, 0).then((camera) => {
       if (camera) {
-        debug('frame changed (' + kind + '): ' + camera);
+        debug('document changed (' + event.data + '): ' + camera);
         displayCamera(camera);
       }
     });
   }
 
-  // The host names the events by kind ({ crop: 'crop', ... }).
   function initFrameEvents() {
-    callHost('frameEvents').then((eventsByKind) => {
-      const kindByName = {};
-      Object.keys(eventsByKind || {}).forEach((kind) => {
-        kindByName[eventsByKind[kind]] = kind;
-      });
-      const names = Object.keys(kindByName);
-      if (!names.length) {
-        return;
-      }
-
-      host().listenToPhotoshop(names, (eventName, descriptor) =>
-        onFrameEvent(kindByName[eventName], eventName, descriptor));
-    });
+    host().addEventListener('documentChanged', onDocumentChanged);
   }
 
   /*
