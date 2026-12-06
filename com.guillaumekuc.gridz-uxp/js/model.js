@@ -862,7 +862,12 @@ GridzPanel.model = (function () {
     }
   }
 
+  // No document (documentId null or not read yet): nothing to key it to.
   function setCookie(key, value) {
+    if (documentId === null || documentId === undefined) {
+      return;
+    }
+
     try {
       window.localStorage.setItem(documentId + '[' + key + ']', String(value));
     } catch (unavailable) {
