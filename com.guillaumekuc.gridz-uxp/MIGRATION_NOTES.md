@@ -131,9 +131,12 @@ writes the rays as pixels (`host/gridImage.js`, 1px anti-aliased) straight
 into a locked layer "Gridz grid" on top of the stack: the layer is the
 visualizer. The "Gridz" path keeps only the controls (the four handles, a
 curved grid's lens), hidden: Grab, Persp. Match, undo, document switch and
-frame changes read the camera from it. Print draws a path of its own
-("print [Gridz]", controls and rays), makes the shape layer from it and
-removes it, in one history step. Hide/Show and Delete act on the layer. RGB documents only;
+frame changes read the camera from it. Print copies the layer (a frozen
+grid, no longer tied to the panel) into the camera's group, faint and
+locked; without the image layer it makes a shape layer from the path.
+Hide/Show and Delete act on the layer. Generate, Delete and Print are one
+history step each. Photoshop 2026 ignores the DOM's `allLocked` setter:
+locks go through the Lock All action (`applyLocking`). RGB documents only;
 without `imaging` (Photoshop 24.2 here: not even `imaging_beta`, which was
 prerelease-only) or in another mode, the grid is the path as before.
 
