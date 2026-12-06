@@ -126,11 +126,14 @@ Scripting it over CDP: UXP has no default execution context, so
 
 ## The grid as an image layer (UXP only)
 
-With `require('photoshop').imaging` (Photoshop 24.4+), each grid draw also
-writes the rays as pixels (`host/gridImage.js`, 1px anti-aliased) into a
-locked layer "Gridz grid" on top of the stack, and hides the path: the
-layer is the visualizer, the path stays underneath for Grab, Persp. Match
-and Print. Hide/Show and Delete act on the layer. RGB documents only;
+With `require('photoshop').imaging` (Photoshop 24.4+), each grid draw
+writes the rays as pixels (`host/gridImage.js`, 1px anti-aliased) straight
+into a locked layer "Gridz grid" on top of the stack: the layer is the
+visualizer. The "Gridz" path keeps only the controls (the four handles, a
+curved grid's lens), hidden: Grab, Persp. Match, undo, document switch and
+frame changes read the camera from it. Print draws a path of its own
+("print [Gridz]", controls and rays), makes the shape layer from it and
+removes it, in one history step. Hide/Show and Delete act on the layer. RGB documents only;
 without `imaging` (Photoshop 24.2 here: not even `imaging_beta`, which was
 prerelease-only) or in another mode, the grid is the path as before.
 
@@ -152,7 +155,8 @@ others and is kept per document with them.
   canvas, fitted with Hermite Béziers (within 0.35 px of the samples, ~8
   points per curve). The image layer gets them flattened, 8 lines per Bézier.
 - **Path**: the four handles where the axes land with g (a direction when
-  off the sphere), then a **lens** sub path, then the curves. The lens is one
+  off the sphere), then a **lens** sub path, then the curves (only without
+  the image layer). The lens is one
   point at the center of vision: left handle up, 100 px; right handle
   (k, FoV/π) in that length. Read in the left handle's frame, it survives a
   crop, resize or rotation. A path with no single-point fifth sub path is
