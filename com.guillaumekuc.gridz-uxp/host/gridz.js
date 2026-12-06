@@ -887,15 +887,9 @@ function createGridz(core, photoshop) {
 
   // The guides and the preview (and the pen-drawn slots of older versions).
   function removeMatchPaths() {
-    let count;
-    photoshop.removePathIfAny(PATH_NAMES.lVP);
-    photoshop.removePathIfAny(PATH_NAMES.tVP);
-    photoshop.removePathIfAny(PATH_NAMES.rVP);
-    photoshop.removePathIfAny(PATH_NAMES.bVP);
-    for (count = 1; count <= 3; count++) {
-      photoshop.removePathIfAny(PATH_NAMES['guides' + count]);
-    }
-    photoshop.removePathIfAny(PATH_NAMES.preview);
+    ['lVP', 'tVP', 'rVP', 'bVP', 'guides1', 'guides2', 'guides3', 'preview'].forEach(function (key) {
+      photoshop.removePathIfAny(PATH_NAMES[key]);
+    });
   }
 
   // The user's tool is kept for restoreTool, unless it is already Direct
