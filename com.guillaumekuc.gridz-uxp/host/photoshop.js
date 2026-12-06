@@ -60,11 +60,17 @@ function infiniteDirection(handle) {
 // handle at infinity (±Infinity in the core) is a direction: a point at the
 // center of vision whose bezier handle points along it, so no coordinate in
 // the path is infinite (Photoshop loops stroking one, NaNs moving one).
+// The center of vision's left handle is the frame reference: up,
+// DIRECTION_LENGTH long. Photoshop turns and scales it with the document,
+// so readFrame tells a crop, resize or rotation apart whatever made it.
 function handleLists(handles) {
   const center = handles.centerOfVision;
 
   return HANDLE_ORDER.map((handleName) => {
     const point = handles[handleName];
+    if (handleName === 'centerOfVision') {
+      return [[center.x, center.y, center.x, center.y - DIRECTION_LENGTH, center.x, center.y]];
+    }
     if (isFinite(point.x) && isFinite(point.y)) {
       return [[point.x, point.y]];
     }
@@ -95,6 +101,21 @@ function readHandle(pathPoint) {
     y: Math.abs(direction.y) > DIRECTION_EPSILON ? signOf(direction.y) * Infinity : anchor[1],
     direction,
   };
+}
+
+// The frame reference of a grid path's center of vision: { scale, angle }
+// (radians, clockwise on screen) since it was drawn; null in a path drawn
+// before it existed.
+function readFramePoint(pathPoint) {
+  const [anchorX, anchorY] = pathPoint.anchor;
+  const left = pathPoint.leftDirection || pathPoint.anchor;
+  const offset = { x: left[0] - anchorX, y: left[1] - anchorY };
+  const length = Math.hypot(offset.x, offset.y);
+  if (!(length > DIRECTION_EPSILON)) {
+    return null;
+  }
+
+  return { scale: length / DIRECTION_LENGTH, angle: Math.atan2(offset.x, -offset.y) };
 }
 
 // A curved grid's path has a fifth sub path, its lens: one point at the
@@ -261,6 +282,10 @@ function createPhotoshop(photoshopModule, events) {
     });
 
     return handles;
+  }
+
+  function readFrame(name) {
+    return readFramePoint(pathNamed(name).subPathItems[0].pathPoints[0]);
   }
 
   // The lens of a curved grid ({ k, fovRadians }), or null for a straight
@@ -683,6 +708,7 @@ function createPhotoshop(photoshopModule, events) {
     lensList,
     readHandles,
     readLens,
+    readFrame,
     readSubPaths,
     hasPath,
     removePath,
