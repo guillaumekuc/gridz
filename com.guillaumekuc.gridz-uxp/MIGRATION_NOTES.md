@@ -35,8 +35,7 @@ com.guillaumekuc.gridz-uxp/
 | `document.suspendHistory(name, 'script')` | `executionContext.hostControl.suspendHistory` / `resumeHistory` |
 | history state set by assignment | `select` historyState by id (batchPlay) |
 | `executeAction` / `executeActionGet` | `action.batchPlay`, synchronous |
-| `PhotoshopRegisterEvent` + JSON callback | `action.addNotificationListener(names)` |
-| `documentAfterActivate` | `select/open/close/make` notifications, active document id compared |
+| `PhotoshopRegisterEvent` + JSON callback, `documentAfterActivate` | document watcher (below) |
 | [Gridz] menu scripts | plugin commands (Plugins > Gridz), bindable to shortcuts |
 | flyout menu XML | `menuItems` in the manifest, `invokeMenu` in host.js |
 | `document.cookie` per document | `localStorage`, same `docId[key]` names |
@@ -139,6 +138,32 @@ history step each. Photoshop 2026 ignores the DOM's `allLocked` setter:
 locks go through the Lock All action (`applyLocking`). RGB documents only;
 without `imaging` (Photoshop 24.2 here: not even `imaging_beta`, which was
 prerelease-only) or in another mode, the grid is the path as before.
+
+## Document watcher (UXP only)
+
+Photoshop sends plugins no notification for scripted actions: a document
+made, closed, rotated or a history state picked by this plugin, another one
+or ExtendScript (COM) never reaches `addNotificationListener` (checked in
+Photoshop 2026 with `all`: only `layersFiltered` came). So `js/host.js`
+reads the active document every 300 ms (id, canvas size, active and newest
+history state; ~0.5 ms a read), notifications only making it look sooner,
+and every change takes the same way whatever made it:
+
+- another document: `documentAfterDeactivate` / `documentAfterActivate`;
+- a new step that changed the canvas size: `documentChanged` 'frame';
+- undo, redo, a state picked: `documentChanged` 'history'.
+
+Gridz's own calls are skipped: the document is read again once they
+settle. A new step that kept the canvas size is not sent (each host call is
+a modal scope; a brush stroke must not cost one), so a half turn or a
+same-size crop is not followed.
+
+A 'frame' change carries no event: the host reads the move from the grid
+path's **frame reference**, the center of vision's left handle (up, 100 px
+when drawn). Photoshop turns and scales it with the document: its angle is
+the turn, its length the scale, the center of vision the offset; the redraw
+puts it back up. A path drawn before it is read as a crop. With it, COM
+drives crop, rotation, undo and document switches in tests like the user.
 
 ## Curvature (UXP only)
 
