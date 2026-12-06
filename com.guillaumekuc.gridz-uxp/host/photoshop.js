@@ -195,8 +195,9 @@ function createPhotoshop(photoshopModule, events) {
     return app.documents.length > 0;
   }
 
+  // null with no document open (the panel loads before any).
   function documentId() {
-    return app.activeDocument.id;
+    return hasDocument() ? app.activeDocument.id : null;
   }
 
   function documentPaths() {
