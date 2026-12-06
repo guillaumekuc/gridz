@@ -6,10 +6,12 @@
 // groups, alerts), so each panel call returns a promise.
 // core: { geometry, rays, curves, solve }; photoshop: createPhotoshop(...).
 const { createCurvedGrid } = require('./curvedGrid.js');
+const { createPerspectiveGroups } = require('./perspectiveGroups.js');
 
 function createGridz(core, photoshop) {
   const { geometry, rays, curves, solve } = core;
   const curvedGrid = createCurvedGrid(core, photoshop);
+  const perspectiveGroups = createPerspectiveGroups(core.geometry, photoshop);
   const PATH_NAMES = photoshop.PATH_NAMES;
   const TARGET_DPI = 72;
   const DRAFT_RAY_COUNT = 16;
@@ -312,7 +314,6 @@ function createGridz(core, photoshop) {
     revealAll: 'revealAll',
     history: 'select'
   };
-  const PERSPECTIVE_GROUP = /^Perspective \[(-?\d+), (-?\d+), (\d+), ([hvk])\]$/;
 
   // UXP listens by event name (action.addNotificationListener), not id.
   function frameEvents() {
@@ -331,37 +332,6 @@ function createGridz(core, photoshop) {
       radius: geometry.radiusFor(camera.fov.radians, geometry.canvasUnitFor(canvas, camera.fov.axis)),
       rotationZ: camera.rotation.z.radians
     };
-  }
-
-  // "Perspective [cvx, cvy, fov, axis]", the center of vision (px) written as
-  // centered %, like the panel shows it.
-  function perspectiveName(centerOfVision, fovDegrees, axis, canvas) {
-    let centered = geometry.centeredFromPixels(centerOfVision, canvas);
-
-    return 'Perspective [' + Math.round(centered.x) + ', ' + Math.round(centered.y) + ', ' +
-      Math.round(fovDegrees) + ', ' + axis + ']';
-  }
-
-  // Printed grids' "Perspective [cvx, cvy, fov, axis]" groups, moved like the grid.
-  function renamePerspectiveGroups(change, oldCanvas, newCanvas) {
-    photoshop.renameGroups(function (name) {
-      let match = PERSPECTIVE_GROUP.exec(name);
-      let centered;
-      let moved;
-      if (!match) {
-        return undefined;
-      }
-
-      centered = { x: parseInt(match[1], 10), y: parseInt(match[2], 10) };
-      moved = geometry.reframedPerspective({
-        centerOfVision: geometry.pixelsFromCentered(centered, oldCanvas),
-        fovRadians: geometry.toRadians(parseInt(match[3], 10)),
-        axis: match[4]
-      }, change, oldCanvas, newCanvas);
-
-      return perspectiveName(moved.centerOfVision, geometry.toDegrees(moved.fovRadians),
-        moved.axis, newCanvas);
-    });
   }
 
   function isFinitePoint(point) {
@@ -494,8 +464,7 @@ function createGridz(core, photoshop) {
     }));
     await photoshop.inHistoryStep('Gridz: follow new frame', async function () {
       await construct();
-      renamePerspectiveGroups(geometry.frameChange(before, frameOf(newCanvas)),
-        oldCanvas, newCanvas);
+      perspectiveGroups.rename(geometry.frameChange(before, frameOf(newCanvas)), oldCanvas, newCanvas);
     });
 
     return cameraValues().join(',');
@@ -1254,7 +1223,7 @@ function createGridz(core, photoshop) {
   function perspectiveGroupName() {
     let camera = state.camera;
 
-    return perspectiveName(camera.centerOfVision, camera.fov.degrees, camera.fov.axis,
+    return perspectiveGroups.name(camera.centerOfVision, camera.fov.degrees, camera.fov.axis,
       state.canvas);
   }
 
