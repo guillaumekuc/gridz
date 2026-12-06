@@ -492,7 +492,7 @@ GridzPanel.model = (function () {
 
   function generate() {
     syncVars();
-    callHost('construct').then(() => {
+    callHost('generate').then(() => {
       debug('Gridz pathItem created');
       host().addEventListener('gridExists', generateGridCheckHandler);
       callHost('gridCheck');

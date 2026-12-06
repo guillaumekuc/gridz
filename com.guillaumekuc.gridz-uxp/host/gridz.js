@@ -227,8 +227,13 @@ function createGridz(core, photoshop) {
     matchPreview: 'Gridz: match preview',
     match: 'Gridz: match',
     guides: 'Gridz: guides',
-    print: 'Gridz: print'
+    print: 'Gridz: print', generate: 'Gridz: generate', remove: 'Gridz: delete'
   };
+
+  // Generate and Delete: one history step each, like Gridz's other steps.
+  async function generate() {
+    await photoshop.inHistoryStep(STEPS.generate, construct);
+  }
 
   // A value changed in the panel. No grid generated yet: the values only
   // change, Generate draws the grid.
@@ -1238,9 +1243,11 @@ function createGridz(core, photoshop) {
     await photoshop.setResolution(TARGET_DPI);
   }
 
-  function deleteGrid() {
-    photoshop.removePath(PATH_NAMES.grid);
-    photoshop.removeImageIfAny();
+  async function deleteGrid() {
+    await photoshop.inHistoryStep(STEPS.remove, async function () {
+      photoshop.removePath(PATH_NAMES.grid);
+      photoshop.removeImageIfAny();
+    });
   }
 
   // Grids of one camera share a group: "Perspective [cvx, cvy, fov, axis]".
@@ -1299,6 +1306,7 @@ function createGridz(core, photoshop) {
     setRayCount,
     getCanvas,
     construct,
+    generate,
     update,
     draft,
     draftDensity,
