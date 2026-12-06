@@ -141,7 +141,8 @@ The Curvature field (`js/curvature.js`, 0–100 % = 1 − k) bends the grid as i
 drawn by the same code as before; 50 % stereographic (circles); 100 %
 equidistant fisheye. The value goes to the host with the others (`curvature`
 in `receiveVars`, a 10th `varArray` value only when curved, so straight
-grids report as CEP does).
+grids report as CEP does). Its lock (`#curvatureLock`) works like the
+others and is kept per document with them.
 
 - **Curves**: `core/curves.js`. Each family is a pencil of half great circles
   around its axis (VP to anti-VP), flattened with r = R·g_k(θ),
