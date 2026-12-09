@@ -38,8 +38,12 @@ const DIRECTION_EPSILON = 1e-3;
 const PRINTED_NUMBER = /Gridz (\d+) /g;
 const SYNC = { synchronousExecution: true };
 // The grid shown as pixels (Imaging API): a locked layer on top, the path
-// kept underneath for Grab, Persp. Match and Print.
-const IMAGE_LAYER_NAME = `${GRID_NAME} grid`;
+// kept underneath for Grab, Persp. Match and Print. The Persp. Match
+// preview is pixels too, in a layer of its own (no path).
+const IMAGE_NAMES = {
+  grid: `${GRID_NAME} grid`,
+  preview: `${PATH_NAMES.preview} grid`,
+};
 
 function signOf(value) {
   return value > 0 ? 1 : -1;
@@ -476,12 +480,13 @@ function createPhotoshop(photoshopModule, events) {
       app.activeDocument.mode === constants.DocumentMode.RGB;
   }
 
-  function findImageLayer() {
+  // name: one of IMAGE_NAMES, the live grid's by default.
+  function findImageLayer(name = IMAGE_NAMES.grid) {
     if (!hasDocument()) {
       return undefined;
     }
 
-    return allLayers(app.activeDocument.layers, []).find((layer) => layer.name === IMAGE_LAYER_NAME);
+    return allLayers(app.activeDocument.layers, []).find((layer) => layer.name === name);
   }
 
   // Photoshop 2026 ignores the DOM's allLocked setter: the lock goes through
@@ -508,9 +513,9 @@ function createPhotoshop(photoshopModule, events) {
   }
 
   // Made on top of the stack; the user's selected layers stay selected.
-  async function createImageLayer(document) {
+  async function createImageLayer(document, name) {
     const selected = document.activeLayers.slice();
-    const layer = await document.createLayer({ name: IMAGE_LAYER_NAME });
+    const layer = await document.createLayer({ name });
     if (document.layers[0] !== layer) {
       layer.move(document.layers[0], constants.ElementPlacement.PLACEBEFORE);
     }
@@ -523,12 +528,12 @@ function createPhotoshop(photoshopModule, events) {
   }
 
   // The grid's rays (pointLists, see gridImage.js) as pixels in the image
-  // layer (made if missing), in place of what it held. Unlocked for the
-  // write, locked again after.
-  async function drawImage(pointLists, size) {
+  // layer name (the live grid's by default; made if missing), in place of
+  // what it held. Unlocked for the write, locked again after.
+  async function drawImage(pointLists, size, name = IMAGE_NAMES.grid) {
     const pixels = rasterize(pointLists, size.width, size.height);
     const document = app.activeDocument;
-    const layer = findImageLayer() || await createImageLayer(document);
+    const layer = findImageLayer(name) || await createImageLayer(document, name);
     setLocked(layer, false);
     const options = { width: size.width, height: size.height, components: 4, colorSpace: 'RGB' };
     if (document.colorProfileName) {
@@ -543,19 +548,19 @@ function createPhotoshop(photoshopModule, events) {
     }
   }
 
-  function hasImage() {
-    return findImageLayer() !== undefined;
+  function hasImage(name) {
+    return findImageLayer(name) !== undefined;
   }
 
-  function setImageVisible(isVisible) {
-    const layer = findImageLayer();
-    if (layer) {
+  function setImageVisible(isVisible, name) {
+    const layer = findImageLayer(name);
+    if (layer && layer.visible !== isVisible) {
       layer.visible = isVisible;
     }
   }
 
-  function removeImageIfAny() {
-    const layer = findImageLayer();
+  function removeImageIfAny(name) {
+    const layer = findImageLayer(name);
     if (layer) {
       setLocked(layer, false);
       layer.delete();
@@ -709,6 +714,7 @@ function createPhotoshop(photoshopModule, events) {
 
   return {
     PATH_NAMES,
+    IMAGE_NAMES,
     setContext,
     hasDocument,
     documentId,
