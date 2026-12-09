@@ -99,6 +99,31 @@ class NumField(QLineEdit):
             self.selectAll()
 
 
+class Bracket(QWidget):
+    """The UXP panel's bracket joining rows: a thin line down the rows with
+    a tick at each end, toward them (is_left: the rows are on its right)."""
+
+    TICK = 4
+
+    def __init__(self, is_left=True, parent=None):
+        super().__init__(parent)
+        self.is_left = is_left
+        self.setFixedWidth(self.TICK + 4)
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        color = self.palette().color(self.foregroundRole())
+        color.setAlpha(140)
+        painter.setPen(QPen(color, 1))
+        top, bottom = 4, self.height() - 5
+        line_x = 2 if self.is_left else self.width() - 3
+        tick_x = line_x + self.TICK if self.is_left else line_x - self.TICK
+        painter.drawLine(line_x, top, line_x, bottom)
+        painter.drawLine(line_x, top, tick_x, top)
+        painter.drawLine(line_x, bottom, tick_x, bottom)
+        painter.end()
+
+
 class DragGrab(QWidget):
     """Round button inside a ring. Center: press and drag, along the horizon
     turns ry, across it rx (DEGREES_PER_PX each, Shift finer). Ring: the angle
