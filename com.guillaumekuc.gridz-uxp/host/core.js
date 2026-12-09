@@ -903,9 +903,11 @@ Gridz.curves = (function () {
   var COVERAGE_STEPS = 180;
   // Directions this close to the sphere's edge are left out (g blows up).
   var EDGE_MARGIN = 1e-3;
-  // A jump this long (in R) between samples is a curve wrapping round the
-  // rim behind the eye (k < ½): cut there.
+  // A chord longer than this (in R) is halved until it is shorter: near the
+  // rim a curve sweeps fast. One still this long after JUMP_DEPTH halvings is
+  // a curve wrapping round the rim behind the eye (k < ½): cut there.
   var WRAP_JUMP = 0.3;
+  var JUMP_DEPTH = 12;
   // Points farther than this many canvas diagonals from f are dropped.
   var FAR_LIMIT = 20;
   // A Bézier may stray this far (px) from the samples it replaces, and
@@ -1107,28 +1109,63 @@ Gridz.curves = (function () {
     }
   }
 
+  // The page point at `parameter` on the circle, carrying it as t; null off
+  // the sphere or too far.
+  function sampleAt(trace, parameter) {
+    var point = project(circlePoint(trace.circle, parameter), trace.lens);
+    if (point === null || isFar(point, trace.lens, trace.farDistance)) {
+      return null;
+    }
+    point.t = parameter;
+
+    return point;
+  }
+
+  function cutRun(trace) {
+    closeRun(trace.runs, trace.run);
+    trace.run = [];
+  }
+
+  // Adds `point` after the run's last point, with the points between them a
+  // chord too long needs (see WRAP_JUMP). A long chord with both ends past
+  // the canvas's farthest corner is cut, not halved: it never shows.
+  function extend(trace, point, depth) {
+    var last = trace.run.length > 0 ? trace.run[trace.run.length - 1] : null;
+    var middle;
+    if (last !== null && isJump(point, last, trace.lens)) {
+      middle = depth > 0 && !(isFar(last, trace.lens, trace.reach) && isFar(point, trace.lens, trace.reach)) ?
+        sampleAt(trace, (last.t + point.t) / 2) : null;
+      if (middle === null) {
+        cutRun(trace);
+      } else {
+        extend(trace, middle, depth - 1);
+        extend(trace, point, depth - 1);
+        return;
+      }
+    }
+    if (last !== null && trace.canvas && boxesOverlap(last, point, trace.canvas)) {
+      trace.crosses = true;
+    }
+    trace.run.push(point);
+  }
+
   // The circle sampled at `count` steps, both ends (VP and anti-VP)
   // included, as runs of page points where it is defined and continuous.
-  function sampledRuns(circle, lens, count, farDistance) {
-    var runs = [];
-    var run = [];
+  function sampledRuns(circle, lens, count, farDistance, reach) {
+    var trace = { circle: circle, lens: lens, farDistance: farDistance, reach: reach, runs: [], run: [] };
     var sampleIndex;
     var point;
     for (sampleIndex = 0; sampleIndex <= count; sampleIndex++) {
-      point = project(circlePoint(circle, HALF_TURN * sampleIndex / count), lens);
-      if (point !== null && isFar(point, lens, farDistance)) {
-        point = null;
-      }
-      if (point === null || (run.length > 0 && isJump(point, run[run.length - 1], lens))) {
-        closeRun(runs, run);
-        run = point === null ? [] : [point];
+      point = sampleAt(trace, HALF_TURN * sampleIndex / count);
+      if (point === null) {
+        cutRun(trace);
         continue;
       }
-      run.push(point);
+      extend(trace, point, JUMP_DEPTH);
     }
-    closeRun(runs, run);
+    cutRun(trace);
 
-    return runs;
+    return trace.runs;
   }
 
   function boxesOverlap(first, second, canvas) {
@@ -1162,6 +1199,14 @@ Gridz.curves = (function () {
     return parts;
   }
 
+  // The distance from f to the canvas's farthest corner.
+  function reachFor(lens, canvas) {
+    var acrossX = Math.max(lens.centerOfVision.x, canvas.width - lens.centerOfVision.x);
+    var acrossY = Math.max(lens.centerOfVision.y, canvas.height - lens.centerOfVision.y);
+
+    return Math.sqrt(acrossX * acrossX + acrossY * acrossY);
+  }
+
   function farDistanceFor(canvas) {
     return FAR_LIMIT * Math.sqrt(canvas.width * canvas.width + canvas.height * canvas.height);
   }
@@ -1169,22 +1214,23 @@ Gridz.curves = (function () {
   // Early out at the first chord that may touch the canvas: called for
   // every plane angle tried, it is the costly part of a redraw.
   function crossesCanvas(circle, lens, canvas, count) {
-    var farDistance = farDistanceFor(canvas);
-    var last = null;
+    var trace = {
+      circle: circle, lens: lens, farDistance: farDistanceFor(canvas), reach: reachFor(lens, canvas),
+      runs: [], run: [],
+      canvas: canvas, crosses: false
+    };
     var sampleIndex;
     var point;
-    for (sampleIndex = 1; sampleIndex < count; sampleIndex++) {
-      point = project(circlePoint(circle, HALF_TURN * sampleIndex / count), lens);
-      if (point !== null && isFar(point, lens, farDistance)) {
-        point = null;
+    for (sampleIndex = 1; sampleIndex < count && !trace.crosses; sampleIndex++) {
+      point = sampleAt(trace, HALF_TURN * sampleIndex / count);
+      if (point === null) {
+        cutRun(trace);
+        continue;
       }
-      if (point !== null && last !== null && !isJump(point, last, lens) && boxesOverlap(last, point, canvas)) {
-        return true;
-      }
-      last = point;
+      extend(trace, point, JUMP_DEPTH);
     }
 
-    return false;
+    return trace.crosses;
   }
 
   // The plane angles (of COVERAGE_STEPS around the axis) whose circle
@@ -1224,19 +1270,19 @@ Gridz.curves = (function () {
     return angles;
   }
 
-  // Tangent at a sample, per sample step: central difference inside, one
-  // sided at the ends.
+  // Tangent at a sample, per unit of the circle's parameter t (samples are
+  // denser near the rim): central difference inside, one sided at the ends.
   function tangentAt(part, index) {
     var before = part[Math.max(0, index - 1)];
     var after = part[Math.min(part.length - 1, index + 1)];
-    var steps = Math.min(part.length - 1, index + 1) - Math.max(0, index - 1);
+    var span = after.t - before.t;
 
-    return { x: (after.x - before.x) / steps, y: (after.y - before.y) / steps };
+    return { x: (after.x - before.x) / span, y: (after.y - before.y) / span };
   }
 
   // The Hermite cubic from sample `fromIndex` to sample `toIndex`, as Bézier controls.
   function hermite(part, fromIndex, toIndex) {
-    var third = (toIndex - fromIndex) / 3;
+    var third = (part[toIndex].t - part[fromIndex].t) / 3;
     var startTangent = tangentAt(part, fromIndex);
     var endTangent = tangentAt(part, toIndex);
 
@@ -1266,7 +1312,7 @@ Gridz.curves = (function () {
     var index;
     var point;
     for (index = fromIndex + 1; index < toIndex; index++) {
-      point = bezierPoint(cubic, (index - fromIndex) / (toIndex - fromIndex));
+      point = bezierPoint(cubic, (part[index].t - part[fromIndex].t) / (part[toIndex].t - part[fromIndex].t));
       if (Math.abs(point.x - part[index].x) + Math.abs(point.y - part[index].y) > FIT_TOLERANCE) {
         return false;
       }
@@ -1319,12 +1365,13 @@ Gridz.curves = (function () {
     var basis = pencilBasis(unit3(axis));
     var angles = planeAngles(basis, lens, canvas, rayCount);
     var farDistance = farDistanceFor(canvas);
+    var reach = reachFor(lens, canvas);
     var curves = [];
     var angleIndex;
     var runs;
     var runIndex;
     for (angleIndex = 0; angleIndex < angles.length; angleIndex++) {
-      runs = sampledRuns(circleAt(basis, angles[angleIndex]), lens, LINE_SAMPLES, farDistance);
+      runs = sampledRuns(circleAt(basis, angles[angleIndex]), lens, LINE_SAMPLES, farDistance, reach);
       for (runIndex = 0; runIndex < runs.length; runIndex++) {
         curves = curves.concat(onCanvas(runs[runIndex], canvas));
       }
