@@ -114,11 +114,39 @@ function withoutZeroLength(subPaths) {
   return subPaths.filter((points) => !isZeroLength(points));
 }
 
+// The grid's vector layer holds its four handles; its rays are pixels on a
+// paint layer: a ray's middle is painted, a pixel away from every ray left transparent
+// (live.py ray_alphas).
+const HANDLE_COUNT = 4;
+const PAINTED_ALPHA = 64;
+
+function checkRayPixels(read, drawn, index) {
+  if (drawn.length === HANDLE_COUNT) {
+    return;
+  }
+
+  assert.ok(read.rayPixels && read.rayPixels[0] >= PAINTED_ALPHA,
+    `scenario ${index}: ray painted (alpha ${read.rayPixels && read.rayPixels[0]})`);
+  assert.ok(read.rayPixels[1] === 0 || read.rayPixels[1] === null, `scenario ${index}: off the rays left transparent`);
+}
+
+// Panel values solved from handles read back through toSvg: numbers within
+// READ_TOLERANCE, the rest equal.
+function checkValues(read, wanted, where) {
+  assert.ok(Array.isArray(read) && read.length === wanted.length, `${where}: ${JSON.stringify(read)}`);
+  wanted.forEach((value, valueIndex) => {
+    const isSame = typeof value === 'number' ? isNear(value, read[valueIndex]) : value === read[valueIndex];
+    assert.ok(isSame, `${where}: read ${JSON.stringify(read)}, expected ${JSON.stringify(wanted)}`);
+  });
+}
+
 function checkGrids(result, gridIndexes) {
   let worst = 0;
   result.grids.forEach((read, position) => {
     const index = gridIndexes[position];
-    const drawn = withoutZeroLength(expected[index].paths[0].subPaths);
+    const allDrawn = withoutZeroLength(expected[index].paths[0].subPaths);
+    checkRayPixels(read, allDrawn, index);
+    const drawn = allDrawn.slice(0, HANDLE_COUNT);
     read.grid = withoutZeroLength(read.grid);
     assert.strictEqual(read.grid.length, drawn.length, `scenario ${index}: sub path count`);
     drawn.forEach((points, subPathIndex) => {
@@ -129,9 +157,9 @@ function checkGrids(result, gridIndexes) {
       });
     });
     const values = expected[index].events.filter((event) => event.type === 'varArray').map((event) => event.data);
-    assert.deepStrictEqual(read.varArray.slice(-1), values.slice(-1), `scenario ${index}: panel values read back`);
+    checkValues(read.varArray.slice(-1)[0], values.slice(-1)[0], `scenario ${index}: panel values read back`);
   });
-  console.log(`krita: ${result.grids.length} grids drawn in Krita match expected.json ` +
+  console.log(`krita: ${result.grids.length} grids drawn in Krita: handles match expected.json, rays painted ` +
     `(worst ${worst.toExponential(1)} px), values read back`);
 }
 
@@ -141,7 +169,8 @@ function checkReframe(reframe) {
   const fovDegrees = Math.round((2 * Math.atan(350 / radius) * 180) / Math.PI);
   const turnedFov = Math.round((2 * Math.atan(600 / radius) * 180) / Math.PI);
   assert.deepStrictEqual(reframe.cropChange, ['crop', 0]);
-  const numbers = (text, count) => text.split(',').slice(0, count).map((value) => Math.round(Number(value) * 1e6) / 1e6);
+  // To 1e-3 px: the handles come back through toSvg's 6 significant digits.
+  const numbers = (text, count) => text.split(',').slice(0, count).map((value) => Math.round(Number(value) * 1e3) / 1e3);
   assert.deepStrictEqual(numbers(reframe.crop, 3), [660, 340, fovDegrees]);
   assert.strictEqual(reframe.cropGroup, `Perspective [10, 3, ${fovDegrees}, v]`);
   assert.deepStrictEqual(reframe.rotateChange, ['rotate', 90]);
@@ -164,7 +193,12 @@ function checkMatchAndPrint(match) {
   const top = match.layers[match.layers.length - 1];
   assert.deepStrictEqual(top.slice(0, 2), ['Gridz', 'grouplayer'], 'the Gridz group on top');
   assert.ok(top[2].includes('Gridz') && top[2].includes('guides 3VP [Gridz]'), 'grid and guides layers in it');
+  assert.ok(match.previewPainted, 'Match preview painted');
+  assert.deepStrictEqual(match.printedKinds, [['paintlayer', true], ['paintlayer', true]], 'printed pixels, locked');
+  assert.ok(top[2].includes('Gridz grid'), 'grid pixels in the Gridz group');
   assert.strictEqual(match.afterDelete, false);
+  assert.ok(!match.afterDeleteLayers.includes('Gridz grid') && !match.afterDeleteLayers.includes('Gridz'),
+    `Delete leaves no grid layer: ${match.afterDeleteLayers}`);
   console.log('krita: Persp. Match gives the grid back, Print numbers its layers in one group, Delete');
 }
 
