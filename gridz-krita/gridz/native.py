@@ -7,6 +7,13 @@ draw, on top). A path is replaced by replacing its layer: Krita crashes
 removing a shape once the image was cropped, never a layer. Coordinates
 cross in pixels; Krita keeps points (1/72 in), so they are scaled by the
 document's resolution here and the document itself is never resized.
+
+The grid's rays and the Persp. Match preview are pixels instead: a locked
+paint layer "<path> grid" under the path's layer, painted with QPainter
+(Krita takes seconds to rasterize hundreds of vector rays on a large canvas).
+The grid's vector layer keeps only its four handles (read back, followed
+through crops and rotations, dragged by Grab); the preview has no vector
+layer. Show, hide, remove and Print act on both.
 """
 import json
 import re
@@ -14,12 +21,11 @@ import re
 from PyQt5.QtCore import QObject, pyqtSlot
 from PyQt5.QtWidgets import QToolButton
 
-from . import paths
+from . import paths, raster
 
 GROUP_NAME = "Gridz"
 GRID_NAME = "Gridz"
 PRINT_OPACITY = round(255 * 0.30)
-PRINT_STYLE = 'fill="none" stroke="#000000" stroke-width="0.5"'
 # Shown paths: the grid thin, the paths the user drags with Edit Shapes
 # (guides, grab handles) bolder, the preview like the grid.
 STYLES = {
@@ -30,6 +36,11 @@ STYLES = {
 USED_NUMBER = re.compile(r"Gridz (\d+) ")
 MAX_PRINTED_LAYERS = 10000
 EDIT_SHAPES_TOOL = "PathTool"
+PIXEL_SUFFIX = " grid"
+# Paths drawn as pixels: how many of their first sub paths stay vector (the
+# grid's four handles); the rest are painted.
+PAINTED_PATHS = {GRID_NAME: 4, "preview [Gridz]": 0}
+PIXEL_COLOR_SPACE = ("RGBA", "U8", "sRGB-elle-V2-srgbtrc.icc")
 
 
 def style_for(name):
@@ -75,6 +86,11 @@ class KritaNative(QObject):
         # both are unchanged (toSvg rounds coordinates; a crop or rotation
         # changes the transform).
         self.written = {}
+        # Canvas size each paint layer was painted at, keyed by the layer.
+        self.painted_sizes = {}
+        # Paint layers of paths removed during the current host call, by
+        # path name: hidden, removed at its end unless drawn again.
+        self.spare_pixels = {}
         self.selected_tool = ""
         self.node_before_edit = None
         # The path last shown: the one Edit Shapes edits (guides, grab).
@@ -111,6 +127,32 @@ class KritaNative(QObject):
                 return layer
         return None
 
+    def pixel_layer(self, name):
+        document = self.document()
+        group = document and self.group(document)
+        if group is None:
+            return None
+        if name in self.spare_pixels:
+            return None
+        for node in group.childNodes():
+            if node.type() == "paintlayer" and node.name() == name + PIXEL_SUFFIX:
+                return node
+        return None
+
+    def paint_pixels(self, document, group, name, point_lists, layer=None):
+        """point_lists painted into layer, or into a new locked paint layer
+        "<name> grid" on top of the group."""
+        if layer is None:
+            layer = document.createNode(name + PIXEL_SUFFIX, "paintlayer")
+            if (layer.colorModel(), layer.colorDepth()) != PIXEL_COLOR_SPACE[:2]:
+                layer.setColorSpace(*PIXEL_COLOR_SPACE)
+            add_on_top(group, layer)
+        width, height = document.width(), document.height()
+        layer.setPixelData(raster.paint(point_lists, width, height), 0, 0, width, height)
+        layer.setLocked(True)
+        self.painted_sizes[layer.uniqueId().toString()] = (width, height)
+        return layer
+
     def shape(self, name):
         layer = self.path_layer(name)
         shapes = [] if layer is None else layer.shapes()
@@ -136,14 +178,16 @@ class KritaNative(QObject):
 
     @pyqtSlot(str, result=bool)
     def hasPath(self, name):
-        return self.shape(name) is not None
+        return self.shape(name) is not None or self.pixel_layer(name) is not None
 
     @pyqtSlot(str, result=str)
     def readPath(self, name):
         layer = self.path_layer(name)
         shape = self.shape(name)
         if shape is None:
-            return ""
+            pixels = self.pixel_layer(name)
+            kept = pixels and self.written.get(pixels.uniqueId().toString())
+            return json.dumps(kept[1]) if kept else ""
         svg, matrix = shape.toSvg(), absolute_matrix(shape)
         kept = self.written.get(layer.uniqueId().toString())
         if kept is not None and kept[0] == svg and kept[2] == matrix:
@@ -154,52 +198,121 @@ class KritaNative(QObject):
     @pyqtSlot(str, str)
     def writePath(self, name, point_lists_json):
         """A new layer named name holding the path, replacing any other, shown
-        alone (as a new Photoshop path is the one shown)."""
+        alone (as a new Photoshop path is the one shown). A painted path's
+        pixels are repainted in place while the canvas keeps its size (adding
+        and removing layers is most of a redraw's time)."""
         document = self.document()
         if document is None:
             return
         point_lists = json.loads(point_lists_json)
         group = self.group(document, is_made=True)
-        self.removePath(name)
-        layer = document.createVectorLayer(name)
-        add_on_top(group, layer)
-        added = layer.addShapesFromSvg(paths.svg_document(
-            name, point_lists, document.width(), document.height(), style_for(name)))
         exact = [[point if len(point) > 2 else point + point for point in points]
                  for points in point_lists]
-        if added:
-            self.written[layer.uniqueId().toString()] = (
-                added[0].toSvg(), exact, absolute_matrix(added[0]))
+        kept_vector = PAINTED_PATHS.get(name, len(point_lists))
+        size = (document.width(), document.height())
+        pixels = self.spare_pixels.pop(name, None) or self.pixel_layer(name)
+        if pixels is not None and (kept_vector == len(point_lists) or
+                                   self.painted_sizes.get(pixels.uniqueId().toString()) != size):
+            self.remove_node(document, pixels)
+            pixels = None
+        self.remove_layers(name, pixels)
+        if kept_vector < len(point_lists):
+            pixels = self.paint_pixels(document, group, name, point_lists[kept_vector:], pixels)
+            if kept_vector == 0:
+                self.written[pixels.uniqueId().toString()] = (None, exact, None)
+        if kept_vector:
+            layer = document.createVectorLayer(name)
+            add_on_top(group, layer)
+            added = layer.addShapesFromSvg(paths.svg_document(
+                name, point_lists[:kept_vector], size[0], size[1], style_for(name)))
+            if added:
+                self.written[layer.uniqueId().toString()] = (
+                    added[0].toSvg(), exact, absolute_matrix(added[0]))
         self.show_only(name)
+        document.refreshProjection()
 
     @pyqtSlot(str)
     def removePath(self, name):
-        layer = self.path_layer(name)
-        if layer is None:
+        """The path's layers removed; its paint layer only hidden until the
+        host call ends (finish_call), so a redraw (remove, then write)
+        repaints it in place."""
+        pixels = self.pixel_layer(name)
+        if pixels is not None and name not in self.spare_pixels:
+            self.written.pop(pixels.uniqueId().toString(), None)
+            pixels.setVisible(False)
+            self.spare_pixels[name] = pixels
+            self.remove_layers(name, pixels)
             return
-        self.written.pop(layer.uniqueId().toString(), None)
-        if self.node_before_edit is None:
-            active = self.document().activeNode()
-            if active is not None and active.uniqueId() == layer.uniqueId():
-                self.document().setActiveNode(self.group(self.document()))
+        self.remove_layers(name)
+
+    def finish_call(self):
+        """End of a host call: paint layers of removed paths not drawn again go."""
+        spare, self.spare_pixels = self.spare_pixels, {}
+        document = self.document()
+        for layer in spare.values():
+            self.remove_node(document, layer)
+
+    def remove_node(self, document, layer):
+        layer_id = layer.uniqueId()
+        self.painted_sizes.pop(layer_id.toString(), None)
+        self.written.pop(layer_id.toString(), None)
+        active = document.activeNode()
+        if active is not None and active.uniqueId() == layer_id:
+            document.setActiveNode(self.group(document))
         layer.remove()
+
+    def remove_layers(self, name, kept_pixels=None):
+        """The path's layers removed, but kept_pixels (its paint layer, to be
+        repainted). The active layer, if one of them, goes to the group."""
+        document = self.document()
+        layers = [self.path_layer(name)]
+        if kept_pixels is None:
+            layers.append(self.pixel_layer(name))
+        layers = [layer for layer in layers if layer is not None]
+        if not layers:
+            return
+        ids = [layer.uniqueId() for layer in layers]
+        for layer_id in ids:
+            self.written.pop(layer_id.toString(), None)
+            self.painted_sizes.pop(layer_id.toString(), None)
+        if self.node_before_edit is None:
+            active = document.activeNode()
+            if active is not None and active.uniqueId() in ids:
+                document.setActiveNode(self.group(document))
+        for layer in layers:
+            layer.remove()
+
+    def pixel_layers(self):
+        document = self.document()
+        group = document and self.group(document)
+        if group is None:
+            return []
+        spare = [layer.uniqueId() for layer in self.spare_pixels.values()]
+        return [node for node in group.childNodes()
+                if node.type() == "paintlayer" and node.name().endswith(PIXEL_SUFFIX) and
+                node.uniqueId() not in spare]
 
     def show_only(self, name):
         for layer in self.path_layers():
             layer.setVisible(layer.name() == name)
+        for layer in self.pixel_layers():
+            layer.setVisible(layer.name() == name + PIXEL_SUFFIX)
         self.shown_path = name
 
     @pyqtSlot(str, bool)
     def showPath(self, name, is_shown):
         """Shown: the one Gridz path shown (Photoshop shows the selected path
         only). Hidden: that path alone."""
-        layer = self.path_layer(name)
-        if layer is None:
+        layers = [layer for layer in (self.path_layer(name), self.pixel_layer(name))
+                  if layer is not None]
+        if not layers:
             return
         if not is_shown:
-            layer.setVisible(False)
-            return
-        self.show_only(name)
+            for layer in layers:
+                layer.setVisible(False)
+        else:
+            self.show_only(name)
+        self.document().refreshProjection()
 
     @pyqtSlot(str, str)
     def dispatch(self, event_type, data_json):
@@ -292,18 +405,20 @@ class KritaNative(QObject):
 
     @pyqtSlot(str, str, str)
     def printGrid(self, grid_name, rotation_label, group_name):
-        """The grid as a faint black copy on a vector layer of its own,
-        "Gridz N [rx,ry,rz]", inside its camera's group."""
+        """The grid's pixels frozen: a faint locked copy of its paint layer,
+        "Gridz N [rx,ry,rz]", inside its camera's group (as UXP prints its
+        image layer)."""
         document = self.document()
-        if document is None or self.shape(grid_name) is None:
+        pixels = None if document is None else self.pixel_layer(grid_name)
+        if pixels is None:
             return
-        point_lists = json.loads(self.readPath(grid_name))
         number = self.free_number(document)
         name = GRID_NAME if number is None else "%s %d %s" % (GRID_NAME, number, rotation_label)
-        printed = document.createVectorLayer(name)
-        printed.addShapesFromSvg(paths.svg_document(
-            name, point_lists, document.width(), document.height(), PRINT_STYLE))
+        printed = pixels.duplicate()
+        printed.setName(name)
+        printed.setVisible(True)
         printed.setOpacity(PRINT_OPACITY)
+        printed.setLocked(True)
         add_on_top(self.group_named(document, group_name), printed)
         self.showPath(grid_name, False)
         document.refreshProjection()

@@ -49,6 +49,39 @@ def read_back(engine, name):
     return json.loads(text) if text else None
 
 
+def distance_to_segment(x, y, start, end):
+    delta_x, delta_y = end[0] - start[0], end[1] - start[1]
+    length = delta_x * delta_x + delta_y * delta_y
+    along = 0.0 if length == 0 else max(0.0, min(1.0, ((x - start[0]) * delta_x + (y - start[1]) * delta_y) / length))
+    return math.hypot(x - start[0] - along * delta_x, y - start[1] - along * delta_y)
+
+
+def ray_alphas(engine, document):
+    """[strongest alpha in the 3x3 pixels at the middle of the longest ray,
+    alpha at a pixel 4 px or more from every ray (None if none)] in the
+    grid's paint layer, or None without rays."""
+    layer = engine.native.pixel_layer("Gridz")
+    kept = engine.native.written.get(engine.native.path_layer("Gridz").uniqueId().toString())
+    segments = [(points[index - 1], points[index]) for points in kept[1][4:] for index in range(1, len(points))]
+    if layer is None or not segments:
+        return None
+    start, end = max(segments, key=lambda ends: math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]))
+    width, height = document.width(), document.height()
+    x = min(max(int((start[0] + end[0]) / 2), 1), width - 2)
+    y = min(max(int((start[1] + end[1]) / 2), 1), height - 2)
+    block = bytes(layer.pixelData(x - 1, y - 1, 3, 3))
+    empty = None
+    for step in range(1, 16):
+        for column in range(16):
+            candidate = (int(width * (column + 0.5) / 16), int(height * (step + 0.5) / 17))
+            if all(distance_to_segment(candidate[0] + 0.5, candidate[1] + 0.5, *ends) >= 4 for ends in segments):
+                empty = bytes(layer.pixelData(candidate[0], candidate[1], 1, 1))[3]
+                break
+        if empty is not None:
+            break
+    return [max(block[3::4]), empty]
+
+
 def events_named(events, event_type):
     return [data for kind, data in events if kind == event_type]
 
@@ -65,10 +98,11 @@ def run_grid(scenario, index):
     try:
         engine = make_engine(document)
         draw(engine, scenario)
+        ray_pixels = ray_alphas(engine, document)
         grid = read_back(engine, "Gridz")
         engine.native.written.clear()
         _answer, events = engine.call("fetchFromPath")
-        return {"grid": grid, "varArray": events_named(events, "varArray")}
+        return {"grid": grid, "rayPixels": ray_pixels, "varArray": events_named(events, "varArray")}
     finally:
         document.close()
 
@@ -126,6 +160,7 @@ def run_match_and_print(scenario):
         engine.call("showGuides", 3, "orthocenter")
         result["guides"] = read_back(engine, "guides 3VP [Gridz]")
         result["preview"], _events = engine.call("matchPreview", "orthocenter")
+        result["previewPainted"] = engine.native.pixel_layer("preview [Gridz]") is not None
         result["match"], _events = engine.call("perspectiveMatch", "orthocenter")
         engine.call("printGrid")
         engine.call("printGrid")
@@ -133,8 +168,11 @@ def run_match_and_print(scenario):
                             for node in document.rootNode().childNodes()]
         result["printedOpacity"] = [child.opacity() for node in document.rootNode().childNodes()
                                     for child in node.childNodes() if node.name().startswith("Perspective")]
+        result["printedKinds"] = [[child.type(), child.locked()] for node in document.rootNode().childNodes()
+                                  for child in node.childNodes() if node.name().startswith("Perspective")]
         engine.call("deleteGrid")
         result["afterDelete"] = engine.native.hasPath("Gridz")
+        result["afterDeleteLayers"] = [child.name() for child in engine.native.group(document).childNodes()]
     finally:
         document.close()
     return result

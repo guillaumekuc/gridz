@@ -34,6 +34,7 @@ gridz-krita/
     engine.py        QJSEngine running host.js; call(name, *args) -> (answer, events)
     native.py        Krita's side, `kritaNative` in JS: paths as layers, px <-> pt, Print
     paths.py         Gridz point lists <-> SVG
+    raster.py        the rays painted with QPainter, for the grid's paint layer
     host.js          built by `npm run build` (never edit)
     Manual.html      the user manual, shown in Krita's Python Plugin Manager
   src/
@@ -42,6 +43,7 @@ gridz-krita/
 ```
 
 - Each Gridz path (`Gridz`, `guides NVP [Gridz]`, `preview [Gridz]`, `grab [Gridz]`) is a vector layer of its own in a `Gridz` group, replaced whole on each redraw: Krita crashes removing a shape once the image was cropped, never a layer. One path is shown at a time, as in Photoshop.
+- The grid's rays and the Persp. Match preview are pixels, as the UXP image layer: a locked paint layer `Gridz grid` (`preview [Gridz] grid`) painted with QPainter and repainted in place, while the `Gridz` vector layer keeps only the four handles (read back, frame follow, Grab). Krita takes seconds to rasterize hundreds of vector rays on a large canvas (3.3 s per draft, 12 s per full grid on 3000×2000 at 300 dpi); pixels take 0.1–0.3 s. Print copies the paint layer, faint and locked.
 - Coordinates cross in pixels; Krita keeps points, so they are scaled by the document's resolution (the document is never resized to 72 dpi).
 - A handle at infinity is a one-node sub path with an outgoing control point, the direction (the Photoshop bezier handle).
 - Frame follow: Krita has no signal for crop, resize or rotation. The docker polls the canvas size; the turn and scale come from the grid shape's absolute transform, where Krita bakes them.
