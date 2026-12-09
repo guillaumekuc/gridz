@@ -228,6 +228,29 @@ def run_panel(scenario):
     panel.watch_document()
     panel.watch_document()
     result["afterCrop"] = [old, dict(panel.canvas), fields["cvx"].text(), fields["cvy"].text()]
+    fields["curvature"].setText("60")
+    fields["curvature"].fired.emit()
+    fields["fov"].setText("220")
+    fields["fov"].fired.emit()
+    panel.redraw_timer.stop()
+    panel.send_pending()
+    result["curvedFields"] = [fields[name].text() for name in ["fov", "fLength", "curvature"]] + [
+        fields["fov"].maximum]
+    _answer, events = panel.call("fetchFromPath")
+    result["curvedReadBack"] = events_named(events, "varArray")
+    result["curvedLayers"] = [native.hasPath("Gridz"), native.pixel_layer("Gridz") is not None,
+                              len(native.shape("Gridz").toSvg()) > 0]
+    panel.open_match()
+    result["curvedNote"] = panel.match_status.text()
+    panel.cancel_match()
+    result["afterCancel"] = [fields[name].text() for name in ["fov", "curvature"]]
+    old = dict(panel.canvas)
+    document.crop(50, 0, old["width"] - 100, old["height"])
+    document.waitForDone()
+    settle()
+    panel.watch_document()
+    panel.watch_document()
+    result["curvedCrop"] = [dict(panel.canvas), fields["fov"].text(), fields["curvature"].text()]
     panel_module.QMessageBox.question = staticmethod(lambda *args: QMessageBox.Yes)
     panel.delete_grid()
     result["afterDelete"] = [native.hasPath("Gridz"), panel.is_grid, fields["rx"].text()]

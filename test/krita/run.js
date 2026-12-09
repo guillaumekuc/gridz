@@ -215,8 +215,30 @@ function checkPanel(panel) {
   assert.deepStrictEqual(panel.vpStates, ['✓', '✓', '✓']);
   assert.deepStrictEqual(panel.afterMatch, [false, 0, ['11°', '30°', '12°']], 'Match gives the grid back, Settings shown');
   assert.deepStrictEqual(panel.afterCrop.slice(1), [{ width: 600, height: 1100 }, '0 %', '0 %'], 'crop followed');
+  checkCurvedPanel(panel);
   assert.deepStrictEqual(panel.afterDelete, [false, false, '0°'], 'Delete, defaults back');
   console.log('krita: docker panel: Generate, typed and dragged values, Print, Show, Persp. Match, crop, Delete');
+}
+
+// Curvature 60 % (k = 0.4) and a 220° field of view typed on the 600 px
+// wide canvas, read back from the curved grid; Persp. Match says it works at
+// 0 %, Cancel keeps the curve; a crop to 500 px keeps R, the field of view
+// follows (docs/05).
+function checkCurvedPanel(panel) {
+  const curveK = 0.4;
+  const radius = 300 / (Math.tan((curveK * 220 * Math.PI) / 360) / curveK);
+  const croppedFov = Math.round((2 * Math.atan(curveK * 250 / radius) / curveK) * 180 / Math.PI);
+  const film = (2 * 300 * Math.hypot(36, 24)) / Math.hypot(600, 1100);
+  const focal = Math.round(film / (2 * (Math.tan((curveK * 220 * Math.PI) / 360) / curveK)));
+  assert.deepStrictEqual(panel.curvedFields.slice(1), [`${focal} mm`, '60 %', 359], 'focal length through g_k, FoV up to 359°');
+  assert.strictEqual(panel.curvedFields[0], '220°');
+  const values = panel.curvedReadBack[panel.curvedReadBack.length - 1];
+  assert.ok(Math.abs(values[2] - 220) < 1e-6 && values[9] === 60, `curved read back ${JSON.stringify(values)}`);
+  assert.deepStrictEqual(panel.curvedLayers, [true, true, true], 'curved grid: pixels and handles');
+  assert.ok(panel.curvedNote.startsWith('Curved grid:'), `Match note: ${panel.curvedNote}`);
+  assert.deepStrictEqual(panel.afterCancel, ['220°', '60 %'], 'Cancel keeps the curved grid');
+  assert.deepStrictEqual(panel.curvedCrop, [{ width: 500, height: 1100 }, `${croppedFov}°`, '60 %'], 'curved crop followed');
+  console.log('krita: docker curvature: 220° at 60 %, read back, Match note, Cancel, crop');
 }
 
 function main() {
