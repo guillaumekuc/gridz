@@ -91,7 +91,8 @@ UXP 6.5 input and event traps, measured in Photoshop 24.2:
   `runUxp.js`): the 72 scenarios, drafts, crop and rotation, undo, scrub history,
   guides, live fold and density, one `expected.json`. The UXP host runs on a stub
   of `require('photoshop')` (`test/golden/uxpStub.js`). Curved grids, UXP only:
-  `test/golden/curvedUxp.js` (drawn with a lens, read back) and
+  `test/golden/curvedUxp.js` (drawn with a lens, read back),
+  `test/golden/imageDraftUxp.js` (drafts over the image layer) and
   `test/core/curves.test.js` (against `docs/interactive/curved-math.js`).
 - `npm run test:panel-uxp`: the panel, bridge and host together in headless
   Chrome at 207 px (`test/panel-uxp/smoke.js`). Chrome, not Photoshop's UXP
@@ -133,7 +134,10 @@ curved grid's lens), hidden: Grab, Persp. Match, undo, document switch and
 frame changes read the camera from it. Print copies the layer (a frozen
 grid, no longer tied to the panel) into the camera's group, faint and
 locked; without the image layer it makes a shape layer from the path.
-Hide/Show and Delete act on the layer. Generate, Delete and Print are one
+Hide/Show and Delete act on the layer. While a value is scrubbed, each draft
+rewrites only the layer's pixels: the path keeps the last full grid's
+controls until the update at release redraws it (`constructDraft`,
+`test/golden/imageDraftUxp.js`). Generate, Delete and Print are one
 history step each. Photoshop 2026 ignores the DOM's `allLocked` setter:
 locks go through the Lock All action (`applyLocking`). RGB documents only;
 without `imaging` (Photoshop 24.2 here: not even `imaging_beta`, which was
