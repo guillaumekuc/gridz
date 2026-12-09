@@ -176,7 +176,7 @@ function checkPanel(panel) {
   assert.deepStrictEqual(panel.typed, ['11°', '30°'], '0.2 rad read as 11°');
   assert.deepStrictEqual(panel.readBack, [[400, 600, 90, 11, 30, 12, 'h', 1200, 800]], 'typed and rolled values drawn');
   assert.deepStrictEqual(panel.printed, ['Background', 'Perspective [0, 0, 90, h]', 'Gridz']);
-  assert.deepStrictEqual(panel.shownAgain, ['Hide', true], 'Print hides the grid, the button shows it again');
+  assert.deepStrictEqual(panel.shownAgain, [false, true], 'Print hides the grid, the button shows it again');
   assert.ok(panel.guides && panel.guidesShownAlone.join() === 'guides 3VP [Gridz]', 'guides shown alone');
   assert.deepStrictEqual(panel.vpStates, ['✓', '✓', '✓']);
   assert.deepStrictEqual(panel.afterMatch, [false, 0, ['11°', '30°', '12°']], 'Match gives the grid back, Settings shown');

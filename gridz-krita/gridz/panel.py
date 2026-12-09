@@ -10,11 +10,13 @@ A timer follows the document switch and the frame (crop, resize, rotation).
 """
 import math
 
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import QEvent, QSize, Qt, QTimer
+from PyQt5.QtGui import QPalette
 from PyQt5.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QMessageBox,
                              QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 from .engine import Engine, HostError
+from .icons import icon
 from .widgets import DragGrab, NumField, PIXEL_VALUE, RADIAN_VALUE, first_number
 
 FULL_FRAME_DIAGONAL_MM = math.sqrt(36 * 36 + 24 * 24)
@@ -22,7 +24,9 @@ DEFAULT_FOV_DEG = 90
 DEFAULT_RAY_COUNT = 64
 RAY_COUNT_RANGE = (32, 192)
 AXES = ["h", "v", "k"]
-AXIS_LABELS = {"h": "W", "v": "H", "k": "D"}
+AXIS_ICONS = {"h": "arrows_h", "v": "arrows_v", "k": "arrows_k"}
+AXIS_NAMES = {"h": "width", "v": "height", "k": "diagonal"}
+GRID_ICON_SIZE = 18
 LOCKS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "density"]
 CAMERA_FIELDS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "axis", "height", "width"]
 VP_NAMES = ["Left", "Right", "Vertical"]
@@ -124,16 +128,39 @@ class GridzPanel(QWidget):
         return label
 
     def lock_button(self, key, fields):
-        button = QToolButton(checkable=True, text="\U0001F513")
+        button = QToolButton(checkable=True)
+        button.setAutoRaise(True)
         button.setToolTip("Locks the field.")
         button.toggled.connect(lambda locked: self.apply_lock(button, fields, locked))
         self.locks[key] = button
         return button
 
     def apply_lock(self, button, fields, is_locked):
-        button.setText("\U0001F512" if is_locked else "\U0001F513")
+        button.setIcon(icon("LockClosed" if is_locked else "LockOpen", self.icon_color()))
         for field in fields:
             field.setEnabled(not is_locked)
+
+    # Icons: the UXP panel's (icons.py), in the theme's text colour, drawn
+    # again when Krita's theme changes.
+
+    def icon_color(self):
+        return self.palette().color(QPalette.ButtonText)
+
+    def refresh_icons(self):
+        color = self.icon_color()
+        for button in self.locks.values():
+            button.setIcon(icon("LockClosed" if button.isChecked() else "LockOpen", color))
+        self.axis_button.setIcon(icon(AXIS_ICONS[self.axis], color))
+        self.print_button.setIcon(icon("printer", color, GRID_ICON_SIZE))
+        self.delete_button.setIcon(icon("delete", color, GRID_ICON_SIZE))
+        self.visibility_button.setIcon(icon("invisible" if self.is_grid_hidden else "visible", color,
+                                            GRID_ICON_SIZE))
+        self.drag_grab.update()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in (QEvent.PaletteChange, QEvent.StyleChange) and hasattr(self, "delete_button"):
+            self.refresh_icons()
 
     def build_settings(self):
         page = QWidget()
@@ -164,9 +191,8 @@ class GridzPanel(QWidget):
             for column, name in enumerate(names):
                 grid.addWidget(fields[name], row, 1 + column)
             grid.addWidget(self.lock_button(key, [fields[name] for name in names]), row, 3)
-        self.axis_button = QToolButton(text="W")
-        self.axis_button.setToolTip("Axis the field of view is measured on: width, height, diagonal.\n"
-                                    "The grid stays; type a value to change it.")
+        self.axis_button = QToolButton()
+        self.axis_button.setAutoRaise(True)
         self.axis_button.clicked.connect(self.cycle_axis)
         grid.addWidget(self.axis_button, 2, 4)
         for name in ["cvx", "cvy", "fov", "fLength", "rx", "ry", "rz"]:
@@ -188,21 +214,24 @@ class GridzPanel(QWidget):
         self.drag_grab.released.connect(self.commit)
         buttons.addWidget(self.drag_grab, 0, Qt.AlignHCenter)
         row = QHBoxLayout()
-        self.print_button = QPushButton("Print")
-        self.print_button.setToolTip("Copies the grid to a new layer.")
+        self.print_button = QPushButton()
+        self.print_button.setToolTip("Print: copies the grid to a new layer.")
         self.print_button.clicked.connect(self.print_grid)
-        self.visibility_button = QPushButton("Hide")
+        self.visibility_button = QPushButton()
         self.visibility_button.setToolTip("Shows or hides the grid.")
         self.visibility_button.clicked.connect(self.toggle_visibility)
-        self.delete_button = QPushButton("Delete")
+        self.delete_button = QPushButton()
         self.delete_button.setToolTip("Deletes the grid.")
         self.delete_button.clicked.connect(self.delete_grid)
         for button in [self.print_button, self.visibility_button, self.delete_button]:
+            button.setIconSize(QSize(GRID_ICON_SIZE, GRID_ICON_SIZE))
             row.addWidget(button)
         buttons.addLayout(row)
         grid.addLayout(buttons, len(rows), 0, 1, 5)
         self.grid_widgets = [self.drag_grab, self.print_button, self.visibility_button, self.delete_button]
         self.load_density()
+        self.set_axis("h")
+        self.refresh_icons()
         return page
 
     def build_match(self):
@@ -356,7 +385,10 @@ class GridzPanel(QWidget):
 
     def set_axis(self, axis):
         self.axis = axis if axis in AXES else "h"
-        self.axis_button.setText(AXIS_LABELS[self.axis])
+        self.axis_button.setIcon(icon(AXIS_ICONS[self.axis], self.icon_color()))
+        self.axis_button.setToolTip("Field of view measured on the %s. Click for the next axis: "
+                                    "width, height, diagonal.\nThe grid stays; type a value to change it."
+                                    % AXIS_NAMES[self.axis])
 
     def cycle_axis(self):
         """The grid stays: the focal distance kept, the field of view shown
@@ -468,7 +500,10 @@ class GridzPanel(QWidget):
 
     def set_grid_hidden(self, is_hidden):
         self.is_grid_hidden = is_hidden
-        self.visibility_button.setText("Show" if is_hidden else "Hide")
+        self.visibility_button.setIcon(icon("invisible" if is_hidden else "visible", self.icon_color(),
+                                            GRID_ICON_SIZE))
+        self.visibility_button.setToolTip("Grid hidden: click to show it." if is_hidden else
+                                          "Grid shown: click to hide it.")
 
     def generate(self):
         self.send_density()
