@@ -53,7 +53,17 @@ function createCurvedGrid(core, photoshop) {
     return { camera, curveK: lens.k };
   }
 
-  return { gridLists, cameraFromPath };
+  // The field of view a curved grid's camera has at Curvature 0 %: the same
+  // focal distance R (under 180°). Straight already: unchanged.
+  function straightFov(fovRadians, canvasUnit, curveK) {
+    if (curves.isStraight(curveK) || !(fovRadians > 0)) {
+      return fovRadians;
+    }
+
+    return curves.fovFor(curves.radiusFor(fovRadians, canvasUnit, curveK), canvasUnit, 1);
+  }
+
+  return { gridLists, cameraFromPath, straightFov };
 }
 
 module.exports = { createCurvedGrid };

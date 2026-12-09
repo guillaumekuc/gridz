@@ -18,6 +18,7 @@ GridzPanel.model = (function () {
   const LOCK_NAMES = ['cvxLock', 'cvyLock', 'fovLock', 'rxLock', 'ryLock', 'rzLock', 'curvatureLock'];
   const FOV_AXIS_BY_CLASS = { a: 'h', b: 'v', c: 'k' };
   const MATCH_POLL_MS = 400;
+  const CURVED_MATCH_NOTE = 'Curved grid: the guides follow it at Curvature 0 %; Validate makes it straight.';
   // What each vanishing point row says, by the host's state for it: only
   // whether its guides give a point (the status line says why not).
   const INVALID_TEXT = '\u26a0 Invalid';
@@ -61,6 +62,8 @@ GridzPanel.model = (function () {
   let matchPoll = null;
   let isPolling = false;
   let isMatchOpen = false;
+  // The status shown when there is nothing else to say: the curved note.
+  let matchNote = '';
   let storedVisibilityState;
 
   function inputUnit(selector) {
@@ -633,7 +636,7 @@ GridzPanel.model = (function () {
     }
     if (answer.states || answer.note) {
       const problem = answer.message ? INVALID_TEXT + ' \u00b7 ' + answer.message : '';
-      showMatchStatus(answer.note || '', problem);
+      showMatchStatus(answer.note || matchNote, problem);
     }
     if (answer.camera) {
       displayCamera(answer.camera);
@@ -694,8 +697,10 @@ GridzPanel.model = (function () {
 
   // Persp. Match opened: the guides are the input, shown straight away
   // with Direct Selection, the grid hidden behind them.
+  // On a curved grid the guides follow it at Curvature 0 %, and so will the
+  // matched grid: said up front.
   function openMatch() {
-    if (isMatchOpen || state.isInGrabMode || GridzPanel.curvature.isCurved()) {
+    if (isMatchOpen || state.isInGrabMode) {
       return;
     }
 
@@ -703,7 +708,8 @@ GridzPanel.model = (function () {
     storedVisibilityState = element('#visibility').classList.contains('active');
     element('#visibility').classList.add('active');
     syncVars();
-    showMatchStatus('');
+    matchNote = GridzPanel.curvature.isCurved() ? CURVED_MATCH_NOTE : '';
+    showMatchStatus(matchNote);
     showGuides();
   }
 
@@ -753,7 +759,7 @@ GridzPanel.model = (function () {
 
     centerMode = option.value;
     showMatchChoices();
-    showMatchStatus('');
+    showMatchStatus(matchNote);
     callHost('setMatchCenter', centerMode).then(pollGuides);
   }
 

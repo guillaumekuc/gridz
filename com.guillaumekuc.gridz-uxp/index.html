@@ -127,7 +127,7 @@ TAB #1 : SETTINGS
 		<div class="row">
 			<div class="label c12 resets" data-resets="curvature">
 				<span class="trtooltip">Curvature
-					<span class="tooltiptext">Bends the grid: 0 % straight lines, 50 % circles (stereographic), 100 % fisheye. From 50 %, the field of vision goes past 180°. Persp. Match needs 0 %. Double-click for 0 %.</span>
+					<span class="tooltiptext">Bends the grid: 0 % straight lines, 50 % circles (stereographic), 100 % fisheye. From 50 %, the field of vision goes past 180°. Persp. Match works on straight lines: on a curved grid its guides follow the grid at 0 % (same focal length), and its grid comes out at 0 %. Double-click for 0 %.</span>
 				</span>
 			</div>
 			<div class="c3 tooltip">
@@ -284,12 +284,6 @@ TAB #1 : SETTINGS
 TAB #2 : PERSP. MATCH
 -------------------------------------------------------------------------------------------------------->
 	<div id="perspMatch" class="hidden tab">
-
-		<!-- CURVED GRID: shown instead of the controls (js/curvature.js) -->
-			<div id="curvedNotice" class="pmWide matchStatus hidden">
-				<span class="matchAlert">Persp. Match needs a straight grid.</span>
-				Set Curvature to 0 % in Settings, then come back.
-			</div>
 
 		<!-- NUMBER OF VANISHING POINTS -->
 			<div class="pmRow">

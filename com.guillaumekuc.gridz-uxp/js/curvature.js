@@ -2,10 +2,10 @@
 // straight lines (k = 1), 50 % circles (stereographic, k = ½), 100 % the
 // equidistant fisheye (k = 0). It sets how far the field of vision can go
 // (past 180° from 50 %), how the focal length reads (the same focal
-// distance R: frame / 2·g_k(FoV/2)), and Persp. Match, which needs straight
-// lines: on a curved grid its tab says so in place of its controls (a
-// disabled tab only looked dim and ignored the click). The host gets it with
-// the other values (model.sendVars).
+// distance R: frame / 2·g_k(FoV/2)). Persp. Match works on straight lines:
+// on a curved grid it seeds its guides from the grid at 0 % (the same focal
+// distance) and its grid comes out at 0 % (host/gridz.js). The host gets it
+// with the other values (model.sendVars).
 /* exported GridzPanel */
 var GridzPanel = GridzPanel || {};
 
@@ -78,27 +78,8 @@ GridzPanel.curvature = (function () {
     fov.dispatchEvent(new Event('change'));
   }
 
-  // Persp. Match's controls, or the notice that it needs Curvature 0 %. A
-  // grid turned straight under the notice (undo, another document) goes
-  // back to Settings: the tab never opened, so it has no guides to show.
-  function showMatchAvailability() {
-    const tab = element('#perspMatch');
-    const notice = element('#curvedNotice');
-    const isNoticeShown = !notice.classList.contains('hidden');
-    notice.classList.toggle('hidden', !isCurved());
-    Array.prototype.forEach.call(tab.children, (child) => {
-      if (child !== notice) {
-        child.classList.toggle('matchCurvedOff', isCurved());
-      }
-    });
-    if (isNoticeShown && !isCurved() && !tab.classList.contains('hidden')) {
-      element('#settingsBtn').click();
-    }
-  }
-
   function apply() {
     limitFov();
-    showMatchAvailability();
   }
 
   // The value a grid read back carries (none: a straight grid).
