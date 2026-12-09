@@ -195,7 +195,8 @@ others and is kept per document with them.
   FoV comes from the lens.
 - **Panel**: FoV max follows k (180°/k, 359° from 50 %); focal length =
   frame / 2·g_k(FoV/2), the same focal distance; Persp. Match off while
-  curved (lines are not straight). The Drag grab changes rx, ry, rz only, so
+  curved (lines are not straight): its tab opens on a notice asking for
+  Curvature 0 % (a disabled tab only looked dim). The Drag grab changes rx, ry, rz only, so
   it works curved; the pen Grab is off in UXP.
 - Speed: ~60 ms of maths for 64 rays in Node; the path holds ~8 points per
   curve instead of 2. Unchecked in Photoshop.

@@ -247,7 +247,7 @@ const READ_CURVATURE = `(() => {
   return {
     fovMax: String(document.querySelector('#fov').max),
     fov: document.querySelector('#fov').value,
-    isMatchOff: document.querySelector('#perspMatchBtn').disabled,
+    isMatchOff: !document.querySelector('#curvedNotice').classList.contains('hidden'),
     lensPoints: grid.subPathItems[4].pathPoints.length,
   };
 })()`;
@@ -273,9 +273,28 @@ async function checkCurvatureLock(session) {
     'curvature lock: pressed again, the field back');
 }
 
+const READ_CURVED_MATCH = `(() => ({
+  isTabShown: !document.querySelector('#perspMatch').classList.contains('hidden'),
+  isNoticeShown: document.querySelector('#curvedNotice').offsetParent !== null,
+  isCountShown: document.querySelector('#vpCount').offsetParent !== null,
+  hasGuides: smoke.stub.recorded.paths.some((recorded) => recorded.name.startsWith('guides')),
+}))()`;
+
+async function checkCurvedMatch(session) {
+  await evaluate(session, "document.querySelector('#perspMatchBtn').click()");
+  await wait(SETTLE_MS);
+  assert.deepStrictEqual(await evaluate(session, READ_CURVED_MATCH),
+    { isTabShown: true, isNoticeShown: true, isCountShown: false, hasGuides: false },
+    'curved grid: Persp. Match opens on its notice, no guides');
+  await screenshot(session, 'persp-match-curved');
+  await evaluate(session, "document.querySelector('#settingsBtn').click()");
+  await wait(SETTLE_MS);
+}
+
 // Curvature 60 % (k 0.4): the grid is redrawn curved (a lens sub path of
-// one point), the field of vision may pass 180°, Persp. Match is off. Back
-// to 0 %: the field of vision comes back under 180°, Persp. Match on.
+// one point), the field of vision may pass 180°, Persp. Match is off: its
+// tab opens on a notice, no guides. Back to 0 %: the field of vision comes
+// back under 180°, Persp. Match on.
 async function checkCurvature(session) {
   await typeValue(session, '#curvature', '60');
   await typeValue(session, '#fov', '220');
@@ -283,6 +302,7 @@ async function checkCurvature(session) {
   assert.deepStrictEqual(curved, { fovMax: '359', fov: '220°', isMatchOff: true, lensPoints: 1 },
     'curvature 60 %: curved grid, FoV past 180°, Persp. Match off');
   await screenshot(session, 'settings-curved');
+  await checkCurvedMatch(session);
   await checkCurvatureLock(session);
   await typeValue(session, '#curvature', '0');
   const straight = await evaluate(session, READ_CURVATURE);

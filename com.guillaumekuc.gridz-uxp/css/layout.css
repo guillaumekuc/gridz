@@ -155,6 +155,10 @@ input, select, .btn {
   cursor : pointer;
 }
 
+.matchCurvedOff {
+  display : none;
+}
+
 .btn[disabled] {
   opacity : 0.4;
   cursor : default;

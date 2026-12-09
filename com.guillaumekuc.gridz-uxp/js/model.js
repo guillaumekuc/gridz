@@ -695,7 +695,7 @@ GridzPanel.model = (function () {
   // Persp. Match opened: the guides are the input, shown straight away
   // with Direct Selection, the grid hidden behind them.
   function openMatch() {
-    if (isMatchOpen || state.isInGrabMode) {
+    if (isMatchOpen || state.isInGrabMode || GridzPanel.curvature.isCurved()) {
       return;
     }
 
