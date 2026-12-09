@@ -6,7 +6,7 @@
 </head>
 <body>
 <h1 id="gridz">Gridz</h1>
-<p>Perspective grids with 1, 2 or 3 vanishing points, drawn as editable vector paths. Same maths and same grids as the Gridz panel for Photoshop.</p>
+<p>Perspective grids with 1, 2 or 3 vanishing points, drawn as a locked pixel layer with vector handles. Same maths and same grids as the Gridz panel for Photoshop.</p>
 <p>Open it from <strong>Settings → Dockers → Gridz</strong>. Shortcuts: <strong>Settings → Configure Krita → Keyboard Shortcuts</strong>, search "Gridz" (Show/Hide grid, Print grid).</p>
 
 <h2 id="settings">Settings</h2>
@@ -29,7 +29,7 @@
 <p>After a crop, a canvas or image size change or an image rotation, the grid and its values follow.</p>
 
 <h2 id="layers">Layers</h2>
-<p>The grid and its guides live in a <code>Gridz</code> layer group, one vector layer per path. Leave it in place: Gridz reads the grid back from it.</p>
+<p>The grid and its guides live in a <code>Gridz</code> layer group: the grid's lines in the locked pixel layer <code>Gridz grid</code>, its four handles and the guides in vector layers. Leave it in place: Gridz reads the grid back from it. Print copies the grid's pixels to a faint locked layer.</p>
 
 <h2 id="limits">Limits</h2>
 <ul>
