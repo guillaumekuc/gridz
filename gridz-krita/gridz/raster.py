@@ -14,9 +14,9 @@ LINE_COLOR = (45, 140, 235, 230)
 
 
 def segments_path(point_lists):
-    """One QPainterPath of the sub paths: [x, y] points joined by lines; a
-    point [x, y, c1x, c1y, c2x, c2y] is reached by a cubic from the previous
-    one (a curved grid's rays)."""
+    """(lines, path): sub paths of [x, y] points as lines; sub paths of
+    Bézier points [x, y, inX, inY, outX, outY] (a curved grid's rays,
+    core/curves.js) as cubics in one QPainterPath."""
     path = QPainterPath()
     lines = []
     for points in point_lists:
@@ -27,12 +27,9 @@ def segments_path(point_lists):
                          for index, point in enumerate(points) if index)
             continue
         path.moveTo(QPointF(points[0][0], points[0][1]))
-        for point in points[1:]:
-            if len(point) >= 6:
-                path.cubicTo(QPointF(point[2], point[3]), QPointF(point[4], point[5]),
-                             QPointF(point[0], point[1]))
-            else:
-                path.lineTo(QPointF(point[0], point[1]))
+        for previous, point in zip(points, points[1:]):
+            path.cubicTo(QPointF(previous[-2], previous[-1]), QPointF(point[2], point[3]),
+                         QPointF(point[0], point[1]))
     return lines, path
 
 

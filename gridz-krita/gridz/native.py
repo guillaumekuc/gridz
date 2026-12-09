@@ -37,9 +37,10 @@ USED_NUMBER = re.compile(r"Gridz (\d+) ")
 MAX_PRINTED_LAYERS = 10000
 EDIT_SHAPES_TOOL = "PathTool"
 PIXEL_SUFFIX = " grid"
-# Paths drawn as pixels: how many of their first sub paths stay vector (the
-# grid's four handles); the rest are painted.
-PAINTED_PATHS = {GRID_NAME: 4, "preview [Gridz]": 0}
+# Paths drawn as pixels: how many of their first sub paths stay vector, the
+# rest painted. None: the leading one-node sub paths (the grid's handles,
+# then a curved grid's lens; its rays have two nodes or more).
+PAINTED_PATHS = {GRID_NAME: None, "preview [Gridz]": 0}
 PIXEL_COLOR_SPACE = ("RGBA", "U8", "sRGB-elle-V2-srgbtrc.icc")
 
 
@@ -209,6 +210,9 @@ class KritaNative(QObject):
         exact = [[point if len(point) > 2 else point + point for point in points]
                  for points in point_lists]
         kept_vector = PAINTED_PATHS.get(name, len(point_lists))
+        if kept_vector is None:
+            kept_vector = next((index for index, points in enumerate(point_lists) if len(points) != 1),
+                               len(point_lists))
         size = (document.width(), document.height())
         pixels = self.spare_pixels.pop(name, None) or self.pixel_layer(name)
         if pixels is not None and (kept_vector == len(point_lists) or
