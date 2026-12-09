@@ -8,6 +8,8 @@ from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter, QPen
 from PyQt5.QtWidgets import QLineEdit, QWidget
 
+from .icons import pixmap
+
 PIXEL_VALUE = re.compile(r"^\s*([-+]?\d+(?:\.\d+)?)\s*px\s*$")
 RADIAN_VALUE = re.compile(r"^\s*([-+]?\d+(?:\.\d+)?)\s*rad\s*$")
 NUMBER = re.compile(r"[-+]?\d+(?:\.\d+)?")
@@ -101,9 +103,12 @@ class DragGrab(QWidget):
     """Round button inside a ring. Center: press and drag, along the horizon
     turns ry, across it rx (DEGREES_PER_PX each, Shift finer). Ring: the angle
     the mouse turns around the center turns rz. `turned(rx, ry, rz)` while
-    dragging (degrees, None for unchanged), `released()` after a move."""
+    dragging (degrees, None for unchanged), `released()` after a move.
+    The hand on the button and the open/closed hand cursor, as in the UXP
+    panel."""
 
     DEGREES_PER_PX = 0.25
+    HAND_SIZE = 18
     FINE_FACTOR = 0.2
     turned = pyqtSignal(object, object, object)
     released = pyqtSignal()
@@ -116,6 +121,8 @@ class DragGrab(QWidget):
         self.start = None
         self.read_rotation = lambda: (0, 0, 0)
         self.read_locks = lambda: (False, False, False)
+        self.hand = None
+        self.setCursor(Qt.OpenHandCursor)
 
     def center(self):
         return QPointF(self.width() / 2.0, self.height() / 2.0)
@@ -138,6 +145,10 @@ class DragGrab(QWidget):
         painter.setBrush(button)
         size = self.width() * 0.5
         painter.drawEllipse(QRectF((self.width() - size) / 2, (self.height() - size) / 2, size, size))
+        if self.hand is None or self.hand[0] != text.rgba():
+            self.hand = (text.rgba(), pixmap("grab", text, self.HAND_SIZE))
+        painter.drawPixmap(QPointF((self.width() - self.HAND_SIZE) / 2, (self.height() - self.HAND_SIZE) / 2),
+                           self.hand[1])
 
     def mousePressEvent(self, event):
         if event.button() != Qt.LeftButton:
@@ -150,6 +161,7 @@ class DragGrab(QWidget):
         self.start = {"isRoll": is_roll, "x": event.pos().x(), "y": event.pos().y(),
                       "last": QPointF(event.pos()), "turned": 0.0, "rx": rx, "ry": ry, "rz": rz,
                       "locks": locks, "shown": ""}
+        self.setCursor(Qt.ClosedHandCursor)
         self.update()
 
     def mouseMoveEvent(self, event):
@@ -196,6 +208,7 @@ class DragGrab(QWidget):
             return
         is_moved = self.start["shown"] != ""
         self.start = None
+        self.setCursor(Qt.OpenHandCursor)
         self.update()
         if is_moved:
             self.released.emit()

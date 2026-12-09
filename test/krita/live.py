@@ -174,7 +174,7 @@ def run_panel(scenario):
     panel.print_grid()
     result["printed"] = [node.name() for node in document.rootNode().childNodes()]
     panel.toggle_visibility()
-    result["shownAgain"] = [panel.visibility_button.text(), native.path_layer("Gridz").visible()]
+    result["shownAgain"] = [panel.is_grid_hidden, native.path_layer("Gridz").visible()]
     panel.open_match()
     result["guides"] = native.hasPath("guides 3VP [Gridz]")
     result["guidesShownAlone"] = [layer.name() for layer in native.path_layers() if layer.visible()]
