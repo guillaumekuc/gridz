@@ -4,7 +4,7 @@
 // property the panel code sets and reads (mirrored in the attribute, which
 // the CSS greys out and clicks skip), and puts the icons in as inline SVG
 // (js/icons.js), one per state, the CSS showing the current one.
-var GridzPanel = GridzPanel || {};
+var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});
 
 GridzPanel.buttons = (function () {
   // Icon holders: their icons, the first shown unless a state class says otherwise.
@@ -48,7 +48,8 @@ GridzPanel.buttons = (function () {
   function blockDisabledClicks() {
     ['mousedown', 'click'].forEach((type) => {
       document.addEventListener(type, (event) => {
-        const button = event.target.closest && event.target.closest('.btn');
+        const target = /** @type {Element} */ (event.target);
+        const button = /** @type {PanelControl | null} */ (target.closest && target.closest('.btn'));
         if (button && button.disabled) {
           event.stopPropagation();
           event.preventDefault();

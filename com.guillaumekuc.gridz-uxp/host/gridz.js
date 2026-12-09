@@ -213,13 +213,14 @@ function createGridz(core, photoshop) {
   }
 
   async function construct() {
-    let lists;
     let isImage = photoshop.canDrawImage();
     state.canvas = photoshop.canvasSize();
     photoshop.removePathIfAny(PATH_NAMES.grid);
-    await photoshop.withPixelUnits(async function () {
-      lists = gridLists();
-      photoshop.drawPath(PATH_NAMES.grid, isImage ? lists.controls : lists.controls.concat(lists.rays));
+    const lists = await photoshop.withPixelUnits(async function () {
+      const drawn = gridLists();
+      photoshop.drawPath(PATH_NAMES.grid, isImage ? drawn.controls : drawn.controls.concat(drawn.rays));
+
+      return drawn;
     });
     if (!isImage) {
       return;

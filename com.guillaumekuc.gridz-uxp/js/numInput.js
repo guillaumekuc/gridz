@@ -10,7 +10,7 @@
 // and leaving it swaps the div back. The input keeps the value: writing
 // input.value updates the div.
 /* exported GridzPanel */
-var GridzPanel = GridzPanel || {};
+var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});
 
 GridzPanel.numInput = (function () {
   const ENTER_KEY = 13;
@@ -83,7 +83,7 @@ GridzPanel.numInput = (function () {
   }
 
   function interpretFocalLength(item) {
-    const fovInput = document.querySelector('#fov');
+    const fovInput = /** @type {PanelControl} */ (document.querySelector('#fov'));
     if (MILLIMETRE_VALUE.test(item.value)) {
       item.value = parseInt(item.value) + item.unit;
       return;

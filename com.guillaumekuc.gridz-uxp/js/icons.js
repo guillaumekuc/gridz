@@ -1,6 +1,6 @@
 // Built from icons/svg by `npm run build`. Edit the SVGs, not this file.
 /* eslint-disable */
-var GridzPanel = GridzPanel || {};
+var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});
 GridzPanel.icons = {
   "LockOpen": {
     "viewBox": "0 0 18 18",

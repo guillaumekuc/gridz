@@ -4,7 +4,7 @@
 // the ring's center turns rz. Previewed as drafts, committed at release.
 // Maths: docs/06-grab-drag.md.
 /* exported GridzPanel */
-var GridzPanel = GridzPanel || {};
+var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});
 
 GridzPanel.dragGrab = (function () {
   const DEGREES_PER_PX = 0.25;

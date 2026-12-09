@@ -5,7 +5,7 @@
 // circle, sampled, cut where it leaves the sphere or the canvas, then fitted
 // with cubic Béziers so a path stays light. No Photoshop calls, ES3 only.
 /* exported Gridz */
-var Gridz = Gridz || {};
+var Gridz = Gridz || /** @type {typeof Gridz} */ ({});
 
 Gridz.curves = (function () {
   var geometry = Gridz.geometry;
@@ -34,6 +34,10 @@ Gridz.curves = (function () {
   var FIT_TOLERANCE = 0.35;
   var FIT_SPAN = 16;
 
+  /**
+   * @param {number} curveK
+   * @returns {boolean}
+   */
   function isStraight(curveK) {
     return !(curveK < STRAIGHT_K);
   }
@@ -69,6 +73,12 @@ Gridz.curves = (function () {
   }
 
   // R so that θ = FoV/2 lands on the canvas edge; k = 1 gives geometry.radiusFor.
+  /**
+   * @param {number} fovRadians
+   * @param {number} canvasUnit
+   * @param {number} curveK
+   * @returns {number}
+   */
   function radiusFor(fovRadians, canvasUnit, curveK) {
     var halfFov = Math.min(fovRadians / 2, maxTheta(curveK) * (1 - EDGE_MARGIN));
 
@@ -76,6 +86,12 @@ Gridz.curves = (function () {
   }
 
   // The field of view whose R is `radius`, the inverse of radiusFor.
+  /**
+   * @param {number} radius
+   * @param {number} canvasUnit
+   * @param {number} curveK
+   * @returns {number}
+   */
   function fovFor(radius, canvasUnit, curveK) {
     return 2 * radialInverse(curveK, canvasUnit / radius);
   }
@@ -92,6 +108,11 @@ Gridz.curves = (function () {
 
   // lens: { k, radius, centerOfVision, rotationZ }. A unit direction in the
   // camera frame (before rz) to its page point, or null where g is undefined.
+  /**
+   * @param {Vector3} direction
+   * @param {Lens} lens
+   * @returns {CurvePoint | null}
+   */
   function project(direction, lens) {
     var theta = Math.acos(Math.max(-1, Math.min(1, direction.z)));
     var across = Math.sqrt(direction.x * direction.x + direction.y * direction.y);
@@ -149,6 +170,12 @@ Gridz.curves = (function () {
   }
 
   // The lens a camera draws with: camera as geometry.vanishingPoints takes it.
+  /**
+   * @param {Camera} camera
+   * @param {number} canvasUnit
+   * @param {number} curveK
+   * @returns {Lens}
+   */
   function lensFor(camera, canvasUnit, curveK) {
     return {
       k: curveK,
@@ -173,6 +200,12 @@ Gridz.curves = (function () {
   }
 
   // The four handles of a curved grid: the VPs where the axes land with g.
+  /**
+   * @param {Camera} camera
+   * @param {number} canvasUnit
+   * @param {number} curveK
+   * @returns {VanishingPoints}
+   */
   function vanishingPoints(camera, canvasUnit, curveK) {
     var lens = lensFor(camera, canvasUnit, curveK);
     var axes = geometry.axisDirections(camera.rotation);
@@ -500,6 +533,13 @@ Gridz.curves = (function () {
   }
 
   // The top, left and right families as path point lists (see pathPoints).
+  /**
+   * @param {Camera} camera
+   * @param {number} canvasUnit
+   * @param {number} curveK
+   * @param {Canvas} canvas
+   * @param {number} rayCount
+   */
   function curveLists(camera, canvasUnit, curveK, canvas, rayCount) {
     var lens = lensFor(camera, canvasUnit, curveK);
     var axes = geometry.axisDirections(camera.rotation);

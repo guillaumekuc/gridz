@@ -20,7 +20,7 @@ const TAG_NAME = /<(\w+)/;
 const HEADER =
   '// Built from icons/svg by `npm run build`. Edit the SVGs, not this file.\n' +
   '/* eslint-disable */\n' +
-  'var GridzPanel = GridzPanel || {};\n' +
+  'var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});\n' +
   'GridzPanel.icons = ';
 const FOOTER = ';\n';
 

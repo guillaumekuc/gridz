@@ -5,7 +5,7 @@
 // its options' disabled flag and its 'change' event; writing select.value
 // updates the div.
 /* exported GridzPanel */
-var GridzPanel = GridzPanel || {};
+var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});
 
 GridzPanel.dropdown = (function () {
   const CHEVRON = '<svg class="dropChevron" viewBox="0 0 8 5"><path d="M0 0 L8 0 L4 5 Z"/></svg>';
