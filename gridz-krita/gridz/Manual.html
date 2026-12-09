@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><title>Gridz Manual</title>
+</head>
+<body>
+<h1 id="gridz">Gridz</h1>
+<p>Perspective grids with 1, 2 or 3 vanishing points, drawn as editable vector paths. Same maths and same grids as the Gridz panel for Photoshop.</p>
+<p>Open it from <strong>Settings → Dockers → Gridz</strong>. Shortcuts: <strong>Settings → Configure Krita → Keyboard Shortcuts</strong>, search "Gridz" (Show/Hide grid, Print grid).</p>
+
+<h2 id="settings">Settings</h2>
+<ul>
+<li><strong>Center X / Y</strong>: the center of vision. 0 is the canvas center, ±100 its borders, up is +. Type a value in <code>px</code> to place it in pixels.</li>
+<li><strong>FoV</strong>: the field of view, or the focal length (35 mm equivalent). The button beside it picks the axis the field of view is measured on: width, height or diagonal. The grid stays when you switch.</li>
+<li><strong>X / Y / Z</strong>: pitch (the horizon moves), yaw (turns left or right), roll (turns the horizon). Angles read <code>rad</code> too.</li>
+<li><strong>Subdivisions</strong>: rays per vanishing point, 32 to 192.</li>
+<li>Drag a field sideways to scrub it, double-click a label to reset it, lock a row with its padlock.</li>
+<li><strong>Generate</strong> draws the grid.</li>
+<li><strong>Drag grab</strong>: press the hand and drag. Sideways turns Y, up and down turns X. Drag around the ring to roll (Z). Hold Shift for finer turns.</li>
+<li><strong>Print</strong> copies the grid to a faint layer <code>Gridz N [rx,ry,rz]</code> in a <code>Perspective [cvx, cvy, fov, axis]</code> group. <strong>Hide / Show</strong> and <strong>Delete</strong> act on the grid.</li>
+</ul>
+
+<h2 id="match">Persp. Match</h2>
+<p>Builds the grid from the photo or drawing under it. Pick 1, 2 or 3 vanishing points: each one is a pair of guide lines. Drag their ends onto edges of the picture with the <strong>Edit Shapes</strong> tool (Gridz switches to it, and back when you leave). The preview follows each move. <strong>✓</strong> draws the grid, <strong>✕</strong> cancels.</p>
+<p>Center of vision: the orthocenter with 3 vanishing points; with 1 or 2, the canvas center or a point you drag with the guides.</p>
+
+<h2 id="frame">Crop, resize, rotate</h2>
+<p>After a crop, a canvas or image size change or an image rotation, the grid and its values follow.</p>
+
+<h2 id="layers">Layers</h2>
+<p>The grid and its guides live in a <code>Gridz</code> layer group, one vector layer per path. Leave it in place: Gridz reads the grid back from it.</p>
+
+<h2 id="limits">Limits</h2>
+<ul>
+<li>Krita's own perspective assistants (brush snapping) are not written.</li>
+<li>Krita 5.2 or later. Tested on Windows.</li>
+</ul>
+</body>
+</html>

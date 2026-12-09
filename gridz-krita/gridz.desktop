@@ -3,6 +3,6 @@ Type=Service
 ServiceTypes=Krita/PythonPlugin
 X-KDE-Library=gridz
 X-Python-2-Compatible=false
-X-Krita-Manual=README.md
+X-Krita-Manual=Manual.html
 Name=Gridz
 Comment=Perspective grids (1, 2 or 3 vanishing points) as editable vector paths
