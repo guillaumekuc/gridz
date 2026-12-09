@@ -5,8 +5,9 @@
 // at the three places a camera crosses:
 // - in: receiveVars takes the panel's curvature and turns its field of view
 //   (up to 359°) into the straight one with the same R;
-// - out: each varArray turns back to the curved field of view, the
-//   curvature appended (as UXP sends it; none for a straight grid);
+// - out: each varArray, and the camera reframe returns, turn back to the
+//   curved field of view, the curvature appended (as UXP sends it; none for
+//   a straight grid);
 // - the grid path: drawn as the curved handles, a lens and Bézier curves
 //   (core/curves.js) from the camera the facade drew the straight one with;
 //   read back as the straight handles at R. Grab's path the same way.
@@ -43,7 +44,8 @@
   };
   var facade = {
     receiveVars: api.receiveVars,
-    perspectiveMatch: api.perspectiveMatch
+    perspectiveMatch: api.perspectiveMatch,
+    reframe: api.reframe
   };
 
   function isCurved() {
@@ -324,10 +326,18 @@
     }
   }
 
+  // The camera after a frame change, as text for the panel.
+  function reframe(kind, angleDegrees) {
+    var answer = facade.reframe(kind, angleDegrees);
+
+    return answer ? curvedValues(String(answer).split(',')).join(',') : answer;
+  }
+
   krita.drawPath = drawPath;
   krita.readHandles = readHandles;
   krita.dispatch = dispatch;
   api.receiveVars = receiveVars;
   api.perspectiveMatch = perspectiveMatch;
+  api.reframe = reframe;
   api.setCurvature = setCurvaturePercent;
 }(Gridz));
