@@ -160,3 +160,28 @@ test('given a curved grid, when its handles are read back as straight ones, then
     }
   }
 });
+
+// A curve may end off the canvas, or at its VP or anti-VP: anywhere else on
+// the canvas it was cut where the grid should go on.
+function endsWhereItShould([pointX, pointY], poles) {
+  const isOff = pointX <= 1 || pointX >= CANVAS.width - 1 || pointY <= 1 || pointY >= CANVAS.height - 1;
+
+  return isOff || poles.some((pole) => pole !== null && Math.hypot(pointX - pole.x, pointY - pole.y) < 2);
+}
+
+test('given a field of view past 180°, when the grid is drawn, then no curve stops inside the canvas near the rim', () => {
+  for (const [curveK, fovDegrees] of [[0.45, 340], [0.4, 300], [0.3, 359], [0.25, 300]]) {
+    const camera = cameraOf(fovDegrees, { x: 20, y: 45, z: 0 });
+    const lens = curves.lensFor(camera, CANVAS_UNIT, curveK);
+    const axes = geometry.axisDirections(camera.rotation);
+    const poles = [];
+    for (const axis of [axes.left, axes.top, axes.right]) {
+      poles.push(curves.project(axis, lens), curves.project({ x: -axis.x, y: -axis.y, z: -axis.z }, lens));
+    }
+    const ends = curves.curveLists(camera, CANVAS_UNIT, curveK, CANVAS, 64)
+      .flatMap((list) => [list[0], list[list.length - 1]]);
+    for (const end of ends) {
+      assert.ok(endsWhereItShould(end, poles), `k ${curveK}, FoV ${fovDegrees}: a curve stops at ${end[0]}, ${end[1]}`);
+    }
+  }
+});
