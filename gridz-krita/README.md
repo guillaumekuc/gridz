@@ -34,6 +34,7 @@ gridz-krita/
     native.py        Krita's side, `kritaNative` in JS: paths as layers, px <-> pt, Print
     paths.py         Gridz point lists <-> SVG
     host.js          built by `npm run build` (never edit)
+    Manual.html      the user manual, shown in Krita's Python Plugin Manager
   src/
     app.js           `app` and `alert`, the ExtendScript globals the facade reads
     krita.js         the Krita adapter, in the place of Host/photoshop.jsx
