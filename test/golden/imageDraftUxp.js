@@ -2,6 +2,7 @@
 // is scrubbed only the layer's pixels change, the grid path stays as the
 // last full grid left it; the update at release redraws the path for the
 // new camera. Without the image layer a draft still redraws the path.
+// Persp. Match hides the live grid's layer and previews in a layer of its own.
 const assert = require('assert');
 const hostCalls = require('./hostCalls.js');
 const uxpStub = require('./uxpStub.js');
@@ -95,11 +96,40 @@ async function checkPathDrafts() {
   assert.strictEqual(gridPathAdds(host.stub).length - pathsBefore, 4, 'no image layer: each draft redraws the path');
 }
 
+function layerNamed(stub, name) {
+  return stub.app.activeDocument.layers.find((layer) => layer.name === name);
+}
+
+async function checkMatchPreview() {
+  const host = createHost(true);
+  await host.run(hostCalls.setRayCount(32));
+  await host.run(hostCalls.receiveVars(varsOf(20)));
+  await host.run('Gridz.getCanvas()');
+  await host.run('Gridz.generate()');
+  await host.run('Gridz.showGuides(2, "canvas")');
+  assert.strictEqual(layerNamed(host.stub, 'Gridz grid').visible, false, 'the live grid hidden behind the guides');
+  const answer = await host.run('Gridz.matchPreview("canvas")');
+  assert.ok(String(answer).split('|')[2], 'the seeded guides solve');
+  const preview = layerNamed(host.stub, 'preview [Gridz] grid');
+  assert.ok(preview, 'the preview drawn in its own image layer');
+  assert.ok(host.writes.includes(preview.id), 'the preview written as pixels');
+  assert.ok(!host.stub.recorded.paths.some((path) => path.name === 'preview [Gridz]'), 'no preview path');
+  assert.strictEqual(preview.visible, false, 'guides view: the preview hidden');
+  await host.run('Gridz.showMatchPath("preview")');
+  assert.strictEqual(preview.visible, true, 'preview view: the preview shown');
+  assert.strictEqual(layerNamed(host.stub, 'Gridz grid').visible, false, 'the live grid still hidden');
+  await host.run('Gridz.perspectiveMatch("canvas")');
+  assert.strictEqual(layerNamed(host.stub, 'preview [Gridz] grid'), undefined, 'Match deletes the preview layer');
+  await host.run('Gridz.revealGrid()');
+  assert.strictEqual(layerNamed(host.stub, 'Gridz grid').visible, true, 'the grid shown again after Match');
+}
+
 async function main() {
   console.log('golden (UXP image drafts):');
   await checkImageDrafts();
   await checkPathDrafts();
-  console.log('golden: drafts over the image layer leave the path to the update at release');
+  await checkMatchPreview();
+  console.log('golden: drafts over the image layer leave the path to the update at release; Persp. Match previews in its own layer, the grid hidden');
 }
 
 main().catch((error) => {

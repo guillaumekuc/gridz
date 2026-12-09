@@ -7,11 +7,13 @@
 // core: { geometry, rays, curves, solve }; photoshop: createPhotoshop(...).
 const { createCurvedGrid } = require('./curvedGrid.js');
 const { createPerspectiveGroups } = require('./perspectiveGroups.js');
+const { createMatchPaths } = require('./matchPaths.js');
 
 function createGridz(core, photoshop) {
   const { geometry, rays, curves, solve } = core;
   const curvedGrid = createCurvedGrid(core, photoshop);
   const perspectiveGroups = createPerspectiveGroups(core.geometry, photoshop);
+  const matchPaths = createMatchPaths(photoshop);
   const PATH_NAMES = photoshop.PATH_NAMES;
   const TARGET_DPI = 72;
   const DRAFT_RAY_COUNT = 16;
@@ -519,7 +521,7 @@ function createGridz(core, photoshop) {
   // Perspective Match: one pair of guide lines per vanishing point, numbered
   // VP 1, VP 2, VP 3 (the left, right and top families). The guides path
   // holds the pairs in that order, so changing the count keeps the first
-  // ones. The preview (a draft grid) is a path of its own.
+  // ones. The preview (a draft grid) is drawn apart (matchPaths.js).
   const MATCH_SIDES_BY_COUNT = { 1: ['left'], 2: ['left', 'right'], 3: ['left', 'right', 'top'] };
   // Where the center of vision is: the orthocentre (3 vanishing points, the
   // only choice there: a set center would over-determine the camera), the
@@ -917,13 +919,6 @@ function createGridz(core, photoshop) {
     return lines;
   }
 
-  // The guides and the preview (and the pen-drawn slots of older versions).
-  function removeMatchPaths() {
-    ['lVP', 'tVP', 'rVP', 'bVP', 'guides1', 'guides2', 'guides3', 'preview'].forEach(function (key) {
-      photoshop.removePathIfAny(PATH_NAMES[key]);
-    });
-  }
-
   // The user's tool is kept for restoreTool, unless it is already Direct
   // Selection (the guides shown again).
   function selectWithDirectSelection(name) {
@@ -937,16 +932,9 @@ function createGridz(core, photoshop) {
     photoshop.selectTool('directSelectTool');
   }
 
-  // The path the user is looking at: the guides, or the preview once drawn.
+  // What the user is looking at: the guides, or the preview once drawn.
   function showMatchView() {
-    let guides = guidesPath();
-    if (state.matchView === 'preview' && photoshop.hasPath(PATH_NAMES.preview)) {
-      photoshop.selectPath(PATH_NAMES.preview);
-      return;
-    }
-    if (guides !== null) {
-      selectWithDirectSelection(guides.name);
-    }
+    matchPaths.show(guidesPath(), state.matchView === 'preview', selectWithDirectSelection);
   }
 
   // Where a new manual center point goes: the one there was, else the
@@ -977,7 +965,7 @@ function createGridz(core, photoshop) {
       }
     }
     await photoshop.inHistoryStep(STEPS.guides, async function () {
-      removeMatchPaths();
+      matchPaths.removeAll();
       await drawLines(PATH_NAMES['guides' + count], segmentLists(lines, center));
     });
     state.guidesSignature = '';
@@ -1058,7 +1046,7 @@ function createGridz(core, photoshop) {
     await writeGuides(guides.count, lines, currentCenter());
   }
 
-  // Preview button: the preview path shown ('preview') or the guides again
+  // Preview button: the preview shown ('preview') or the guides again
   // ('guides').
   function showMatchPath(view) {
     state.matchView = view === 'preview' ? 'preview' : 'guides';
@@ -1067,13 +1055,7 @@ function createGridz(core, photoshop) {
 
   // Leaving Persp. Match: its paths hidden, kept for next time.
   function hideGuides() {
-    let guides = guidesPath();
-    if (guides !== null) {
-      photoshop.deselectPath(guides.name);
-    }
-    if (photoshop.hasPath(PATH_NAMES.preview)) {
-      photoshop.deselectPath(PATH_NAMES.preview);
-    }
+    matchPaths.hide(guidesPath());
   }
 
   // Cancel: the guides and the preview deleted, the history fold forgotten.
@@ -1083,7 +1065,7 @@ function createGridz(core, photoshop) {
       return;
     }
 
-    removeMatchPaths();
+    matchPaths.removeAll();
     state.guidesSignature = '';
     state.matchView = 'guides';
   }
@@ -1115,7 +1097,7 @@ function createGridz(core, photoshop) {
   // The panel calls it every few hundred ms while Persp. Match is open.
   // Guides moved since the last call (Photoshop updates them at mouse
   // release) or a new center of vision mode: the camera is solved and the
-  // preview path redrawn with draft rays, as a preview step the next preview
+  // preview redrawn with draft rays, as a preview step the next preview
   // or Match replaces. Returns '' when nothing changed, else matchAnswer.
   async function matchPreview(centerMode) {
     let guides;
@@ -1148,7 +1130,7 @@ function createGridz(core, photoshop) {
 
     applySolvedCamera(result.solved);
     await photoshop.inHistoryStep(STEPS.matchPreview, async function () {
-      await drawLines(PATH_NAMES.preview, rayLists(DRAFT_RAY_COUNT));
+      await matchPaths.drawPreview(rayLists(DRAFT_RAY_COUNT), state.canvas);
     }, STEPS.matchPreview);
     showMatchView();
 
@@ -1183,7 +1165,7 @@ function createGridz(core, photoshop) {
     await photoshop.inHistoryStep(STEPS.match, async function () {
       await drawLines(guides.name, segmentLists(result.read.lines,
         needsCenterPoint(guides.count) ? result.read.center : null));
-      photoshop.removePathIfAny(PATH_NAMES.preview);
+      matchPaths.removePreview();
       await construct();
     }, STEPS.matchPreview, mark);
     state.guidesSignature = guidesSignature(guides);
