@@ -247,7 +247,6 @@ const READ_CURVATURE = `(() => {
   return {
     fovMax: String(document.querySelector('#fov').max),
     fov: document.querySelector('#fov').value,
-    isMatchOff: !document.querySelector('#curvedNotice').classList.contains('hidden'),
     lensPoints: grid.subPathItems[4].pathPoints.length,
   };
 })()`;
@@ -275,39 +274,40 @@ async function checkCurvatureLock(session) {
 
 const READ_CURVED_MATCH = `(() => ({
   isTabShown: !document.querySelector('#perspMatch').classList.contains('hidden'),
-  isNoticeShown: document.querySelector('#curvedNotice').offsetParent !== null,
-  isCountShown: document.querySelector('#vpCount').offsetParent !== null,
+  isCountShown: document.querySelector('#vpCount').closest('.pmRow').offsetParent !== null,
   hasGuides: smoke.stub.recorded.paths.some((recorded) => recorded.name.startsWith('guides')),
+  isNoteShown: document.querySelector('#matchStatus').textContent.includes('Curvature 0 %'),
 }))()`;
 
+// On a curved grid Persp. Match opens as usual: its controls, guides seeded
+// at Curvature 0 %, a note saying so. Cancelled: the grid stays curved.
 async function checkCurvedMatch(session) {
   await evaluate(session, "document.querySelector('#perspMatchBtn').click()");
   await wait(SETTLE_MS);
   assert.deepStrictEqual(await evaluate(session, READ_CURVED_MATCH),
-    { isTabShown: true, isNoticeShown: true, isCountShown: false, hasGuides: false },
-    'curved grid: Persp. Match opens on its notice, no guides');
+    { isTabShown: true, isCountShown: true, hasGuides: true, isNoteShown: true },
+    'curved grid: Persp. Match opens with its guides and the 0 % note');
   await screenshot(session, 'persp-match-curved');
-  await evaluate(session, "document.querySelector('#settingsBtn').click()");
+  await evaluate(session, "document.querySelector('#cancelMatch').click()");
   await wait(SETTLE_MS);
 }
 
 // Curvature 60 % (k 0.4): the grid is redrawn curved (a lens sub path of
-// one point), the field of vision may pass 180°, Persp. Match is off: its
-// tab opens on a notice, no guides. Back to 0 %: the field of vision comes
-// back under 180°, Persp. Match on.
+// one point), the field of vision may pass 180°; Persp. Match opens on it.
+// Back to 0 %: the field of vision comes back under 180°.
 async function checkCurvature(session) {
   await typeValue(session, '#curvature', '60');
   await typeValue(session, '#fov', '220');
   const curved = await evaluate(session, READ_CURVATURE);
-  assert.deepStrictEqual(curved, { fovMax: '359', fov: '220°', isMatchOff: true, lensPoints: 1 },
-    'curvature 60 %: curved grid, FoV past 180°, Persp. Match off');
+  assert.deepStrictEqual(curved, { fovMax: '359', fov: '220°', lensPoints: 1 },
+    'curvature 60 %: curved grid, FoV past 180°');
   await screenshot(session, 'settings-curved');
   await checkCurvedMatch(session);
   await checkCurvatureLock(session);
   await typeValue(session, '#curvature', '0');
   const straight = await evaluate(session, READ_CURVATURE);
-  assert.deepStrictEqual([straight.fovMax, straight.fov, straight.isMatchOff], ['180', '180°', false],
-    'curvature 0 %: FoV back within 180°, Persp. Match on');
+  assert.deepStrictEqual([straight.fovMax, straight.fov], ['180', '180°'],
+    'curvature 0 %: FoV back within 180°');
   assert.ok(straight.lensPoints > 1, 'curvature 0 %: a straight grid again, no lens');
   await typeValue(session, '#fov', '90');
 }

@@ -80,11 +80,14 @@ function createGridz(core, photoshop) {
     setRotation('z', solved.rotation.z);
   }
 
+  // Returns the unit, refreshed.
   function refreshCanvasUnit() {
     let unit = geometry.canvasUnitFor(state.canvas, state.camera.fov.axis);
     if (unit !== undefined) {
       state.canvasUnit = unit;
     }
+
+    return state.canvasUnit;
   }
 
   // The panel shows the curvature as 0-100 % (1 - k).
@@ -784,11 +787,20 @@ function createGridz(core, photoshop) {
     return true;
   }
 
+  // Persp. Match works on straight lines: a curved camera is taken at
+  // Curvature 0 %, the same focal distance (a field of vision under 180°).
+  function straightCamera() {
+    let camera = coreCamera();
+    camera.fovRadians = curvedGrid.straightFov(camera.fovRadians, refreshCanvasUnit(), state.curveK);
+
+    return camera;
+  }
+
   // The camera the grid there was drawn from (the panel's, kept in step
   // with the path, undo included: reading the path back loses precision on
-  // far points), or null without a grid.
+  // far points), straight, or null without a grid.
   function gridCamera() {
-    let camera = coreCamera();
+    let camera = straightCamera();
 
     return photoshop.hasPath(PATH_NAMES.grid) && camera.fovRadians > 0 && camera.centerOfVision &&
       isFinitePoint(camera.centerOfVision) ? camera : null;
@@ -819,7 +831,7 @@ function createGridz(core, photoshop) {
         return { camera: camera, isGrid: true };
       }
     }
-    camera = coreCamera();
+    camera = straightCamera();
     if (!(camera.fovRadians > 0) || !camera.centerOfVision || !isFinitePoint(camera.centerOfVision)) {
       camera = {
         centerOfVision: { x: canvas.width / 2, y: canvas.height / 2 },
@@ -1063,19 +1075,8 @@ function createGridz(core, photoshop) {
   // Tools that only move the guides or the view: while one of them is kept,
   // the history since Persp. Match opened holds Gridz previews and path
   // edits only, and Match folds it all into one step.
-  const LIVE_TOOLS = {
-    directSelectTool: true,
-    pathComponentSelectTool: true,
-    penTool: true,
-    freeformPenTool: true,
-    curvaturePenTool: true,
-    addKnotTool: true,
-    deleteKnotTool: true,
-    convertKnotTool: true,
-    handTool: true,
-    zoomTool: true,
-    rotateTool: true
-  };
+  const LIVE_TOOLS = new Set(['directSelectTool', 'pathComponentSelectTool', 'penTool', 'freeformPenTool',
+    'curvaturePenTool', 'addKnotTool', 'deleteKnotTool', 'convertKnotTool', 'handTool', 'zoomTool', 'rotateTool']);
   const FOLD_DROPPED = 'Another tool was picked: the previews stay in the history';
 
   // Persp. Match opened (the guides shown): the history from here on folds
@@ -1110,7 +1111,7 @@ function createGridz(core, photoshop) {
     }
 
     setCenterMode(centerMode);
-    if (state.liveMark !== null && !LIVE_TOOLS[photoshop.currentTool()]) {
+    if (state.liveMark !== null && !LIVE_TOOLS.has(photoshop.currentTool())) {
       liveStop();
       note = FOLD_DROPPED;
     }
@@ -1159,6 +1160,8 @@ function createGridz(core, photoshop) {
 
     getCanvas();
     refreshCanvasUnit();
+    // The guides solve a straight camera: the grid comes out straight.
+    state.curveK = 1;
     applySolvedCamera(result.solved);
     sendCamera();
     await photoshop.inHistoryStep(STEPS.match, async function () {

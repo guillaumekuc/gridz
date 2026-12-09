@@ -194,9 +194,10 @@ others and is kept per document with them.
   distance one canvas unit, and `cameraFromGrid` gives the rotations; the
   FoV comes from the lens.
 - **Panel**: FoV max follows k (180°/k, 359° from 50 %); focal length =
-  frame / 2·g_k(FoV/2), the same focal distance; Persp. Match off while
-  curved (lines are not straight): its tab opens on a notice asking for
-  Curvature 0 % (a disabled tab only looked dim). The Drag grab changes rx, ry, rz only, so
+  frame / 2·g_k(FoV/2), the same focal distance; Persp. Match works on
+  straight lines: on a curved grid its guides are seeded from the grid's
+  camera at Curvature 0 % (same focal distance, `curvedGrid.straightFov`),
+  a note says so, and Match draws the grid at 0 %; Cancel keeps it curved. The Drag grab changes rx, ry, rz only, so
   it works curved; the pen Grab is off in UXP.
 - Speed: ~60 ms of maths for 64 rays in Node; the path holds ~8 points per
   curve instead of 2. Unchecked in Photoshop.
