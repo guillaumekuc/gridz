@@ -3,7 +3,7 @@
 // objects with one call, segments(canvas, rayCount), picked per vanishing
 // point by Gridz.rays.forPoint. No Photoshop calls, ES3 only.
 /* exported Gridz */
-var Gridz = Gridz || {};
+var Gridz = Gridz || /** @type {typeof Gridz} */ ({});
 
 Gridz.rays = (function () {
   var geometry = Gridz.geometry;

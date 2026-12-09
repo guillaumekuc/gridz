@@ -9,7 +9,7 @@
 // A holder with .hideTooltip shows none (scrub, open dropdown, drag grab,
 // a click on a button: set by their own scripts).
 /* exported GridzPanel */
-var GridzPanel = GridzPanel || {};
+var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});
 
 GridzPanel.tooltip = (function () {
   const HOLDERS = '.tooltip, .ltooltip, .tltooltip, .rtooltip, .brtooltip, .trtooltip';

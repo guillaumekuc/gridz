@@ -3,7 +3,7 @@
 // grid construction, Grab, Perspective Match, and per-document panel state
 // kept per document (localStorage, like CEP's cookies).
 /* exported GridzPanel */
-var GridzPanel = GridzPanel || {};
+var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});
 
 GridzPanel.state = {
   canvas: { w: 0, h: 0 },
@@ -79,6 +79,12 @@ GridzPanel.model = (function () {
   }
 
   // A host call (bridge.call in host.js), as a promise of its answer.
+  /**
+   * @template {HostCallName} Name
+   * @param {Name} name
+   * @param {HostArgs<Name>} args
+   * @returns {HostAnswer<Name>}
+   */
   function callHost(name, ...args) {
     return host().call(name, ...args);
   }
@@ -590,7 +596,7 @@ GridzPanel.model = (function () {
       });
     }
     element('#vpCount').value = String(matchCount);
-    document.querySelectorAll('#centerMode option').forEach((option) => {
+    document.querySelectorAll('#centerMode option').forEach((/** @type {HTMLOptionElement} */ option) => {
       option.disabled = (option.value === 'orthocenter') !== (matchCount === 3);
     });
     element('#centerMode').value = centerMode;
@@ -856,7 +862,7 @@ GridzPanel.model = (function () {
     const isLocked = getCookie(documentId + '[' + lockName + ']') === 'true';
     lock.classList.toggle('active', isLocked);
     lock.getAttribute('target').split(' ').forEach((targetId) => {
-      const target = document.getElementById(targetId);
+      const target = /** @type {PanelControl} */ (document.getElementById(targetId));
       target.disabled = isLocked;
       target.classList.toggle('disabled', isLocked);
     });
@@ -894,7 +900,7 @@ GridzPanel.model = (function () {
       item.disabled = true;
       item.classList.add('disabled');
     });
-    document.querySelectorAll('.lock').forEach((item) => {
+    document.querySelectorAll('.lock').forEach((/** @type {PanelControl} */ item) => {
       item.classList.add('active');
       item.disabled = true;
     });
@@ -939,7 +945,7 @@ GridzPanel.model = (function () {
     element('#grabBtn').classList.remove('active');
     showGrabState('idle');
     loadCookies();
-    document.querySelectorAll('.btn').forEach((item) => {
+    document.querySelectorAll('.btn').forEach((/** @type {PanelControl} */ item) => {
       item.disabled = false;
     });
     GridzPanel.curvature.apply();

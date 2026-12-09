@@ -7,7 +7,7 @@
 // distance) and its grid comes out at 0 % (host/gridz.js). The host gets it
 // with the other values (model.sendVars).
 /* exported GridzPanel */
-var GridzPanel = GridzPanel || {};
+var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});
 
 GridzPanel.curvature = (function () {
   const STRAIGHT_FOV_MAX_DEG = 180;

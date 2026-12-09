@@ -3,12 +3,14 @@
 // watched document (switch, frame and history changes), the flyout menu
 // and the plugin commands that replace the [Gridz] menu scripts.
 /* exported GridzPanel */
-var GridzPanel = GridzPanel || {};
+var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});
 
 GridzPanel.host = (function () {
   const photoshop = require('photoshop');
   const uxp = require('uxp');
-  const { createBridge } = require('./host/bridge.js');
+  // UXP resolves this from the plugin root, not from js/: typed by hand.
+  const BRIDGE_PATH = './host/bridge.js';
+  const { createBridge } = /** @type {typeof import('../host/bridge.js')} */ (require(BRIDGE_PATH));
   const MORE_PRODUCTS_URL = 'https://gumroad.com/guillaumekuc';
   // Photoshop events after which the document may have changed: they only
   // make the watcher look sooner.
@@ -73,6 +75,12 @@ GridzPanel.host = (function () {
   // bridge; callers that ignore the answer never see them as unhandled.
   // What Gridz does is its own: the document is read again once the calls
   // settle, so the watcher never takes it for a change.
+  /**
+   * @template {HostCallName} Name
+   * @param {Name} name
+   * @param {HostArgs<Name>} args
+   * @returns {HostAnswer<Name>}
+   */
   function call(name, ...args) {
     pendingCalls++;
     const result = bridge.call(name, ...args);
@@ -134,9 +142,9 @@ GridzPanel.host = (function () {
 
   // The yes/no question CEP asked with confirm(): a modal <dialog>.
   async function confirmAction(message) {
-    const dialog = document.querySelector('#confirmDialog');
+    const dialog = /** @type {HTMLDialogElement & { uxpShowModal: Function }} */ (document.querySelector('#confirmDialog'));
     dialog.querySelector('.message').textContent = message;
-    dialog.querySelectorAll('[data-answer]').forEach((button) => {
+    dialog.querySelectorAll('[data-answer]').forEach((/** @type {HTMLElement} */ button) => {
       button.onclick = () => dialog.close(button.getAttribute('data-answer'));
     });
     const answer = await dialog.uxpShowModal({ title: 'Gridz', resize: 'none' });
@@ -145,7 +153,8 @@ GridzPanel.host = (function () {
   }
 
   function setupEntrypoints() {
-    uxp.entrypoints.setup({
+    // The UXP types ask setup for the whole Entrypoints object.
+    uxp.entrypoints.setup(/** @type {any} */ ({
       panels: {
         gridzPanel: {
           // UXP 6 (Photoshop 24) rejects a panel without create or show.
@@ -162,7 +171,7 @@ GridzPanel.host = (function () {
         gridzVisibilityToggle: () => emitPanelEvent('gridzVisibilityToggle'),
         gridzPrint: () => emitPanelEvent('gridzPrint'),
       },
-    });
+    }));
   }
 
   setupEntrypoints();

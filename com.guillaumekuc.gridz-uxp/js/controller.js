@@ -3,7 +3,7 @@
 // (update), Grab (move one handle with the pen), Perspective Match (drag
 // guide lines toward 1, 2 or 3 vanishing points).
 /* exported GridzPanel */
-var GridzPanel = GridzPanel || {};
+var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});
 
 (function () {
   const model = GridzPanel.model;

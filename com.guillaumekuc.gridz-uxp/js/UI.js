@@ -2,7 +2,7 @@
 // and the Perspective Match rows. GridzPanel.ui.init()
 // runs once on load.
 /* exported GridzPanel */
-var GridzPanel = GridzPanel || {};
+var GridzPanel = GridzPanel || /** @type {typeof GridzPanel} */ ({});
 
 GridzPanel.ui = (function () {
   const DEFAULT_FOV_DEG = 90;
@@ -87,7 +87,7 @@ GridzPanel.ui = (function () {
   // the mouse down toggles each one.
   function toggleLock(item) {
     item.getAttribute('target').split(' ').forEach((targetId) => {
-      const target = document.getElementById(targetId);
+      const target = /** @type {PanelControl} */ (document.getElementById(targetId));
       target.disabled = !target.disabled;
       toggleClass(target, 'disabled');
     });

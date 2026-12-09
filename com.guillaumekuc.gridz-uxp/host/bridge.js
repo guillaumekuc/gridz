@@ -11,6 +11,7 @@ const { createEvents } = require('./events.js');
 
 const COMMAND_NAME = 'Gridz';
 
+/** @param {typeof import('photoshop')} photoshopModule */
 function createBridge(photoshopModule) {
   const events = createEvents();
   const photoshop = createPhotoshop(photoshopModule, events);
@@ -34,6 +35,12 @@ function createBridge(photoshopModule) {
 
   // Resolves with the call's answer; a failed call is logged and rejects,
   // without stopping the ones queued after it.
+  /**
+   * @template {HostCallName} Name
+   * @param {Name} name
+   * @param {HostArgs<Name>} args
+   * @returns {HostAnswer<Name>}
+   */
   function call(name, ...args) {
     const result = queue.then(() => runModal(name, args));
     queue = result.catch((error) => console.error(`Gridz.${name}:`, error));

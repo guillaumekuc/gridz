@@ -2,7 +2,7 @@
 // Match) or one moved handle (Grab). No Photoshop calls, ES3 only. Failures
 // come back as { error: message } for the host to show.
 /* exported Gridz */
-var Gridz = Gridz || {};
+var Gridz = Gridz || /** @type {typeof Gridz} */ ({});
 
 Gridz.solve = (function () {
   var geometry = Gridz.geometry;

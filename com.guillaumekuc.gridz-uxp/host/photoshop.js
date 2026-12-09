@@ -196,6 +196,10 @@ function shapeFromPathDescriptors(strokeWidth) {
   ];
 }
 
+/**
+ * @param {typeof import('photoshop')} photoshopModule
+ * @param {ReturnType<typeof import('./events.js').createEvents>} events
+ */
 function createPhotoshop(photoshopModule, events) {
   const { app, action, constants } = photoshopModule;
   // Photoshop 24.4+ (24.2 had it in prerelease builds only): without it the
@@ -229,7 +233,8 @@ function createPhotoshop(photoshopModule, events) {
   // bezier handle (rightDirection) carries a direction; or [x, y, inX, inY,
   // outX, outY] for a curve's point with both handles (curved grids).
   function cornerPoint(coordinates) {
-    const point = new app.PathPointInfo();
+    // The UXP types declare PathPointInfo and SubPathInfo as instances, not classes.
+    const point = new (/** @type {any} */ (app)).PathPointInfo();
     point.kind = constants.PointKind.CORNERPOINT;
     point.anchor = [coordinates[0], coordinates[1]];
     point.leftDirection = coordinates.length > 4 ? [coordinates[2], coordinates[3]] : point.anchor;
@@ -240,7 +245,7 @@ function createPhotoshop(photoshopModule, events) {
   }
 
   function openSubPath(pointList) {
-    const subPath = new app.SubPathInfo();
+    const subPath = new (/** @type {any} */ (app)).SubPathInfo();
     subPath.closed = false;
     subPath.operation = constants.ShapeOperation.SHAPEADD;
     subPath.entireSubPath = pointList.map(cornerPoint);
@@ -406,14 +411,21 @@ function createPhotoshop(photoshopModule, events) {
     }
   }
 
+  // batchPlay with synchronousExecution answers at once: the UXP types only
+  // know the Promise.
+  /** @returns {any[]} */
+  function playSync(descriptors) {
+    return /** @type {any} */ (action.batchPlay(descriptors, SYNC));
+  }
+
   function currentTool() {
-    const [result] = action.batchPlay([{
+    const [result] = playSync([{
       _obj: 'get',
       _target: [
         { _property: 'tool' },
         { _ref: 'application', _enum: 'ordinal', _value: 'targetEnum' },
       ],
-    }], SYNC);
+    }]);
 
     return result && result.tool ? result.tool._enum : undefined;
   }

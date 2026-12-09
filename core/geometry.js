@@ -3,7 +3,7 @@
 // same file runs in ExtendScript, in Node (tests) and in later hosts.
 // Maths: docs/ in the repo.
 /* exported Gridz */
-var Gridz = Gridz || {};
+var Gridz = Gridz || /** @type {typeof Gridz} */ ({});
 
 Gridz.geometry = (function () {
   // 0.01°: angles this close count as equal (a vanishing point at the center of vision
@@ -23,7 +23,7 @@ Gridz.geometry = (function () {
 
   // ExtendScript (ES3) has no Math.sign.
   function signOf(value) {
-    return ((value > 0) - (value < 0)) || +value;
+    return (Number(value > 0) - Number(value < 0)) || +value;
   }
 
   function isAngle(angle, target) {
@@ -78,6 +78,11 @@ Gridz.geometry = (function () {
   // A canvas point as centered % (as the panel shows the center of vision):
   // 0 is the canvas center, -100/+100 the left/right border on X, the
   // bottom/top border on Y (up is +, unlike pixels).
+  /**
+   * @param {Point} point
+   * @param {Canvas} canvas
+   * @returns {Point}
+   */
   function centeredFromPixels(point, canvas) {
     var halfWidth = canvas.width / 2;
     var halfHeight = canvas.height / 2;
@@ -88,6 +93,11 @@ Gridz.geometry = (function () {
     };
   }
 
+  /**
+   * @param {Point} point
+   * @param {Canvas} canvas
+   * @returns {Point}
+   */
   function pixelsFromCentered(point, canvas) {
     var halfWidth = canvas.width / 2;
     var halfHeight = canvas.height / 2;
@@ -99,6 +109,11 @@ Gridz.geometry = (function () {
   }
 
   // Half the canvas along the axis the field of view is measured on.
+  /**
+   * @param {Canvas} canvas
+   * @param {FovAxis} axis
+   * @returns {number | undefined}
+   */
   function canvasUnitFor(canvas, axis) {
     if (axis === 'h') {
       return (1 / 2) * canvas.width;
@@ -116,6 +131,11 @@ Gridz.geometry = (function () {
   }
 
   // Radius of the 90° circle, in pixels: the focal distance.
+  /**
+   * @param {number} fovRadians
+   * @param {number} canvasUnit
+   * @returns {number}
+   */
   function radiusFor(fovRadians, canvasUnit) {
     var radiusInCanvasUnits = 1 / (Math.tan((1 / 2) * fovRadians));
 
@@ -215,6 +235,11 @@ Gridz.geometry = (function () {
   // A point at infinity keeps the ±Infinity coordinates the rest of Gridz
   // reads (a coordinate the direction does not reach stays the center of
   // vision's), plus its direction on screen.
+  /**
+   * @param {Point} direction
+   * @param {Point} centerOfVision
+   * @returns {VanishingPoint}
+   */
   function pointAtInfinity(direction, centerOfVision) {
     return {
       x: Math.abs(direction.x) > INFINITY_Z ? signOf(direction.x) * Infinity : centerOfVision.x,
@@ -243,6 +268,11 @@ Gridz.geometry = (function () {
   }
 
   // camera: { centerOfVision: {x, y}, fovRadians, rotation: {x, y, z} } in radians.
+  /**
+   * @param {Camera} camera
+   * @param {number} canvasUnit
+   * @returns {VanishingPoints}
+   */
   function vanishingPoints(camera, canvasUnit) {
     var frame = {
       radius: radiusFor(camera.fovRadians, canvasUnit),
@@ -260,6 +290,10 @@ Gridz.geometry = (function () {
     };
   }
 
+  /**
+   * @param {Point} point
+   * @returns {boolean}
+   */
   function isFinitePoint(point) {
     return isFinite(point.x) && isFinite(point.y);
   }
@@ -432,8 +466,14 @@ Gridz.geometry = (function () {
   // The camera back from the points of a drawn grid (or matched vanishing
   // points with their center of vision). previous: the camera before (its
   // field of view when fewer than two points are finite, and the half turns).
+  /**
+   * @param {VanishingPoints | {centerOfVision: Point, left: VanishingPoint, top: VanishingPoint, right: VanishingPoint}} points
+   * @param {number} canvasUnit
+   * @param {Partial<Camera>} previous
+   * @returns {Camera}
+   */
   function cameraFromGrid(points, canvasUnit, previous) {
-    var previousRotation = previous.rotation || {};
+    var previousRotation = previous.rotation || /** @type {Partial<Rotation>} */ ({});
     var rotationZ = gridRotationZ(points, previousRotation.z);
     var centerOfVision = points.centerOfVision;
     var safeUnit = isNearZero(canvasUnit) ? 1 : canvasUnit;
@@ -465,6 +505,11 @@ Gridz.geometry = (function () {
   // a similarity that takes the old center of vision to the new one, scales
   // by the focal distance ratio and turns by the rz difference. before and
   // after: { centerOfVision, radius, rotationZ }.
+  /**
+   * @param {{centerOfVision: Point, radius: number, rotationZ: number}} before
+   * @param {{centerOfVision: Point, radius: number, rotationZ: number}} after
+   * @returns {FrameChange}
+   */
   function frameChange(before, after) {
     return {
       from: before.centerOfVision,
@@ -477,6 +522,13 @@ Gridz.geometry = (function () {
   // A camera kept only as { centerOfVision, fovRadians, axis } (a printed
   // grid's group name) moved by the frame change: its focal distance scales,
   // and its field of view is read on the new canvas, same axis.
+  /**
+   * @param {Perspective} perspective
+   * @param {FrameChange} change
+   * @param {Canvas} oldCanvas
+   * @param {Canvas} newCanvas
+   * @returns {Perspective}
+   */
   function reframedPerspective(perspective, change, oldCanvas, newCanvas) {
     var offset = {
       x: perspective.centerOfVision.x - change.from.x,
@@ -502,6 +554,13 @@ Gridz.geometry = (function () {
   // center of vision is read back (move.centerOfVision); the focal distance
   // scales with the image (move.scale), rz turns with the canvas (move.angle,
   // clockwise on screen), rx and ry stay.
+  /**
+   * @param {Camera} camera
+   * @param {number} oldCanvasUnit
+   * @param {number} newCanvasUnit
+   * @param {FrameMove} move
+   * @returns {Camera}
+   */
   function movedCamera(camera, oldCanvasUnit, newCanvasUnit, move) {
     var radius = move.scale * radiusFor(camera.fovRadians, oldCanvasUnit);
 
