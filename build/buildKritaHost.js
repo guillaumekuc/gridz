@@ -1,6 +1,7 @@
 // Krita runs the CEP facade (Host/gridz.jsx) unchanged in a QJSEngine: core/,
 // the Krita adapter (gridz-krita/src) in the place of Host/photoshop.jsx,
-// then the facade, joined into gridz-krita/gridz/host.js. Committed so the
+// then the facade and the curved grids over it (gridz-krita/src/curved.js),
+// joined into gridz-krita/gridz/host.js. Committed so the
 // plugin folder installs as is. --check: fail when it differs from the sources.
 const fileSystem = require('fs');
 const path = require('path');
@@ -11,9 +12,11 @@ const sourceFiles = [
   'core/geometry.js',
   'core/rays.js',
   'core/solve.js',
+  'core/curves.js',
   'gridz-krita/src/app.js',
   'gridz-krita/src/krita.js',
   'com.guillaumekuc.gridz/Host/gridz.jsx',
+  'gridz-krita/src/curved.js',
 ].map((name) => path.join(rootFolder, name));
 const builtFile = path.join(rootFolder, 'gridz-krita', 'gridz', 'host.js');
 const HEADER =

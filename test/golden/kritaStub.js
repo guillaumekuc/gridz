@@ -77,6 +77,7 @@ function createNative(document, recorded, session) {
     },
     writePath(name, json) {
       const pointLists = JSON.parse(json);
+      session.written.set(name, pointLists);
       byName.set(name, toPathItem(name, pointLists, byName));
       recordPath(recorded, name, pointLists);
     },
@@ -98,7 +99,9 @@ function createNative(document, recorded, session) {
 
 function createKritaStub(canvasSize) {
   const recorded = { paths: [], events: [] };
-  const session = { paths: new Map(), tool: 'KritaShape/KisToolBrush' };
+  // written: each path's point lists as the adapter sent them (Bézier
+  // points keep their six values).
+  const session = { paths: new Map(), written: new Map(), tool: 'KritaShape/KisToolBrush' };
   const activeDocument = {
     id: 1,
     width: canvasSize.width,
@@ -111,6 +114,7 @@ function createKritaStub(canvasSize) {
     recorded,
     app: { activeDocument },
     kritaNative: createNative(activeDocument, recorded, session),
+    written: (name) => session.written.get(name),
   };
 }
 

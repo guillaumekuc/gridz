@@ -90,8 +90,8 @@ UXP 6.5 input and event traps, measured in Photoshop 24.2:
 - `npm test` runs the golden checks against **both** hosts (`test/golden/run.js`,
   `runUxp.js`): the 72 scenarios, drafts, crop and rotation, undo, scrub history,
   guides, live fold and density, one `expected.json`. The UXP host runs on a stub
-  of `require('photoshop')` (`test/golden/uxpStub.js`). Curved grids, UXP only:
-  `test/golden/curvedUxp.js` (drawn with a lens, read back),
+  of `require('photoshop')` (`test/golden/uxpStub.js`). Curved grids, UXP and Krita:
+  `test/golden/curved.js` (drawn with a lens, read back),
   `test/golden/imageDraftUxp.js` (drafts over the image layer) and
   `test/core/curves.test.js` (against `docs/interactive/curved-math.js`).
 - `npm run test:panel-uxp`: the panel, bridge and host together in headless

@@ -1,8 +1,10 @@
 """The Gridz docker: the CEP panel (com.guillaumekuc.gridz-uxp/js/model.js and
 index.html) in Qt widgets, over the Krita host (engine.py).
 
-Settings: center of vision (centered %), field of view / focal length and
-its axis, rotations, subdivisions, a lock per row, double-click a label to
+Settings, laid out and worded like the UXP panel: center of vision
+(centered %), field of view / focal length and its axis, curvature
+(curvature.py: past 180° from 50 %, the focal length the same focal
+distance), rotations, subdivisions, a lock per row, double-click a label to
 reset it, Generate, Drag grab with its roll ring, Print, Show/Hide, Delete.
 Persp. Match: guide pairs for 1-3 vanishing points dragged with Edit Shapes,
 previewed live, Match or Cancel. Per document: locks, axis and visibility.
@@ -15,9 +17,10 @@ from PyQt5.QtGui import QPalette
 from PyQt5.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QMessageBox,
                              QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
+from . import curvature
 from .engine import Engine, HostError
 from .icons import icon
-from .widgets import DragGrab, NumField, PIXEL_VALUE, RADIAN_VALUE, first_number
+from .widgets import Bracket, DragGrab, NumField, PIXEL_VALUE, RADIAN_VALUE, first_number
 
 FULL_FRAME_DIAGONAL_MM = math.sqrt(36 * 36 + 24 * 24)
 DEFAULT_FOV_DEG = 90
@@ -27,8 +30,34 @@ AXES = ["h", "v", "k"]
 AXIS_ICONS = {"h": "arrows_h", "v": "arrows_v", "k": "arrows_k"}
 AXIS_NAMES = {"h": "width", "v": "height", "k": "diagonal"}
 GRID_ICON_SIZE = 18
-LOCKS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "density"]
-CAMERA_FIELDS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "axis", "height", "width"]
+CAMERA_FIELDS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "axis", "height", "width", "curvature"]
+# The grid buttons' row, under the nine rows of values.
+BUTTONS_ROW = 9
+CURVED_MATCH_NOTE = "Curved grid: the guides follow it at Curvature 0 %; Validate makes it straight."
+# Tooltips: the UXP panel's texts.
+GROUP_TIPS = {
+    "center": "Origin of the grid.\nThe camera principal point: the horizon crosses it at X rotation 0.\n"
+              "Double-click to center it.",
+    "rotation": "Once the grid is set, turn the 3D space any way you want. Double-click to set it back to 0.",
+}
+ROW_TIPS = {
+    "fov": "The wider the field of vision, the more of the scene fits in the canvas.\nDouble-click for 90°.",
+    "fLength": "35 mm equivalent: the canvas diagonal maps to the full-frame diagonal (43.3 mm), so the "
+               "value is the same on every axis. Rectilinear lens; with curvature, the same focal distance. "
+               "Double-click for a 90° field of vision.",
+    "curvature": "Bends the grid: 0 % straight lines, 50 % circles (stereographic), 100 % fisheye. From 50 %, "
+                 "the field of vision goes past 180°. Persp. Match works on straight lines: on a curved grid "
+                 "its guides follow the grid at 0 % (same focal length), and its grid comes out at 0 %. "
+                 "Double-click for 0 %.",
+    "density": "Rays drawn per vanishing point. Double-click for the default.",
+}
+FIELD_TIPS = {
+    "cvx": "% from center: -100 left, +100 right. Or px.",
+    "cvy": "% from center: -100 bottom, +100 top. Or px.",
+    "fov": "° or rad", "fLength": "mm", "rx": "° or rad", "ry": "° or rad", "rz": "° or rad",
+    "curvature": "Drag sideways or type, 0 to 100 %",
+    "density": "Drag sideways or type, 32 to 192 (even)",
+}
 VP_NAMES = ["Left", "Right", "Vertical"]
 INVALID_TEXT = "⚠ Invalid"
 VP_STATE_TEXT = {"ok": "✓", "lost": INVALID_TEXT, "parallel": INVALID_TEXT}
@@ -76,6 +105,7 @@ class GridzPanel(QWidget):
         self.match_count = 3
         self.center_mode = "orthocenter"
         self.hidden_before_match = False
+        self.match_note = ""
         self.pending_frame = None
         self.build()
         self.redraw_timer = QTimer(self, singleShot=True, timeout=self.send_pending)
@@ -122,15 +152,16 @@ class GridzPanel(QWidget):
         layout.addStretch(1)
 
     def reset_label(self, text, tip, fields):
+        """A label whose double-click resets fields (tip says so)."""
         label = QLabel(text)
-        label.setToolTip(tip + " Double-click to reset.")
+        label.setToolTip(tip)
         label.mouseDoubleClickEvent = lambda _event: self.reset_fields(fields)
         return label
 
-    def lock_button(self, key, fields):
+    def lock_button(self, key, fields, tip="Locks the field."):
         button = QToolButton(checkable=True)
         button.setAutoRaise(True)
-        button.setToolTip("Locks the field.")
+        button.setToolTip(tip)
         button.toggled.connect(lambda locked: self.apply_lock(button, fields, locked))
         self.locks[key] = button
         return button
@@ -163,39 +194,56 @@ class GridzPanel(QWidget):
             self.refresh_icons()
 
     def build_settings(self):
+        """Laid out like the UXP panel: "Center of vision" and "Rotation"
+        group labels with a bracket over their rows, Field of Vision and
+        Focal length sharing a bracket, a lock and the axis button,
+        Curvature, Subdivisions. Columns: group label, bracket, row label,
+        field, bracket, lock, axis."""
         page = QWidget()
         grid = QGridLayout(page)
         grid.setContentsMargins(0, 4, 0, 0)
+        grid.setColumnStretch(3, 1)
         self.locks = {}
         self.fields = {
             "cvx": NumField(" %"), "cvy": NumField(" %"),
-            "fov": NumField("°", 0, 179), "fLength": NumField(" mm", 1),
+            "fov": NumField("°", 0, curvature.STRAIGHT_FOV_MAX_DEG), "fLength": NumField(" mm", 1),
+            "curvature": NumField(" %", 0, 100),
             "rx": NumField("°", -180, 180, is_wrapping=True),
             "ry": NumField("°", -180, 180, is_wrapping=True),
             "rz": NumField("°", -180, 180, is_wrapping=True),
             "density": NumField("", RAY_COUNT_RANGE[0], RAY_COUNT_RANGE[1], step=2),
         }
         fields = self.fields
-        rows = [
-            ("Center X", "Center of vision: 0 is the canvas center, ±100 its borders (px read too).",
-             ["cvx"], "cvx"),
-            ("Center Y", "Up is +.", ["cvy"], "cvy"),
-            ("FoV", "Field of view, or the focal length (35 mm equivalent).", ["fov", "fLength"], "fov"),
-            ("X", "Pitch: tilts the view up or down, the horizon moves.", ["rx"], "rx"),
-            ("Y", "Yaw: turns the view left or right.", ["ry"], "ry"),
-            ("Z", "Roll: turns the horizon.", ["rz"], "rz"),
-            ("Subdivisions", "Rays per vanishing point, 32 to 192 (even).", ["density"], "density"),
-        ]
-        for row, (text, tip, names, key) in enumerate(rows):
-            grid.addWidget(self.reset_label(text, tip, names), row, 0)
-            for column, name in enumerate(names):
-                grid.addWidget(fields[name], row, 1 + column)
-            grid.addWidget(self.lock_button(key, [fields[name] for name in names]), row, 3)
+        for name, tip in FIELD_TIPS.items():
+            fields[name].setToolTip(tip)
+        self.add_group(grid, 0, "Center of\nvision", GROUP_TIPS["center"], [
+            ("X", "cvx", "% from center: -100 left, +100 right. Or px. Double-click for 0."),
+            ("Y", "cvy", "% from center: -100 bottom, +100 top. Or px. Double-click for 0."),
+        ])
+        grid.addWidget(self.reset_label("Field of Vision", ROW_TIPS["fov"], ["fov"]), 2, 0, 1, 3)
+        grid.addWidget(fields["fov"], 2, 3)
+        grid.addWidget(self.reset_label("Focal length", ROW_TIPS["fLength"], ["fov"]), 3, 0, 1, 3)
+        grid.addWidget(fields["fLength"], 3, 3)
+        grid.addWidget(Bracket(is_left=False), 2, 4, 2, 1)
+        grid.addWidget(self.lock_button("fov", [fields["fov"], fields["fLength"]], "Locks both fields."),
+                       2, 5, 2, 1)
         self.axis_button = QToolButton()
         self.axis_button.setAutoRaise(True)
         self.axis_button.clicked.connect(self.cycle_axis)
-        grid.addWidget(self.axis_button, 2, 4)
-        for name in ["cvx", "cvy", "fov", "fLength", "rx", "ry", "rz"]:
+        grid.addWidget(self.axis_button, 2, 6, 2, 1)
+        grid.addWidget(self.reset_label("Curvature", ROW_TIPS["curvature"], ["curvature"]), 4, 0, 1, 3)
+        grid.addWidget(fields["curvature"], 4, 3)
+        grid.addWidget(self.lock_button("curvature", [fields["curvature"]]), 4, 5)
+        self.add_group(grid, 5, "Rotation", GROUP_TIPS["rotation"], [
+            ("X", "rx", "Pitch: tilts the view up or down, the horizon moves. Double-click for 0."),
+            ("Y", "ry", "Yaw: turns the view left or right, the vanishing points slide along the horizon. "
+                        "Double-click for 0."),
+            ("Z", "rz", "Roll: tilts the horizon. Double-click for 0."),
+        ])
+        grid.addWidget(self.reset_label("Subdivisions", ROW_TIPS["density"], ["density"]), 8, 0, 1, 3)
+        grid.addWidget(fields["density"], 8, 3)
+        grid.addWidget(self.lock_button("density", [fields["density"]], "Locks the subdivisions."), 8, 5)
+        for name in ["cvx", "cvy", "fov", "fLength", "curvature", "rx", "ry", "rz"]:
             fields[name].scrubbed.connect(self.on_scrub(name))
             fields[name].fired.connect(self.on_fire(name))
         fields["density"].scrubbed.connect(self.draft_density)
@@ -215,7 +263,7 @@ class GridzPanel(QWidget):
         buttons.addWidget(self.drag_grab, 0, Qt.AlignHCenter)
         row = QHBoxLayout()
         self.print_button = QPushButton()
-        self.print_button.setToolTip("Print: copies the grid to a new layer.")
+        self.print_button.setToolTip("Copies the grid to a new layer.")
         self.print_button.clicked.connect(self.print_grid)
         self.visibility_button = QPushButton()
         self.visibility_button.setToolTip("Shows or hides the grid.")
@@ -227,12 +275,23 @@ class GridzPanel(QWidget):
             button.setIconSize(QSize(GRID_ICON_SIZE, GRID_ICON_SIZE))
             row.addWidget(button)
         buttons.addLayout(row)
-        grid.addLayout(buttons, len(rows), 0, 1, 5)
+        grid.addLayout(buttons, BUTTONS_ROW, 0, 1, 7)
         self.grid_widgets = [self.drag_grab, self.print_button, self.visibility_button, self.delete_button]
         self.load_density()
         self.set_axis("h")
         self.refresh_icons()
         return page
+
+    def add_group(self, grid, first_row, text, tip, rows):
+        """A group label and a bracket over rows of (label, field, tip): the
+        group label resets them all, each row label its own field."""
+        names = [name for _label, name, _tip in rows]
+        grid.addWidget(self.reset_label(text, tip, names), first_row, 0, len(rows), 1)
+        grid.addWidget(Bracket(is_left=True), first_row, 1, len(rows), 1)
+        for offset, (label, name, row_tip) in enumerate(rows):
+            grid.addWidget(self.reset_label(label, row_tip, [name]), first_row + offset, 2)
+            grid.addWidget(self.fields[name], first_row + offset, 3)
+            grid.addWidget(self.lock_button(name, [self.fields[name]]), first_row + offset, 5)
 
     def build_match(self):
         page = QWidget()
@@ -243,7 +302,8 @@ class GridzPanel(QWidget):
         self.vp_count = QComboBox()
         self.vp_count.addItems(["1", "2", "3"])
         self.vp_count.setCurrentIndex(2)
-        self.vp_count.setToolTip("Each one is a pair of guide lines: drag their ends with Edit Shapes.")
+        self.vp_count.setToolTip("How many vanishing points the guides match. Each one is a pair of guide "
+                                 "lines: drag their ends with Edit Shapes.")
         self.vp_count.activated.connect(self.set_match_count)
         row.addWidget(self.vp_count)
         layout.addLayout(row)
@@ -274,15 +334,17 @@ class GridzPanel(QWidget):
         self.match_status.setWordWrap(True)
         layout.addWidget(self.match_status)
         self.preview_button = QPushButton("Preview", enabled=False)
-        self.preview_button.setToolTip("Shows the grid solved from the guides. Click again for the guides.")
+        self.preview_button.setToolTip("Shows the grid solved from the guides, updated after each move. "
+                                       "Click again for the guides.")
         self.preview_button.clicked.connect(self.toggle_preview)
         layout.addWidget(self.preview_button)
         row = QHBoxLayout()
         self.match_button = QPushButton("✓")
-        self.match_button.setToolTip("Validate: draws the grid from the guides, kept for later edits.")
+        self.match_button.setToolTip("Validate: draws the grid from the guides. The guides are kept for "
+                                     "later edits.")
         self.match_button.clicked.connect(self.perspective_match)
         cancel = QPushButton("✕")
-        cancel.setToolTip("Cancel: deletes the guides and the preview.")
+        cancel.setToolTip("Cancel: deletes the guides and the preview, back to the grid and its settings.")
         cancel.clicked.connect(self.cancel_match)
         row.addWidget(self.match_button)
         row.addWidget(cancel)
@@ -305,18 +367,32 @@ class GridzPanel(QWidget):
         half = math.hypot(self.canvas["width"], self.canvas["height"]) / 2.0
         return round(half) if is_rounded else half
 
+    def curvature_percent(self):
+        return self.fields["curvature"].number()
+
     def fov_to_focal(self):
+        """The same focal distance R whatever the curvature: frame / 2 g_k(FoV/2)."""
         degrees = self.fields["fov"].number()
         if degrees <= 0:
             self.fields["fLength"].setText("∞")
             return
-        millimetres = self.film_frame(self.axis) / (2 * math.tan(math.radians(degrees) / 2))
-        self.fields["fLength"].set_number(millimetres)
+        radial = curvature.radial(self.curvature_percent(), math.radians(degrees) / 2)
+        self.fields["fLength"].set_number(self.film_frame(self.axis) / (2 * radial))
 
     def focal_to_fov(self):
         millimetres = max(first_number(self.fields["fLength"].text(), 1.0), 1e-6)
-        radians = 2 * math.atan(self.film_frame(self.axis) / (2 * millimetres))
-        self.fields["fov"].set_number(math.degrees(radians))
+        radians = 2 * curvature.radial_inverse(self.curvature_percent(),
+                                               self.film_frame(self.axis) / (2 * millimetres))
+        self.fields["fov"].set_number(self.fields["fov"].bounded(math.degrees(radians)))
+
+    def apply_curvature(self):
+        """The field of view kept within what this curvature shows (past
+        180° from 50 %); the focal length follows."""
+        fov = self.fields["fov"]
+        fov.maximum = curvature.max_fov_degrees(self.curvature_percent())
+        if fov.number() > fov.maximum:
+            fov.set_number(fov.maximum)
+        self.fov_to_focal()
 
     def interpret(self, name):
         """A typed value read as the CEP panel reads it: px or % for the
@@ -369,6 +445,7 @@ class GridzPanel(QWidget):
             "rxDeg": rotation["x"], "rxRad": math.radians(rotation["x"]),
             "ryDeg": rotation["y"], "ryRad": math.radians(rotation["y"]),
             "rzDeg": rotation["z"], "rzRad": math.radians(rotation["z"]),
+            "curvature": self.curvature_percent(),
         })
 
     def display_camera(self, values):
@@ -378,6 +455,8 @@ class GridzPanel(QWidget):
         self.set_axis(camera["axis"])
         self.show_center("x")
         self.show_center("y")
+        self.fields["curvature"].set_number(first_number(str(camera.get("curvature", 0))))
+        self.apply_curvature()
         self.fields["fov"].set_number(float(camera["fov"]))
         self.fov_to_focal()
         for axis in "xyz":
@@ -394,9 +473,11 @@ class GridzPanel(QWidget):
         """The grid stays: the focal distance kept, the field of view shown
         for the new axis."""
         degrees = self.fields["fov"].number()
-        radius = self.canvas_unit(self.axis) / math.tan(math.radians(max(degrees, 1e-6)) / 2)
+        percent = self.curvature_percent()
+        radius = self.canvas_unit(self.axis) / curvature.radial(percent, math.radians(max(degrees, 1e-6)) / 2)
         self.set_axis(AXES[(AXES.index(self.axis) + 1) % len(AXES)])
-        self.fields["fov"].set_number(math.degrees(2 * math.atan(self.canvas_unit(self.axis) / radius)))
+        self.fields["fov"].set_number(self.fields["fov"].bounded(math.degrees(
+            2 * curvature.radial_inverse(percent, self.canvas_unit(self.axis) / radius))))
         self.fov_to_focal()
         self.sync_vars()
 
@@ -404,8 +485,10 @@ class GridzPanel(QWidget):
         if any(not self.fields[name].isEnabled() for name in names):
             return
         for name in names:
-            if name in ("cvx", "cvy", "rx", "ry", "rz"):
+            if name in ("cvx", "cvy", "rx", "ry", "rz", "curvature"):
                 self.fields[name].set_number(0)
+                if name == "curvature":
+                    self.apply_curvature()
             elif name == "fov":
                 self.fields[name].set_number(DEFAULT_FOV_DEG)
                 self.fov_to_focal()
@@ -422,6 +505,8 @@ class GridzPanel(QWidget):
                 self.fov_to_focal()
             elif name == "fLength":
                 self.focal_to_fov()
+            elif name == "curvature":
+                self.apply_curvature()
             self.draft()
         return scrubbed
 
@@ -435,6 +520,8 @@ class GridzPanel(QWidget):
                 self.fov_to_focal()
             elif name == "fLength":
                 self.focal_to_fov()
+            elif name == "curvature":
+                self.apply_curvature()
             self.commit()
         return fired
 
@@ -590,6 +677,8 @@ class GridzPanel(QWidget):
         self.show_center("x")
         self.show_center("y")
         self.set_axis("h")
+        self.fields["curvature"].set_number(0)
+        self.apply_curvature()
         self.fields["fov"].set_number(DEFAULT_FOV_DEG)
         self.fov_to_focal()
         for axis in "xyz":
@@ -671,7 +760,8 @@ class GridzPanel(QWidget):
             self.show_vp_states(answer["states"], answer["camera"] != "")
         if answer["states"] or answer["note"]:
             problem = INVALID_TEXT + " · " + answer["message"] if answer["message"] else ""
-            self.match_status.setText(" ".join(part for part in (problem, answer["note"]) if part))
+            self.match_status.setText(" ".join(part for part in (problem, answer["note"]) if part) or
+                                      self.match_note)
         if answer["camera"]:
             self.display_camera(answer["camera"])
             showing = "preview" if self.preview_button.text() == "Guides" else "guides"
@@ -716,7 +806,10 @@ class GridzPanel(QWidget):
         self.hidden_before_match = self.is_grid_hidden
         self.set_grid_hidden(True)
         self.sync_vars()
-        self.match_status.setText("")
+        # On a curved grid the guides follow it at Curvature 0 %, and so
+        # will the grid Validate draws: said while nothing else is.
+        self.match_note = CURVED_MATCH_NOTE if curvature.is_curved(self.curvature_percent()) else ""
+        self.match_status.setText(self.match_note)
         self.show_guides()
 
     def close_match(self):
@@ -751,7 +844,7 @@ class GridzPanel(QWidget):
             return
         self.center_mode = mode
         self.show_match_choices()
-        self.match_status.setText("")
+        self.match_status.setText(self.match_note)
         self.call("setMatchCenter", mode)
         self.poll_guides()
 
@@ -775,7 +868,7 @@ class GridzPanel(QWidget):
 
     def perspective_match(self):
         self.stop_live(True)
-        self.match_status.setText("")
+        self.match_status.setText(self.match_note)
         answer = self.read_match_answer(self.call("perspectiveMatch", self.center_mode)[0])
         if not answer["camera"]:
             self.show_match_answer(answer)

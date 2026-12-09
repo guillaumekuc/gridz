@@ -266,6 +266,8 @@ Gridz.krita = (function () {
     drawPath: drawPath,
     handleLists: handleLists,
     readHandles: readHandles,
+    readHandle: readHandle,
+    readPoints: readPoints,
     readSubPaths: readSubPaths,
     hasPath: hasPath,
     removePath: removePath,
