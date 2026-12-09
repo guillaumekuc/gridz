@@ -43,6 +43,7 @@ class Engine(QObject):
         try:
             result = self.evaluate("Gridz.%s(%s)" % (name, arguments))
         finally:
+            self.native.finish_call()
             events, self.native.events = self.native.events, []
         answer = None if result.isUndefined() or result.isNull() else result.toVariant()
         return answer, events
