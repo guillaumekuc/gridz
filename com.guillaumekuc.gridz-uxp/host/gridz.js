@@ -1063,19 +1063,8 @@ function createGridz(core, photoshop) {
   // Tools that only move the guides or the view: while one of them is kept,
   // the history since Persp. Match opened holds Gridz previews and path
   // edits only, and Match folds it all into one step.
-  const LIVE_TOOLS = {
-    directSelectTool: true,
-    pathComponentSelectTool: true,
-    penTool: true,
-    freeformPenTool: true,
-    curvaturePenTool: true,
-    addKnotTool: true,
-    deleteKnotTool: true,
-    convertKnotTool: true,
-    handTool: true,
-    zoomTool: true,
-    rotateTool: true
-  };
+  const LIVE_TOOLS = new Set(['directSelectTool', 'pathComponentSelectTool', 'penTool', 'freeformPenTool',
+    'curvaturePenTool', 'addKnotTool', 'deleteKnotTool', 'convertKnotTool', 'handTool', 'zoomTool', 'rotateTool']);
   const FOLD_DROPPED = 'Another tool was picked: the previews stay in the history';
 
   // Persp. Match opened (the guides shown): the history from here on folds
@@ -1110,7 +1099,7 @@ function createGridz(core, photoshop) {
     }
 
     setCenterMode(centerMode);
-    if (state.liveMark !== null && !LIVE_TOOLS[photoshop.currentTool()]) {
+    if (state.liveMark !== null && !LIVE_TOOLS.has(photoshop.currentTool())) {
       liveStop();
       note = FOLD_DROPPED;
     }
