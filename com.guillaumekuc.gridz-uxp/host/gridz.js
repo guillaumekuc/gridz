@@ -212,6 +212,21 @@ function createGridz(core, photoshop) {
     return { controls: photoshop.handleLists(points), rays: rayLists, lines: rayLists };
   }
 
+  // A draft over the image layer: only the pixels change. The grid path
+  // keeps the last full grid's controls until the update at release redraws
+  // it (nothing reads it during a scrub), which saves its removal, the
+  // ruler-unit switch, its rebuild and deselection on every draft. No path
+  // or no image layer yet: the whole grid, as construct.
+  async function constructDraft() {
+    if (!photoshop.canDrawImage() || !photoshop.hasImage() || !photoshop.hasPath(PATH_NAMES.grid)) {
+      await construct();
+      return;
+    }
+
+    state.canvas = photoshop.canvasSize();
+    await photoshop.drawImage(gridLists().lines, state.canvas);
+  }
+
   async function construct() {
     let isImage = photoshop.canDrawImage();
     state.canvas = photoshop.canvasSize();
@@ -266,7 +281,7 @@ function createGridz(core, photoshop) {
 
     state.rayCount = DRAFT_RAY_COUNT;
     try {
-      await photoshop.inHistoryStep(STEPS.preview, construct, STEPS.preview);
+      await photoshop.inHistoryStep(STEPS.preview, constructDraft, STEPS.preview);
     } finally {
       state.rayCount = rayCount;
     }
@@ -279,7 +294,7 @@ function createGridz(core, photoshop) {
       return;
     }
 
-    await photoshop.inHistoryStep(STEPS.preview, construct, STEPS.preview);
+    await photoshop.inHistoryStep(STEPS.preview, constructDraft, STEPS.preview);
   }
 
   // The camera a grid path draws, its curvature set (curvedGrid.js).
