@@ -132,37 +132,13 @@
     return geometry.vanishingPoints(coreCamera(), state.canvasUnit);
   }
 
-  // Strategy per vanishing point: at infinity it draws parallel lines along
-  // the direction the core gives it.
-  function rayStrategy(point) {
-    var direction;
-    if (geometry.isFinitePoint(point)) {
-      return rays.forPoint(point, false);
-    }
-
-    direction = geometry.directionOf(point);
-
-    return rays.forPoint(point, true, Math.atan2(direction.y, direction.x));
-  }
-
-  function rayStrategies(points) {
-    return [rayStrategy(points.top), rayStrategy(points.left), rayStrategy(points.right)];
-  }
-
   // The grid path: the four handles (center of vision, left, top, right; the panel and
   // Grab read them back), then the top, left and right rays.
   function gridPointLists() {
     var points = vanishingPoints();
-    var strategies = rayStrategies(points);
-    var lists = photoshop.handleLists(points);
-    var strategyIndex;
-    for (strategyIndex = 0; strategyIndex < strategies.length; strategyIndex++) {
-      lists = lists.concat(
-        strategies[strategyIndex].segments(state.canvas, state.rayCount)
-      );
-    }
 
-    return lists;
+    return photoshop.handleLists(points)
+      .concat(rays.gridSegments(coreCamera(), state.canvasUnit, state.canvas, state.rayCount));
   }
 
   // Reads the canvas itself: the panel's getCanvas may not have run for this
@@ -766,23 +742,6 @@
     return { camera: camera, isGrid: false };
   }
 
-  // The grid draws rays out of point: it is one of the camera's finite
-  // vanishing points.
-  function isGridPoint(point, camera) {
-    var points = geometry.vanishingPoints(camera, state.canvasUnit);
-    var sides = ['left', 'right', 'top'];
-    var sideIndex;
-    for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
-      if (isFinitePoint(points[sides[sideIndex]]) &&
-        Math.abs(points[sides[sideIndex]].x - point.x) < 1e-6 &&
-        Math.abs(points[sides[sideIndex]].y - point.y) < 1e-6) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
   // Seeded guide lines for count vanishing points, VP 1 first.
   function seededLines(count) {
     var sides = MATCH_SIDES_BY_COUNT[count];
@@ -793,6 +752,7 @@
     var lines = [];
     var sideIndex;
     var point;
+    var fan;
     state.canvas = canvas;
     refreshCanvasUnit();
     if (!state.canvasUnit) {
@@ -809,8 +769,10 @@
     }
     for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
       point = points[sides[sideIndex]];
-      lines = lines.concat(guidePair(point, canvas,
-        seed.isGrid && isGridPoint(point, camera) ? rays.fanAngles(point, canvas, state.rayCount) : null));
+      fan = seed.isGrid ?
+        rays.fanThrough(point, camera, state.canvasUnit, canvas, state.rayCount) : null;
+      lines = lines.concat(fan === null ? guidePair(point, canvas, null) :
+        guidePair(fan.point, canvas, fan.angles));
     }
 
     return lines;

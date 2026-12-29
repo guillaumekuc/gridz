@@ -9,6 +9,7 @@ var Gridz = Gridz || /** @type {typeof Gridz} */ ({});
 
 Gridz.curves = (function () {
   var geometry = Gridz.geometry;
+  var rays = Gridz.rays;
   var HALF_TURN = Math.PI;
   var QUARTER_TURN = Math.PI / 2;
   // Below this k is the equidistant fisheye (tan(kθ)/k → θ).
@@ -20,6 +21,7 @@ Gridz.curves = (function () {
   var COVERAGE_SAMPLES = 32;
   // Plane angles tried around an axis to find the ones crossing the canvas.
   var COVERAGE_STEPS = 180;
+  var COVERAGE_ANGLE = 2 * HALF_TURN / COVERAGE_STEPS;
   // Directions this close to the sphere's edge are left out (g blows up).
   var EDGE_MARGIN = 1e-3;
   // A chord longer than this (in R) is halved until it is shorter: near the
@@ -138,7 +140,7 @@ Gridz.curves = (function () {
     var offsetX = point.x - lens.centerOfVision.x;
     var offsetY = point.y - lens.centerOfVision.y;
     var distance = Math.sqrt(offsetX * offsetX + offsetY * offsetY);
-    var theta = radialInverse(lens.k, distance / lens.radius);
+    var theta = Math.min(HALF_TURN, radialInverse(lens.k, distance / lens.radius));
     var sine = Math.sin(theta);
     if (distance < 1e-9) {
       return { x: 0, y: 0, z: 1 };
@@ -151,14 +153,6 @@ Gridz.curves = (function () {
     var length = Math.sqrt(vector.x * vector.x + vector.y * vector.y + vector.z * vector.z);
 
     return { x: vector.x / length, y: vector.y / length, z: vector.z / length };
-  }
-
-  function cross(first, second) {
-    return {
-      x: first.y * second.z - first.z * second.y,
-      y: first.z * second.x - first.x * second.z,
-      z: first.x * second.y - first.y * second.x
-    };
   }
 
   function blend(first, firstWeight, second, secondWeight) {
@@ -219,21 +213,10 @@ Gridz.curves = (function () {
     };
   }
 
-  // Two unit vectors square to the axis and to each other: the pencil of
-  // planes around the axis is spanned by them.
-  function pencilBasis(axis) {
-    var reference = Math.abs(axis.z) < 0.9 ? { x: 0, y: 0, z: 1 } : { x: 1, y: 0, z: 0 };
-    var first = unit3(cross(axis, reference));
-
-    return { axis: axis, first: first, second: cross(axis, first) };
-  }
-
-  // The half great circle of the plane at `angle` around the axis, from the
-  // VP (t = 0) to the anti-VP (t = π).
-  function circleAt(basis, angle) {
-    var normal = blend(basis.first, Math.cos(angle), basis.second, Math.sin(angle));
-
-    return { axis: basis.axis, across: cross(normal, basis.axis) };
+  // The half great circle of the plane at `angle` around the family's axis,
+  // from the VP (t = 0) to the anti-VP (t = π).
+  function circleAt(family, angle) {
+    return { axis: family.axis, across: rays.acrossAt(family, angle) };
   }
 
   function circlePoint(circle, parameter) {
@@ -385,38 +368,83 @@ Gridz.curves = (function () {
     return trace.crosses;
   }
 
-  // The plane angles (of COVERAGE_STEPS around the axis) whose circle
-  // crosses the canvas.
-  function coveredSteps(basis, lens, canvas) {
-    var covered = [];
+  // Which of COVERAGE_STEPS plane angles around the axis have a circle that
+  // crosses the canvas: { steps (a boolean each), count }.
+  function coverageOf(family, lens, canvas) {
+    var coverage = { steps: [], count: 0 };
     var stepIndex;
     for (stepIndex = 0; stepIndex < COVERAGE_STEPS; stepIndex++) {
-      if (crossesCanvas(circleAt(basis, 2 * HALF_TURN * stepIndex / COVERAGE_STEPS), lens,
-        canvas, COVERAGE_SAMPLES)) {
-        covered.push(stepIndex);
-      }
+      coverage.steps.push(crossesCanvas(circleAt(family, stepIndex * COVERAGE_ANGLE), lens,
+        canvas, COVERAGE_SAMPLES));
+      coverage.count += coverage.steps[stepIndex] ? 1 : 0;
     }
 
-    return covered;
+    return coverage;
   }
 
-  // Like rays.js's fans: every way round (rayCount half circles, rayCount/2
-  // whole lines) when the VP sees the whole canvas, else rayCount/2 + 1
-  // lines spread over the angles that reach it.
-  function planeAngles(basis, lens, canvas, rayCount) {
-    var covered = coveredSteps(basis, lens, canvas);
-    var stepAngle = 2 * HALF_TURN / COVERAGE_STEPS;
-    var count = covered.length === COVERAGE_STEPS ? rayCount : rayCount / 2 + 1;
-    var angles = [];
-    var planeIndex;
-    var position;
-    if (covered.length === 0) {
-      return angles;
+  // The canvas center and corners as camera frame directions; one past the
+  // sphere's edge counts as on it.
+  function canvasDirections(lens, canvas) {
+    var points = rays.centerAndCorners(canvas);
+    var directions = [];
+    var pointIndex;
+    var direction;
+    var flat;
+    for (pointIndex = 0; pointIndex < points.length; pointIndex++) {
+      direction = unproject(points[pointIndex], lens);
+      flat = turned(direction, -lens.rotationZ);
+      directions.push({ x: flat.x, y: flat.y, z: direction.z });
     }
 
-    for (planeIndex = 0; planeIndex < count; planeIndex++) {
-      position = (planeIndex + 0.5) * covered.length / count;
-      angles.push((covered[Math.floor(position)] + position - Math.floor(position) - 0.5) * stepAngle);
+    return directions;
+  }
+
+  function hasPoleOnCanvas(axis, lens, canvas) {
+    var ahead = project(axis, lens);
+    var behind = project(blend(axis, -1, axis, 0), lens);
+
+    return (ahead !== null && rays.isOnCanvas(ahead, canvas)) ||
+      (behind !== null && rays.isOnCanvas(behind, canvas));
+  }
+
+  // The angle around the axis the canvas sees, as rays.js measures it (its
+  // corners), so the step stays the same when the grid starts to curve; more
+  // when the coverage, less its own rounding, says so (a wide view).
+  function extentOf(family, lens, canvas, seen) {
+    if (hasPoleOnCanvas(family.axis, lens, canvas)) {
+      return HALF_TURN;
+    }
+
+    return Math.min(HALF_TURN,
+      Math.max(seen.span.end - seen.span.start, (seen.coverage.count - 2) * COVERAGE_ANGLE));
+  }
+
+  function isCovered(angle, seen) {
+    var stepIndex = Math.floor(angle / COVERAGE_ANGLE);
+    var pastStart = angle - seen.span.start;
+    pastStart -= 2 * HALF_TURN * Math.floor(pastStart / (2 * HALF_TURN));
+
+    return seen.coverage.steps[stepIndex % COVERAGE_STEPS] ||
+      seen.coverage.steps[(stepIndex + 1) % COVERAGE_STEPS] ||
+      pastStart <= seen.span.end - seen.span.start;
+  }
+
+  // The straight grid's planes (rays.js), each as its two half circles:
+  // equal turns around the axis, the lines joining two VPs among them.
+  function planeAngles(family, lens, canvas, rayCount) {
+    var seen = {
+      coverage: coverageOf(family, lens, canvas),
+      span: rays.spanOf(family, canvasDirections(lens, canvas))
+    };
+    var quarter = rays.quarterSteps(extentOf(family, lens, canvas, seen), rayCount);
+    var angles = [];
+    var stepIndex;
+    var angle;
+    for (stepIndex = 0; stepIndex < 4 * quarter; stepIndex++) {
+      angle = stepIndex * QUARTER_TURN / quarter;
+      if (!rays.isDrawnByAnother(stepIndex, quarter) && isCovered(angle, seen)) {
+        angles.push(angle);
+      }
     }
 
     return angles;
@@ -513,9 +541,8 @@ Gridz.curves = (function () {
     return points;
   }
 
-  function familyCurves(axis, lens, canvas, rayCount) {
-    var basis = pencilBasis(unit3(axis));
-    var angles = planeAngles(basis, lens, canvas, rayCount);
+  function familyCurves(family, lens, canvas, rayCount) {
+    var angles = planeAngles(family, lens, canvas, rayCount);
     var farDistance = farDistanceFor(canvas);
     var reach = reachFor(lens, canvas);
     var curves = [];
@@ -523,7 +550,7 @@ Gridz.curves = (function () {
     var runs;
     var runIndex;
     for (angleIndex = 0; angleIndex < angles.length; angleIndex++) {
-      runs = sampledRuns(circleAt(basis, angles[angleIndex]), lens, LINE_SAMPLES, farDistance, reach);
+      runs = sampledRuns(circleAt(family, angles[angleIndex]), lens, LINE_SAMPLES, farDistance, reach);
       for (runIndex = 0; runIndex < runs.length; runIndex++) {
         curves = curves.concat(onCanvas(runs[runIndex], canvas));
       }
@@ -542,10 +569,10 @@ Gridz.curves = (function () {
    */
   function curveLists(camera, canvasUnit, curveK, canvas, rayCount) {
     var lens = lensFor(camera, canvasUnit, curveK);
-    var axes = geometry.axisDirections(camera.rotation);
-    var parts = familyCurves(axes.top, lens, canvas, rayCount)
-      .concat(familyCurves(axes.left, lens, canvas, rayCount))
-      .concat(familyCurves(axes.right, lens, canvas, rayCount));
+    var families = rays.familiesOf(geometry.axisDirections(camera.rotation));
+    var parts = familyCurves(families[0], lens, canvas, rayCount)
+      .concat(familyCurves(families[1], lens, canvas, rayCount))
+      .concat(familyCurves(families[2], lens, canvas, rayCount));
     var lists = [];
     var partIndex;
     for (partIndex = 0; partIndex < parts.length; partIndex++) {

@@ -66,26 +66,20 @@
   }
 
   // The facade draws its handles from geometry.vanishingPoints and its rays
-  // through rays.forPoint(...).segments: both noted on the way, so the
+  // through rays.gridSegments: both noted on the way, so the
   // curved grid is drawn from the exact camera, canvas and ray count.
   (function noteFacadeDrawing() {
     var vanishingPoints = geometry.vanishingPoints;
-    var forPoint = Gridz.rays.forPoint;
+    var gridSegments = Gridz.rays.gridSegments;
     geometry.vanishingPoints = function (camera, canvasUnit) {
       state.handlesFrom = { camera: camera, canvasUnit: canvasUnit };
 
       return vanishingPoints(camera, canvasUnit);
     };
-    Gridz.rays.forPoint = function (point, isInfinite, angle) {
-      var strategy = forPoint(point, isInfinite, angle);
-      var segments = strategy.segments;
-      strategy.segments = function (canvas, rayCount) {
-        state.rays = { canvas: canvas, rayCount: rayCount };
+    Gridz.rays.gridSegments = function (camera, canvasUnit, canvas, rayCount) {
+      state.rays = { canvas: canvas, rayCount: rayCount };
 
-        return segments(canvas, rayCount);
-      };
-
-      return strategy;
+      return gridSegments(camera, canvasUnit, canvas, rayCount);
     };
   }());
 

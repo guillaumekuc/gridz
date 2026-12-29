@@ -161,35 +161,9 @@ function createGridz(core, photoshop) {
     return geometry.vanishingPoints(coreCamera(), state.canvasUnit);
   }
 
-  // Strategy per vanishing point: at infinity it draws parallel lines along
-  // the direction the core gives it.
-  function rayStrategy(point) {
-    let direction;
-    if (geometry.isFinitePoint(point)) {
-      return rays.forPoint(point, false);
-    }
-
-    direction = geometry.directionOf(point);
-
-    return rays.forPoint(point, true, Math.atan2(direction.y, direction.x));
-  }
-
-  function rayStrategies(points) {
-    return [rayStrategy(points.top), rayStrategy(points.left), rayStrategy(points.right)];
-  }
-
   // The top, left and right rays.
-  function rayPointLists(points) {
-    let strategies = rayStrategies(points);
-    let lists = [];
-    let strategyIndex;
-    for (strategyIndex = 0; strategyIndex < strategies.length; strategyIndex++) {
-      lists = lists.concat(
-        strategies[strategyIndex].segments(state.canvas, state.rayCount)
-      );
-    }
-
-    return lists;
+  function rayPointLists() {
+    return rays.gridSegments(coreCamera(), state.canvasUnit, state.canvas, state.rayCount);
   }
 
   // Reads the canvas itself: the panel's getCanvas may not have run for this
@@ -209,7 +183,7 @@ function createGridz(core, photoshop) {
       return curvedGrid.gridLists(coreCamera(), state.canvasUnit, state.curveK, state.canvas, state.rayCount);
     }
 
-    rayLists = rayPointLists(points);
+    rayLists = rayPointLists();
 
     return { controls: photoshop.handleLists(points), rays: rayLists, lines: rayLists };
   }
@@ -685,7 +659,7 @@ function createGridz(core, photoshop) {
     let kept = state.rayCount;
     state.rayCount = rayCount;
     try {
-      return rayPointLists(vanishingPoints());
+      return rayPointLists();
     } finally {
       state.rayCount = kept;
     }
@@ -869,23 +843,6 @@ function createGridz(core, photoshop) {
     return { camera: camera, isGrid: false };
   }
 
-  // The grid draws rays out of point: it is one of the camera's finite
-  // vanishing points.
-  function isGridPoint(point, camera) {
-    let points = geometry.vanishingPoints(camera, state.canvasUnit);
-    let sides = ['left', 'right', 'top'];
-    let sideIndex;
-    for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
-      if (isFinitePoint(points[sides[sideIndex]]) &&
-        Math.abs(points[sides[sideIndex]].x - point.x) < 1e-6 &&
-        Math.abs(points[sides[sideIndex]].y - point.y) < 1e-6) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
   // Seeded guide lines for count vanishing points, VP 1 first.
   function seededLines(count) {
     let sides = MATCH_SIDES_BY_COUNT[count];
@@ -896,6 +853,7 @@ function createGridz(core, photoshop) {
     let lines = [];
     let sideIndex;
     let point;
+    let fan;
     state.canvas = canvas;
     refreshCanvasUnit();
     if (!state.canvasUnit) {
@@ -912,8 +870,10 @@ function createGridz(core, photoshop) {
     }
     for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
       point = points[sides[sideIndex]];
-      lines = lines.concat(guidePair(point, canvas,
-        seed.isGrid && isGridPoint(point, camera) ? rays.fanAngles(point, canvas, state.rayCount) : null));
+      fan = seed.isGrid ?
+        rays.fanThrough(point, camera, state.canvasUnit, canvas, state.rayCount) : null;
+      lines = lines.concat(fan === null ? guidePair(point, canvas, null) :
+        guidePair(fan.point, canvas, fan.angles));
     }
 
     return lines;
