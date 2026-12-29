@@ -39,7 +39,24 @@ def make_engine(document):
     from gridz.engine import Engine
     engine = Engine()
     engine.native.document = lambda: document
+    keep_drawn(engine.native)
     return engine
+
+
+def keep_drawn(native):
+    """native.drawn: the point lists last painted, by path name."""
+    native.drawn = {}
+    write_painted = native.write_painted
+
+    def kept(document, name, point_lists):
+        native.drawn[name] = point_lists
+        write_painted(document, name, point_lists)
+    native.write_painted = kept
+
+
+def layer_tree(document):
+    return [[node.name(), node.type(), [child.name() for child in node.childNodes()]]
+            for node in document.rootNode().childNodes()]
 
 
 def read_back(engine, name):
@@ -61,8 +78,7 @@ def ray_alphas(engine, document):
     alpha at a pixel 4 px or more from every ray (None if none)] in the
     grid's paint layer, or None without rays."""
     layer = engine.native.pixel_layer("Gridz")
-    kept = engine.native.written.get(engine.native.path_layer("Gridz").uniqueId().toString())
-    segments = [(points[index - 1], points[index]) for points in kept[1][4:] for index in range(1, len(points))]
+    segments = [(points[index - 1], points[index]) for points in engine.native.drawn["Gridz"][4:] for index in range(1, len(points))]
     if layer is None or not segments:
         return None
     start, end = max(segments, key=lambda ends: math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]))
@@ -150,6 +166,104 @@ def run_reframe(scenario, mark):
     return result
 
 
+def follow(engine, document, change_frame):
+    """What frame_change says after change_frame(), and the camera after it."""
+    old = {"width": document.width(), "height": document.height()}
+    change_frame()
+    document.waitForDone()
+    settle()
+    change = engine.native.frame_change(old)
+    answer, _events = engine.call("reframe", change[0], change[1]) if change else ("", [])
+    document.waitForDone()
+    settle()
+    return {"change": change, "camera": answer, "canvas": [document.width(), document.height()]}
+
+
+def run_frames(scenario, mark):
+    """Changes the layer's position does not tell apart: canvas cut and grown
+    from the top left corner, image halved; the hidden guides follow."""
+    document = new_document(scenario["canvas"], 150.0)
+    engine = make_engine(document)
+    draw(engine, scenario)
+    engine.call("showGuides", 3, "orthocenter")
+    engine.call("hideGuides")
+    guides = "guides 3VP [Gridz]"
+    result = {"guides": [json.loads(engine.native.readPath(guides))]}
+    width, height = document.width(), document.height()
+    for name, change in [
+            ("cut", lambda: document.resizeImage(0, 0, width - 200, height - 100)),
+            ("cropped", lambda: document.crop(0, 0, width - 400, height - 200)),
+            ("grown", lambda: document.resizeImage(0, 0, width, height)),
+            ("moved", lambda: document.resizeImage(-60, -40, width, height + 100)),
+            ("halved", lambda: document.scaleImage(width // 2, (height + 100) // 2, 150, 150, "Bilinear"))]:
+        result[name] = follow(engine, document, change)
+        result["guides"].append(json.loads(engine.native.readPath(guides) or "null"))
+        mark(name)
+    result["layers"] = layer_tree(document)
+    return result
+
+
+def run_turn(scenario, mark):
+    """An image rotation by a free angle."""
+    document = new_document(scenario["canvas"], 150.0)
+    engine = make_engine(document)
+    draw(engine, scenario)
+    mark("drawn")
+    return follow(engine, document, lambda: document.rotateImage(math.radians(30)))
+
+
+def run_files(scenario, mark):
+    """A grid saved and reopened; a file of the first version (a Gridz group:
+    handles and guides as vector layers, pixels) read, then redrawn."""
+    import tempfile
+    from krita import Krita
+    result = {}
+    document = new_document(scenario["canvas"], 150.0)
+    engine = make_engine(document)
+    draw(engine, scenario)
+    result["drawn"] = json.loads(engine.native.readPath("Gridz"))
+    name = os.path.join(tempfile.mkdtemp(prefix="gridz-krita-"), "grid.kra")
+    document.setBatchmode(True)
+    document.saveAs(name)
+    document.waitForDone()
+    mark("saved")
+    reopened = Krita.instance().openDocument(name)
+    second = make_engine(reopened)
+    result["reopened"] = json.loads(second.native.readPath("Gridz"))
+    result["reopenedLayers"] = layer_tree(reopened)
+    draw(second, scenario)
+    result["redrawnLayers"] = layer_tree(reopened)
+    mark("reopened")
+
+    old = new_document(scenario["canvas"], 150.0)
+    third = make_engine(old)
+    native = third.native
+    draw(third, scenario)
+    third.call("showGuides", 3, "orthocenter")
+    guides = json.loads(native.readPath("guides 3VP [Gridz]"))
+    group = old.createGroupLayer("Gridz")
+    old.rootNode().addChildNode(group, None)
+    from gridz import native as native_module, paths
+    for path_name, points in [("Gridz", result["drawn"]), ("guides 3VP [Gridz]", guides)]:
+        layer = old.createVectorLayer(path_name)
+        group.addChildNode(layer, None)
+        layer.addShapesFromSvg(paths.svg_document(path_name, points, old.width(), old.height(),
+                                                   native_module.style_for(path_name)))
+    pixels = native.pixel_layer("Gridz").duplicate()
+    pixels.setName("Gridz grid")
+    group.addChildNode(pixels, None)
+    native.remove_nodes(old, [native.pixel_layer("Gridz")] + [
+        node for node in old.rootNode().childNodes() if "[Gridz]" in node.name()])
+    old.removeAnnotation("gridz/grid")
+    old.waitForDone()
+    result["oldLayers"] = layer_tree(old)
+    result["oldGrid"] = json.loads(native.readPath("Gridz"))
+    third.call("construct")
+    result["convertedLayers"] = layer_tree(old)
+    result["convertedGuides"] = [guides, json.loads(native.readPath("guides 3VP [Gridz]"))]
+    return result
+
+
 def run_match_and_print(scenario):
     """Guides seeded from the grid give it back; Print adds a layer in its group."""
     document = new_document(scenario["canvas"], 150.0)
@@ -164,15 +278,15 @@ def run_match_and_print(scenario):
         result["match"], _events = engine.call("perspectiveMatch", "orthocenter")
         engine.call("printGrid")
         engine.call("printGrid")
-        result["layers"] = [[node.name(), node.type(), [child.name() for child in node.childNodes()]]
-                            for node in document.rootNode().childNodes()]
+        result["layers"] = layer_tree(document)
+        result["guidesKept"] = json.loads(engine.native.readPath("guides 3VP [Gridz]"))
         result["printedOpacity"] = [child.opacity() for node in document.rootNode().childNodes()
                                     for child in node.childNodes() if node.name().startswith("Perspective")]
         result["printedKinds"] = [[child.type(), child.locked()] for node in document.rootNode().childNodes()
                                   for child in node.childNodes() if node.name().startswith("Perspective")]
         engine.call("deleteGrid")
         result["afterDelete"] = engine.native.hasPath("Gridz")
-        result["afterDeleteLayers"] = [child.name() for child in engine.native.group(document).childNodes()]
+        result["afterDeleteLayers"] = layer_tree(document)
     finally:
         document.close()
     return result
@@ -257,10 +371,11 @@ def run_panel(scenario):
     panel.print_grid()
     result["printed"] = [node.name() for node in document.rootNode().childNodes()]
     panel.toggle_visibility()
-    result["shownAgain"] = [panel.is_grid_hidden, native.path_layer("Gridz").visible()]
+    result["shownAgain"] = [panel.is_grid_hidden, native.pixel_layer("Gridz").visible()]
     panel.open_match()
     result["guides"] = native.hasPath("guides 3VP [Gridz]")
-    result["guidesShownAlone"] = [layer.name() for layer in native.path_layers() if layer.visible()]
+    result["guidesShownAlone"] = [node.name() for node in document.rootNode().childNodes()
+                                  if node.visible() and "[Gridz]" in node.name() or node.name() == "Gridz" and node.visible()]
     panel.poll_guides()
     result["vpStates"] = [row[1].text() for row in panel.vp_rows]
     panel.perspective_match()
@@ -284,9 +399,14 @@ def run_panel(scenario):
     _answer, events = panel.call("fetchFromPath")
     result["curvedReadBack"] = events_named(events, "varArray")
     result["curvedLayers"] = [native.hasPath("Gridz"), native.pixel_layer("Gridz") is not None,
-                              len(native.shape("Gridz").toSvg()) > 0]
+                              len(json.loads(native.readPath("Gridz")))]
     panel.open_match()
     result["curvedNote"] = panel.match_status.text()
+    panel.show_settings_tab()
+    panel.close_match()
+    result["closedLayers"] = [node.name() for node in document.rootNode().childNodes()]
+    panel.open_match()
+    result["reopenedGuides"] = native.path_layer("guides 3VP [Gridz]") is not None
     panel.cancel_match()
     result["afterCancel"] = [fields[name].text() for name in ["fov", "curvature"]]
     old = dict(panel.canvas)
@@ -311,16 +431,19 @@ def save(output):
 def __main__(args):
     """GRIDZ_LIVE_STAGE: "reframe" (crop and rotation, alone in its process:
     Krita crashes running the event loop after a document was closed),
-    "panel" (the docker, same reason), or "rest" (Persp. Match and Print,
+    "frames", "turn", "files", "panel" (the docker, same reason), or "rest" (Persp. Match and Print,
     then the grids)."""
     with open(os.environ["GRIDZ_LIVE_IN"], encoding="utf-8") as source:
         task = json.load(source)
     stage = os.environ.get("GRIDZ_LIVE_STAGE")
-    output = {"stage": stage if stage in ("reframe", "panel") else "match"}
+    output = {"stage": stage if stage in ("reframe", "frames", "turn", "files", "panel") else "match"}
     save(output)
     try:
         if output["stage"] == "reframe":
             output["reframe"] = run_reframe(task["reframe"], lambda step: save(dict(output, step=step)))
+        elif output["stage"] in ("frames", "turn", "files"):
+            run = {"frames": run_frames, "turn": run_turn, "files": run_files}[output["stage"]]
+            output[output["stage"]] = run(task["match"], lambda step: save(dict(output, step=step)))
         elif output["stage"] == "panel":
             output["panel"] = run_panel(task["match"])
         else:
