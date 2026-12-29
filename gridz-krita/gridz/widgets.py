@@ -5,8 +5,8 @@ import math
 import re
 
 from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QPainter, QPen
-from PyQt5.QtWidgets import QLineEdit, QWidget
+from PyQt5.QtGui import QColor, QPainter, QPalette, QPen
+from PyQt5.QtWidgets import QLineEdit, QSizePolicy, QWidget
 
 from .icons import pixmap
 
@@ -15,6 +15,24 @@ RADIAN_VALUE = re.compile(r"^\s*([-+]?\d+(?:\.\d+)?)\s*rad\s*$")
 NUMBER = re.compile(r"[-+]?\d+(?:\.\d+)?")
 # Mouse travel before a press becomes a scrub (a click selects the text).
 SCRUB_THRESHOLD_PX = 3
+FIELD_HEIGHT = 24
+# Rounded corners by place in a group (top left, top right, bottom right,
+# bottom left), as the UXP panel's .numField: square where two fields touch.
+FIELD_CORNERS = {
+    "single": "5px 5px 5px 5px",
+    "top": "5px 5px 0px 0px",
+    "mid": "0px 0px 0px 0px",
+    "bot": "0px 0px 5px 5px",
+}
+FIELD_STYLE = """
+NumField {
+    background: %(base)s; color: %(text)s; border: 1px solid %(line)s; padding: 0px 2px;
+    border-top-left-radius: %(topLeft)s; border-top-right-radius: %(topRight)s;
+    border-bottom-right-radius: %(botRight)s; border-bottom-left-radius: %(botLeft)s;
+}
+NumField:hover, NumField:focus { border-color: %(accent)s; }
+NumField:disabled { background: transparent; color: %(off)s; border-color: %(line)s; }
+"""
 
 
 def first_number(text, default=0.0):
@@ -30,7 +48,8 @@ def wrap_degrees(degrees):
 class NumField(QLineEdit):
     """A value with a unit, typed (px, rad and mm read too, see the docker) or
     scrubbed by dragging sideways: `scrubbed` while the mouse moves, `fired`
-    when the user is done (release after a scrub, Enter, focus out)."""
+    when the user is done (release after a scrub, Enter, focus out).
+    `place` in a group of touching fields: see FIELD_CORNERS."""
 
     scrubbed = pyqtSignal()
     fired = pyqtSignal()
@@ -44,9 +63,27 @@ class NumField(QLineEdit):
         self.is_wrapping = is_wrapping
         self.press = None
         self.is_scrubbing = False
+        self.place = "single"
         self.setAlignment(Qt.AlignCenter)
         self.setMinimumWidth(56)
+        self.setMinimumHeight(FIELD_HEIGHT)
+        # Fills its row, so the fields of a group touch.
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.editingFinished.connect(self.fired)
+
+    def restyle(self, palette):
+        """In the theme's colours, the docker's palette; called again when the
+        theme changes."""
+        text = palette.color(QPalette.Active, QPalette.Text)
+        corners = FIELD_CORNERS[self.place].split()
+        self.setStyleSheet(FIELD_STYLE % {
+            "base": palette.color(QPalette.Active, QPalette.Base).name(),
+            "text": text.name(),
+            "line": "rgba(%d, %d, %d, 60)" % (text.red(), text.green(), text.blue()),
+            "accent": palette.color(QPalette.Active, QPalette.Highlight).name(),
+            "off": palette.color(QPalette.Disabled, QPalette.Text).name(),
+            "topLeft": corners[0], "topRight": corners[1], "botRight": corners[2], "botLeft": corners[3],
+        })
 
     def number(self):
         return first_number(self.text())

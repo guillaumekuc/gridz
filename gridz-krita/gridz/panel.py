@@ -31,8 +31,13 @@ AXIS_ICONS = {"h": "arrows_h", "v": "arrows_v", "k": "arrows_k"}
 AXIS_NAMES = {"h": "width", "v": "height", "k": "diagonal"}
 GRID_ICON_SIZE = 18
 CAMERA_FIELDS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "axis", "height", "width", "curvature"]
-# The grid buttons' row, under the nine rows of values.
-BUTTONS_ROW = 9
+# The settings' rows. The rows left out are gaps (ROW_GAP_PX): rows have no
+# spacing of their own, so the fields of a group touch.
+CENTER_ROW, FOV_ROW, CURVATURE_ROW, ROTATION_ROW, DENSITY_ROW, BUTTONS_ROW = 0, 3, 6, 8, 12, 14
+GAP_ROWS = [2, 5, 7, 11, 13]
+ROW_GAP_PX = 6
+# Fields that touch, top to bottom.
+FIELD_GROUPS = [["cvx", "cvy"], ["fov", "fLength"], ["rx", "ry", "rz"]]
 CURVED_MATCH_NOTE = "Curved grid: the guides follow it at Curvature 0 %; Validate makes it straight."
 # Tooltips: the UXP panel's texts.
 GROUP_TIPS = {
@@ -179,6 +184,8 @@ class GridzPanel(QWidget):
 
     def refresh_icons(self):
         color = self.icon_color()
+        for field in self.fields.values():
+            field.restyle(self.palette())
         for button in self.locks.values():
             button.setIcon(icon("LockClosed" if button.isChecked() else "LockOpen", color))
         self.axis_button.setIcon(icon(AXIS_ICONS[self.axis], color))
@@ -203,6 +210,9 @@ class GridzPanel(QWidget):
         grid = QGridLayout(page)
         grid.setContentsMargins(0, 4, 0, 0)
         grid.setColumnStretch(3, 1)
+        grid.setVerticalSpacing(0)
+        for row in GAP_ROWS:
+            grid.setRowMinimumHeight(row, ROW_GAP_PX)
         self.locks = {}
         self.fields = {
             "cvx": NumField(" %"), "cvy": NumField(" %"),
@@ -216,33 +226,41 @@ class GridzPanel(QWidget):
         fields = self.fields
         for name, tip in FIELD_TIPS.items():
             fields[name].setToolTip(tip)
-        self.add_group(grid, 0, "Center of\nvision", GROUP_TIPS["center"], [
+        for names in FIELD_GROUPS:
+            for name in names:
+                fields[name].place = "mid"
+            fields[names[0]].place = "top"
+            fields[names[-1]].place = "bot"
+        self.add_group(grid, CENTER_ROW, "Center of\nvision", GROUP_TIPS["center"], [
             ("X", "cvx", "% from center: -100 left, +100 right. Or px. Double-click for 0."),
             ("Y", "cvy", "% from center: -100 bottom, +100 top. Or px. Double-click for 0."),
         ])
-        grid.addWidget(self.reset_label("Field of Vision", ROW_TIPS["fov"], ["fov"]), 2, 0, 1, 3)
-        grid.addWidget(fields["fov"], 2, 3)
-        grid.addWidget(self.reset_label("Focal length", ROW_TIPS["fLength"], ["fov"]), 3, 0, 1, 3)
-        grid.addWidget(fields["fLength"], 3, 3)
-        grid.addWidget(Bracket(is_left=False), 2, 4, 2, 1)
+        grid.addWidget(self.reset_label("Field of Vision", ROW_TIPS["fov"], ["fov"]), FOV_ROW, 0, 1, 3)
+        grid.addWidget(fields["fov"], FOV_ROW, 3)
+        grid.addWidget(self.reset_label("Focal length", ROW_TIPS["fLength"], ["fov"]), FOV_ROW + 1, 0, 1, 3)
+        grid.addWidget(fields["fLength"], FOV_ROW + 1, 3)
+        grid.addWidget(Bracket(is_left=False), FOV_ROW, 4, 2, 1)
         grid.addWidget(self.lock_button("fov", [fields["fov"], fields["fLength"]], "Locks both fields."),
-                       2, 5, 2, 1)
+                       FOV_ROW, 5, 2, 1)
         self.axis_button = QToolButton()
         self.axis_button.setAutoRaise(True)
         self.axis_button.clicked.connect(self.cycle_axis)
-        grid.addWidget(self.axis_button, 2, 6, 2, 1)
-        grid.addWidget(self.reset_label("Curvature", ROW_TIPS["curvature"], ["curvature"]), 4, 0, 1, 3)
-        grid.addWidget(fields["curvature"], 4, 3)
-        grid.addWidget(self.lock_button("curvature", [fields["curvature"]]), 4, 5)
-        self.add_group(grid, 5, "Rotation", GROUP_TIPS["rotation"], [
+        grid.addWidget(self.axis_button, FOV_ROW, 6, 2, 1)
+        grid.addWidget(self.reset_label("Curvature", ROW_TIPS["curvature"], ["curvature"]),
+                       CURVATURE_ROW, 0, 1, 3)
+        grid.addWidget(fields["curvature"], CURVATURE_ROW, 3)
+        grid.addWidget(self.lock_button("curvature", [fields["curvature"]]), CURVATURE_ROW, 5)
+        self.add_group(grid, ROTATION_ROW, "Rotation", GROUP_TIPS["rotation"], [
             ("X", "rx", "Pitch: tilts the view up or down, the horizon moves. Double-click for 0."),
             ("Y", "ry", "Yaw: turns the view left or right, the vanishing points slide along the horizon. "
                         "Double-click for 0."),
             ("Z", "rz", "Roll: tilts the horizon. Double-click for 0."),
         ])
-        grid.addWidget(self.reset_label("Subdivisions", ROW_TIPS["density"], ["density"]), 8, 0, 1, 3)
-        grid.addWidget(fields["density"], 8, 3)
-        grid.addWidget(self.lock_button("density", [fields["density"]], "Locks the subdivisions."), 8, 5)
+        grid.addWidget(self.reset_label("Subdivisions", ROW_TIPS["density"], ["density"]),
+                       DENSITY_ROW, 0, 1, 3)
+        grid.addWidget(fields["density"], DENSITY_ROW, 3)
+        grid.addWidget(self.lock_button("density", [fields["density"]], "Locks the subdivisions."),
+                       DENSITY_ROW, 5)
         for name in ["cvx", "cvy", "fov", "fLength", "curvature", "rx", "ry", "rz"]:
             fields[name].scrubbed.connect(self.on_scrub(name))
             fields[name].fired.connect(self.on_fire(name))

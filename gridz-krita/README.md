@@ -30,7 +30,7 @@ gridz-krita/
     __init__.py      registers the plugin (plugin.py)
     plugin.py        docker factory, the two actions
     panel.py         the docker (js/model.js and index.html of the panel, in Qt)
-    widgets.py       scrub fields, Drag grab ring
+    widgets.py       scrub fields (grouped ones touch), Drag grab ring
     icons.py         the UXP panel's SVG icons (icons.json, built) in the theme's colour
     engine.py        QJSEngine running host.js; call(name, *args) -> (answer, events)
     native.py        Krita's side, `kritaNative` in JS: paths as layers, px <-> pt, Print
