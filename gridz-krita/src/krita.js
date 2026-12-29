@@ -2,7 +2,7 @@
 // CEP facade (Host/gridz.jsx) runs unchanged in Krita's QJSEngine and calls
 // `Gridz.photoshop`, so this sets that slot to the same 22 functions. Krita's
 // side is `kritaNative`, a Python object (gridz/native.py) taking and giving
-// JSON: each Gridz path is a named path shape on a "Gridz" vector layer, in
+// JSON: the grid is a paint layer and its values, the guides vector layers, in
 // pixels. Krita has no history suspension for scripts, and scripted shape
 // edits stay out of its undo stack: a history step is just the work.
 /* exported Gridz */

@@ -16,8 +16,10 @@ const scenarios = require('../golden/scenarios.js');
 // coordinate is within this fraction of its size, plus a floor.
 const READ_TOLERANCE = { relative: 2e-5, floorPx: 1e-3 };
 const DEFAULT_RUNNER = 'C:\\Program Files\\Krita (x64)\\bin\\kritarunner.com';
-const STAGE_TIMEOUT_MS = { reframe: 60000, panel: 120000, rest: 600000 };
-const STAGE_ATTEMPTS = { reframe: 5, panel: 1, rest: 1 };
+const STAGE_TIMEOUT_MS = { reframe: 60000, frames: 60000, turn: 40000, files: 60000, panel: 60000, rest: 120000 };
+const STAGE_ATTEMPTS = { reframe: 5, frames: 2, turn: 5, files: 2, panel: 2, rest: 2 };
+// Six Kritas starting at once: one of them sometimes never gets going.
+const PARALLEL_STAGES = 3;
 const rootFolder = path.join(__dirname, '..', '..');
 const expected = JSON.parse(fileSystem.readFileSync(path.join(rootFolder, 'test', 'golden', 'expected.json'), 'utf8'));
 
@@ -37,14 +39,14 @@ function buildTask() {
 }
 
 // One kritarunner process on a stage of live.py; its result, or why not.
-function runStage(task, stage) {
+async function runStage(task, stage) {
   const folder = fileSystem.mkdtempSync(path.join(operatingSystem.tmpdir(), 'gridz-krita-'));
   const input = path.join(folder, 'in.json');
   const output = path.join(folder, 'out.json');
   fileSystem.writeFileSync(input, JSON.stringify(task));
   // kritarunner finds the module (live.py) in its working folder; Krita's
   // Python ignores PYTHONPATH, so the plugin folder goes in an env variable.
-  childProcess.spawnSync(process.env.KRITA_RUNNER || DEFAULT_RUNNER, ['-s', 'live'], {
+  const runner = childProcess.spawn(process.env.KRITA_RUNNER || DEFAULT_RUNNER, ['-s', 'live'], {
     cwd: __dirname,
     env: {
       ...process.env, GRIDZ_PLUGIN_DIR: path.join(rootFolder, 'gridz-krita'),
@@ -52,6 +54,10 @@ function runStage(task, stage) {
     },
     stdio: process.env.GRIDZ_LIVE_VERBOSE ? 'inherit' : 'ignore',
     timeout: STAGE_TIMEOUT_MS[stage],
+  });
+  await new Promise((resolve) => {
+    runner.on('error', resolve);
+    runner.on('close', resolve);
   });
   if (!fileSystem.existsSync(output)) {
     return { failure: 'kritarunner wrote no result (crashed or not found)' };
@@ -76,10 +82,10 @@ function reportRetries(stage, attempt, failures) {
 // Headless Krita often hangs in rotateImage, with or without Gridz's redraw
 // after the crop (checked 2026-12-01, Krita 5.3.2): the reframe stage is
 // tried up to STAGE_ATTEMPTS times.
-function runKrita(task, stage) {
+async function runKrita(task, stage) {
   const failures = [];
   for (let attempt = 1; attempt <= STAGE_ATTEMPTS[stage]; attempt++) {
-    const result = runStage(task, stage);
+    const result = await runStage(task, stage);
     if (!result.failure) {
       reportRetries(stage, attempt, failures);
       return result;
@@ -114,7 +120,7 @@ function withoutZeroLength(subPaths) {
   return subPaths.filter((points) => !isZeroLength(points));
 }
 
-// The grid's vector layer holds its four handles; its rays are pixels on a
+// The grid's annotation holds its four handles; its rays are pixels on its
 // paint layer: a ray's middle is painted, a pixel away from every ray left transparent
 // (live.py ray_alphas).
 const HANDLE_COUNT = 4;
@@ -179,6 +185,54 @@ function checkReframe(reframe) {
   console.log('krita: crop and 90° rotation followed (Krita moved the grid, values and group follow)');
 }
 
+function names(layers) {
+  return layers.map(([name]) => name);
+}
+
+function assertSameLists(wanted, read, where) {
+  assert.strictEqual(read && read.length, wanted.length, where);
+  wanted.forEach((points, index) => points.forEach((point, pointIndex) =>
+    checkPoint(point, read[index][pointIndex], `${where} [${index}][${pointIndex}]`)));
+}
+
+// The center of vision (px) after each change; the guides, hidden, moved
+// with the image.
+function checkFrames(frames) {
+  const center = (step) => frames[step].camera.split(',').slice(0, 2).map((value) => Math.round(Number(value) * 1e3) / 1e3);
+  const changes = { cut: 'crop', cropped: 'crop', grown: 'crop', moved: 'crop', halved: 'imageSize' };
+  Object.entries(changes).forEach(([step, kind]) => assert.deepStrictEqual(frames[step].change, [kind, 0], step));
+  assert.deepStrictEqual(['cut', 'cropped', 'grown', 'moved', 'halved'].map(center),
+    [[400, 600], [400, 600], [400, 600], [460, 640], [230, 320]]);
+  const moved = (points, scale, shiftX, shiftY) => points.map((list) => list.map((point) =>
+    point.map((value, index) => value * scale + (index % 2 ? shiftY : shiftX))));
+  assertSameLists(frames.guides[0], frames.guides[3], 'guides after canvas changes');
+  assertSameLists(moved(frames.guides[0], 1, 60, 40), frames.guides[4], 'guides after a move');
+  assertSameLists(moved(frames.guides[0], 0.5, 30, 20), frames.guides[5], 'guides after an image resize');
+  assert.deepStrictEqual(names(frames.layers), ['Background', 'Gridz']);
+  console.log('krita: canvas cut, grown and moved, image halved: told apart and followed, stored guides too');
+}
+
+function checkTurn(turn) {
+  assert.deepStrictEqual(turn.change, ['rotate', 30]);
+  const [centerX, centerY, , , , rotationZ] = turn.camera.split(',').map(Number);
+  assert.ok(Math.abs(centerX - turn.canvas[0] / 2) <= 1 && Math.abs(centerY - turn.canvas[1] / 2) <= 1, `center ${centerX}, ${centerY}`);
+  assert.strictEqual(rotationZ, 45, '15° + 30°');
+  console.log('krita: 30° rotation followed');
+}
+
+function checkFiles(files) {
+  assert.deepStrictEqual(files.reopened, files.drawn, 'saved and reopened: the same values');
+  assert.deepStrictEqual(names(files.reopenedLayers), ['Background', 'Gridz']);
+  assert.deepStrictEqual(names(files.redrawnLayers), ['Background', 'Gridz'], 'redrawn after reopening');
+  assert.deepStrictEqual(names(files.oldLayers).sort(), ['Background', 'Gridz']);
+  assert.strictEqual(files.oldLayers.find(([name]) => name === 'Gridz')[2].length, 3, 'the old group');
+  assertSameLists(files.drawn, files.oldGrid, 'old file read');
+  assert.deepStrictEqual(files.convertedLayers.map(([name, type]) => [name, type]),
+    [['Background', 'paintlayer'], ['Gridz', 'paintlayer']], 'old file redrawn: one layer');
+  assertSameLists(files.convertedGuides[0], files.convertedGuides[1], 'old guides kept');
+  console.log('krita: saved and reopened; a file with the old layers read, then one layer');
+}
+
 function checkMatchAndPrint(match) {
   const [states, message, camera] = match.match.split('|');
   assert.strictEqual(match.guides.length, 6, 'three guide pairs');
@@ -190,15 +244,14 @@ function checkMatchAndPrint(match) {
   // 30 %, as Krita stores it (0–255, rounded through its percent).
   assert.ok(match.printedOpacity.length === 2 &&
     match.printedOpacity.every((opacity) => Math.abs(opacity - 255 * 0.3) <= 1.5), `opacity ${match.printedOpacity}`);
-  const top = match.layers[match.layers.length - 1];
-  assert.deepStrictEqual(top.slice(0, 2), ['Gridz', 'grouplayer'], 'the Gridz group on top');
-  assert.ok(top[2].includes('Gridz') && top[2].includes('guides 3VP [Gridz]'), 'grid and guides layers in it');
+  assert.deepStrictEqual(names(match.layers), ['Background', 'Perspective [0, 0, 60, v]', 'Gridz'],
+    'one live layer, on top, once Match is done');
+  assert.strictEqual(match.layers[2][1], 'paintlayer');
+  assertSameLists(match.guides, match.guidesKept, 'guides kept for next time');
   assert.ok(match.previewPainted, 'Match preview painted');
   assert.deepStrictEqual(match.printedKinds, [['paintlayer', true], ['paintlayer', true]], 'printed pixels, locked');
-  assert.ok(top[2].includes('Gridz grid'), 'grid pixels in the Gridz group');
   assert.strictEqual(match.afterDelete, false);
-  assert.ok(!match.afterDeleteLayers.includes('Gridz grid') && !match.afterDeleteLayers.includes('Gridz'),
-    `Delete leaves no grid layer: ${match.afterDeleteLayers}`);
+  assert.deepStrictEqual(names(match.afterDeleteLayers), ['Background', 'Perspective [0, 0, 60, v]'], 'Delete');
   console.log('krita: Persp. Match gives the grid back, Print numbers its layers in one group, Delete');
 }
 
@@ -241,20 +294,44 @@ function checkCurvedPanel(panel) {
   assert.strictEqual(panel.curvedFields[0], '220°');
   const values = panel.curvedReadBack[panel.curvedReadBack.length - 1];
   assert.ok(Math.abs(values[2] - 220) < 1e-6 && values[9] === 60, `curved read back ${JSON.stringify(values)}`);
-  assert.deepStrictEqual(panel.curvedLayers, [true, true, true], 'curved grid: pixels and handles');
+  assert.deepStrictEqual(panel.curvedLayers, [true, true, 6], 'curved grid: pixels, handles and lens');
+  assert.deepStrictEqual(panel.closedLayers, ['Background', 'Perspective [0, 0, 74, h]', 'Gridz'], 'tab closed: no guides layer');
+  assert.ok(panel.reopenedGuides, 'tab opened again: the guides back');
   assert.ok(panel.curvedNote.startsWith('Curved grid:'), `Match note: ${panel.curvedNote}`);
   assert.deepStrictEqual(panel.afterCancel, ['220°', '60 %'], 'Cancel keeps the curved grid');
   assert.deepStrictEqual(panel.curvedCrop, [{ width: 500, height: 1100 }, `${croppedFov}°`, '60 %'], 'curved crop followed');
   console.log('krita: docker curvature: 220° at 60 %, read back, Match note, Cancel, crop');
 }
 
-function main() {
+// GRIDZ_LIVE_STAGES: some stages only ("frames,files"). They share nothing:
+// each one is its own Krita.
+async function main() {
   const { gridIndexes, task } = buildTask();
-  checkReframe(runKrita(task, 'reframe').reframe);
-  checkPanel(runKrita(task, 'panel').panel);
-  const rest = runKrita(task, 'rest');
-  checkMatchAndPrint(rest.match);
-  checkGrids(rest, gridIndexes);
+  const checks = {
+    reframe: (result) => checkReframe(result.reframe),
+    frames: (result) => checkFrames(result.frames),
+    turn: (result) => checkTurn(result.turn),
+    files: (result) => checkFiles(result.files),
+    panel: (result) => checkPanel(result.panel),
+    rest(result) {
+      checkMatchAndPrint(result.match);
+      checkGrids(result, gridIndexes);
+    },
+  };
+  const stages = process.env.GRIDZ_LIVE_STAGES ? process.env.GRIDZ_LIVE_STAGES.split(',') : Object.keys(checks);
+  const waiting = [...stages];
+  async function work() {
+    while (waiting.length) {
+      const stage = waiting.shift();
+      try {
+        checks[stage](await runKrita(task, stage));
+      } catch (error) {
+        console.error(error);
+        process.exitCode = 1;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: PARALLEL_STAGES }, work));
 }
 
 main();

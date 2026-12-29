@@ -33,7 +33,8 @@ gridz-krita/
     widgets.py       scrub fields (grouped ones touch), Drag grab ring
     icons.py         the UXP panel's SVG icons (icons.json, built) in the theme's colour
     engine.py        QJSEngine running host.js; call(name, *args) -> (answer, events)
-    native.py        Krita's side, `kritaNative` in JS: paths as layers, px <-> pt, Print
+    native.py        Krita's side, `kritaNative` in JS: the grid layer and its annotation, guides, px <-> pt, Print
+    frame.py         what moved the grid: crop, resize or rotation
     paths.py         Gridz point lists <-> SVG
     curvature.py     the Curvature field's maths (js/curvature.js of the UXP panel)
     raster.py        the rays painted with QPainter, for the grid's paint layer
@@ -45,22 +46,25 @@ gridz-krita/
     curved.js        curved grids over the facade (built after it into host.js)
 ```
 
-- Each Gridz path (`Gridz`, `guides NVP [Gridz]`, `preview [Gridz]`, `grab [Gridz]`) is a vector layer of its own in a `Gridz` group, replaced whole on each redraw: Krita crashes removing a shape once the image was cropped, never a layer. One path is shown at a time, as in Photoshop.
-- The grid's rays and the Persp. Match preview are pixels, as the UXP image layer: a locked paint layer `Gridz grid` (`preview [Gridz] grid`) painted with QPainter and repainted in place, while the `Gridz` vector layer keeps only the four handles (read back, frame follow, Grab). Krita takes seconds to rasterize hundreds of vector rays on a large canvas (3.3 s per draft, 12 s per full grid on 3000×2000 at 300 dpi); pixels take 0.1–0.3 s. Print copies the paint layer, faint and locked.
-- Curved grids (`src/curved.js`): the CEP facade has no curvature (CEP stays 2.0) and keeps the straight grid of the same focal distance R, the camera UXP's Persp. Match uses. `curved.js` turns the panel's field of view and curvature into it (`receiveVars`), turns each `varArray` and `reframe`'s camera back, and draws the grid path as the curved handles, a lens and the Bézier curves of `core/curves.js` from the camera the facade drew with; read back, the handles become the straight ones at R. The lens is two one-node sub paths after the handles, their handles R and k·R long, so crop, resize and rotation move it with the grid. Grab's path shows the curved handles. Persp. Match comes out straight.
+- The live grid is one locked paint layer, `Gridz`, on top of the stack: its rays painted with QPainter and repainted in place (0.1 s on 3000×2000 at 300 dpi; Krita takes seconds to rasterize hundreds of vector rays). Its values, the four handles and a curved grid's lens, are a document annotation (`gridz/grid`): saved in the `.kra`, not shown in the layer list. Other file formats lose it, and the grid is then plain pixels.
+- The Persp. Match guides are a vector layer (`guides NVP [Gridz]`) and the preview a paint layer (`preview [Gridz]`) while the tab is open, one of them shown at a time. Closed, both layers go and the guides wait in an annotation (`gridz/guides`). The guides' layer is replaced whole when they are redrawn: Krita crashes removing a shape once the image was cropped, never a layer.
+- Files of the first version (a `Gridz` group: vector layer `Gridz`, paint layer `Gridz grid`, hidden guides) are read as they are; the next redraw leaves the one layer.
+- Curved grids (`src/curved.js`): the CEP facade has no curvature (CEP stays 2.0) and keeps the straight grid of the same focal distance R, the camera UXP's Persp. Match uses. `curved.js` turns the panel's field of view and curvature into it (`receiveVars`), turns each `varArray` and `reframe`'s camera back, and draws the grid path as the curved handles, a lens and the Bézier curves of `core/curves.js` from the camera the facade drew with; read back, the handles become the straight ones at R. The lens is two one-node sub paths after the handles, their handles R and k·R long, so a crop, resize or rotation applied to the values moves it with the grid. Grab's path shows the curved handles. Persp. Match comes out straight.
 - Coordinates cross in pixels; Krita keeps points, so they are scaled by the document's resolution (the document is never resized to 72 dpi).
 - A handle at infinity is a one-node sub path with an outgoing control point, the direction (the Photoshop bezier handle).
-- Frame follow: Krita has no signal for crop, resize or rotation. The docker polls the canvas size; the turn and scale come from the grid shape's absolute transform, where Krita bakes them.
+- Frame follow: Krita has no signal for crop, resize or rotation. The docker polls the canvas size; `frame.py` tells what happened. The layer's position gives a crop and a quarter turn; an image resize, a canvas resize from the top left corner and a turn by a free angle all leave it at 0, 0. So the annotation also keeps up to 64 points on the rays and 64 off them, and the change that finds them painted and empty there is the one (free angles to 0.1°).
 - History: scripted layer and shape edits stay out of Krita's undo stack (checked headless: the document stays unmodified), so a redraw is never a history step; Ctrl+Z on the grid is still to check in the window.
 
 ## Tests
 
 - `npm test` runs the golden checks on the Krita host too (`test/golden/runKrita.js`): host.js on a stub of `kritaNative`, same `expected.json` as CEP and UXP. The history checks are skipped (no history steps here). `test/golden/curved.js`: curved grids on the UXP and Krita hosts (lens, read back, Grab, Persp. Match).
-- `npm run test:krita`: the plugin in headless Krita (`kritarunner`, no window), on real documents at 72, 150 and 300 dpi. 42 grids against `expected.json`, crop and rotation followed, Match, Print, and the docker driven like a user, a curved grid included (220° at 60 %, read back, crop). `KRITA_RUNNER` points to `kritarunner` elsewhere than the Windows install.
-  - Headless `rotateImage` often hangs, with or without Gridz: that stage is retried up to 5 times.
+- `npm run test:krita`: the plugin in headless Krita (`kritarunner`, no window), on real documents at 72, 150 and 300 dpi. 42 grids against `expected.json`, crop, canvas size, image size and rotation followed, a saved file reopened, a file of the first version, Match, Print, and the docker driven like a user, a curved grid included (220° at 60 %, read back, crop). `KRITA_RUNNER` points to `kritarunner` elsewhere than the Windows install.
+  - Six stages, three Kritas at a time; `GRIDZ_LIVE_STAGES=frames,files` runs some only.
+  - Headless `rotateImage` often hangs, with or without Gridz: its stages are retried up to 5 times.
 
 ## Not checked yet (needs Krita's window)
 
+- Ctrl+Z after a crop; the grid layer unlocked and moved, or renamed, by hand.
 - Dragging guide nodes with Edit Shapes, and switching back to the user's tool and layer.
 - Ctrl+Z after editing guide nodes by hand, then Match: the guides layer is replaced, and Krita's undo may still point to the old shapes.
 - The tool currently active, read from the toolbox buttons (no API).
