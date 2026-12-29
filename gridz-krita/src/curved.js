@@ -330,6 +330,7 @@
   krita.drawPath = drawPath;
   krita.readHandles = readHandles;
   krita.dispatch = dispatch;
+  krita.gridLens = gridLens;
   api.receiveVars = receiveVars;
   api.perspectiveMatch = perspectiveMatch;
   api.reframe = reframe;

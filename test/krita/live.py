@@ -281,9 +281,9 @@ def run_match_and_print(scenario):
         result["layers"] = layer_tree(document)
         result["guidesKept"] = json.loads(engine.native.readPath("guides 3VP [Gridz]"))
         result["printedOpacity"] = [child.opacity() for node in document.rootNode().childNodes()
-                                    for child in node.childNodes() if node.name().startswith("Perspective")]
+                                    for child in node.childNodes() if node.name().startswith("Gridz [")]
         result["printedKinds"] = [[child.type(), child.locked()] for node in document.rootNode().childNodes()
-                                  for child in node.childNodes() if node.name().startswith("Perspective")]
+                                  for child in node.childNodes() if node.name().startswith("Gridz [")]
         engine.call("deleteGrid")
         result["afterDelete"] = engine.native.hasPath("Gridz")
         result["afterDeleteLayers"] = layer_tree(document)

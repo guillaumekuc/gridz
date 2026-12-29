@@ -89,7 +89,7 @@ function createNative(document, recorded, session) {
     selectTool(toolId) {
       session.tool = toolId;
     },
-    printGrid() {},
+    printGrid: (name, layerLabel, groupName) => session.prints.push({ layerLabel, groupName }),
     groupNames: () => JSON.stringify(groupsIn(document.layers, []).map((group) => group.name)),
     renameGroup(index, newName) {
       groupsIn(document.layers, [])[index].name = newName;
@@ -101,7 +101,7 @@ function createKritaStub(canvasSize) {
   const recorded = { paths: [], events: [] };
   // written: each path's point lists as the adapter sent them (Bézier
   // points keep their six values).
-  const session = { paths: new Map(), written: new Map(), tool: 'KritaShape/KisToolBrush' };
+  const session = { prints: [], paths: new Map(), written: new Map(), tool: 'KritaShape/KisToolBrush' };
   const activeDocument = {
     id: 1,
     width: canvasSize.width,
@@ -114,6 +114,7 @@ function createKritaStub(canvasSize) {
     recorded,
     app: { activeDocument },
     kritaNative: createNative(activeDocument, recorded, session),
+    prints: session.prints,
     written: (name) => session.written.get(name),
   };
 }
