@@ -41,7 +41,9 @@ STYLES = {
     "guides": 'fill="none" stroke="#ff7a1a" stroke-width="2"',
     "grab": 'fill="none" stroke="#ff3b30" stroke-width="2"',
 }
-USED_NUMBER = re.compile(r"Gridz (\d+) ")
+PRINTED_NAME = "Grid"
+# "Gridz N ...": the printed layers of earlier versions.
+USED_NUMBER = re.compile(r"(?:Grid #|Gridz )(\d+) ")
 MAX_PRINTED_LAYERS = 10000
 EDIT_SHAPES_TOOL = "PathTool"
 PAINTED_PATHS = (GRID_NAME, PREVIEW_NAME)
@@ -578,14 +580,14 @@ class KritaNative(QObject):
     @pyqtSlot(str, str, str)
     def printGrid(self, grid_name, rotation_label, group_name):
         """The grid's pixels frozen: a faint locked copy of its paint layer,
-        "Gridz N [rx,ry,rz]", inside its camera's group (as UXP prints its
+        "Grid #N [rx, ry, rz]", inside its camera's group (as UXP prints its
         image layer)."""
         document = self.document()
         pixels = None if document is None else self.pixel_layer(grid_name)
         if pixels is None:
             return
         number = self.free_number(document)
-        name = GRID_NAME if number is None else "%s %d %s" % (GRID_NAME, number, rotation_label)
+        name = PRINTED_NAME if number is None else "%s #%d %s" % (PRINTED_NAME, number, rotation_label)
         printed = pixels.duplicate()
         printed.setName(name)
         printed.setVisible(True)

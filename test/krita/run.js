@@ -238,20 +238,20 @@ function checkMatchAndPrint(match) {
   assert.strictEqual(match.guides.length, 6, 'three guide pairs');
   assert.strictEqual(states, 'ok,ok,ok', message);
   assert.deepStrictEqual(camera.split(',').slice(0, 6).map(Number), [400, 600, 60, 60, 30, 15]);
-  const groups = match.layers.filter(([name, type]) => type === 'grouplayer' && name.startsWith('Perspective'));
-  assert.strictEqual(groups.length, 1, 'one Perspective group');
-  assert.deepStrictEqual(groups[0][2], ['Gridz 0 [60,30,15]', 'Gridz 1 [60,30,15]']);
+  const groups = match.layers.filter(([name, type]) => type === 'grouplayer' && name.startsWith('Gridz ['));
+  assert.strictEqual(groups.length, 1, 'one printed group');
+  assert.deepStrictEqual(groups[0][2], ['Grid #0 [60, 30, 15]', 'Grid #1 [60, 30, 15]']);
   // 30 %, as Krita stores it (0–255, rounded through its percent).
   assert.ok(match.printedOpacity.length === 2 &&
     match.printedOpacity.every((opacity) => Math.abs(opacity - 255 * 0.3) <= 1.5), `opacity ${match.printedOpacity}`);
-  assert.deepStrictEqual(names(match.layers), ['Background', 'Perspective [0, 0, 60, v]', 'Gridz'],
+  assert.deepStrictEqual(names(match.layers), ['Background', 'Gridz [0, 0, 60, v, 0]', 'Gridz'],
     'one live layer, on top, once Match is done');
   assert.strictEqual(match.layers[2][1], 'paintlayer');
   assertSameLists(match.guides, match.guidesKept, 'guides kept for next time');
   assert.ok(match.previewPainted, 'Match preview painted');
   assert.deepStrictEqual(match.printedKinds, [['paintlayer', true], ['paintlayer', true]], 'printed pixels, locked');
   assert.strictEqual(match.afterDelete, false);
-  assert.deepStrictEqual(names(match.afterDeleteLayers), ['Background', 'Perspective [0, 0, 60, v]'], 'Delete');
+  assert.deepStrictEqual(names(match.afterDeleteLayers), ['Background', 'Gridz [0, 0, 60, v, 0]'], 'Delete');
   console.log('krita: Persp. Match gives the grid back, Print numbers its layers in one group, Delete');
 }
 
@@ -269,7 +269,7 @@ function checkPanel(panel) {
   assert.deepStrictEqual(panel.afterGenerate, [true, true, true], 'Generate draws the grid, its buttons shown');
   assert.deepStrictEqual(panel.typed, ['11°', '30°'], '0.2 rad read as 11°');
   assert.deepStrictEqual(panel.readBack, [[400, 600, 90, 11, 30, 12, 'h', 1200, 800]], 'typed and rolled values drawn');
-  assert.deepStrictEqual(panel.printed, ['Background', 'Perspective [0, 0, 90, h]', 'Gridz']);
+  assert.deepStrictEqual(panel.printed, ['Background', 'Gridz [0, 0, 90, h, 0]', 'Gridz']);
   assert.deepStrictEqual(panel.shownAgain, [false, true], 'Print hides the grid, the button shows it again');
   assert.ok(panel.guides && panel.guidesShownAlone.join() === 'guides 3VP [Gridz]', 'guides shown alone');
   assert.deepStrictEqual(panel.vpStates, ['✓', '✓', '✓']);
@@ -295,7 +295,7 @@ function checkCurvedPanel(panel) {
   const values = panel.curvedReadBack[panel.curvedReadBack.length - 1];
   assert.ok(Math.abs(values[2] - 220) < 1e-6 && values[9] === 60, `curved read back ${JSON.stringify(values)}`);
   assert.deepStrictEqual(panel.curvedLayers, [true, true, 6], 'curved grid: pixels, handles and lens');
-  assert.deepStrictEqual(panel.closedLayers, ['Background', 'Perspective [0, 0, 74, h]', 'Gridz'], 'tab closed: no guides layer');
+  assert.deepStrictEqual(panel.closedLayers, ['Background', 'Gridz [0, 0, 74, h, 0]', 'Gridz'], 'tab closed: no guides layer');
   assert.ok(panel.reopenedGuides, 'tab opened again: the guides back');
   assert.ok(panel.curvedNote.startsWith('Curved grid:'), `Match note: ${panel.curvedNote}`);
   assert.deepStrictEqual(panel.afterCancel, ['220°', '60 %'], 'Cancel keeps the curved grid');

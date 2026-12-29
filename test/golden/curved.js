@@ -7,6 +7,7 @@
 // straight.
 const assert = require('assert');
 const hostCalls = require('./hostCalls.js');
+const userPaths = require('./userPaths.js');
 const { createUxpHost, createKritaHost } = require('./hosts.js');
 
 const CANVAS = { width: 1600, height: 1200 };
@@ -108,6 +109,30 @@ async function checkKritaMatch() {
   assert.ok(host.written('Gridz').slice(HANDLE_COUNT).every((points) => points.length > 1), 'no lens after Match');
 }
 
+// Print names its group with the panel's field of view and curvature (0 on a
+// straight grid); after a crop the group's name says what the panel shows. A
+// group printed by an earlier version keeps its form of name.
+async function checkKritaPrintedNames() {
+  const host = createKritaHost(CANVAS);
+  await drawAndRead(host, varsOf(90, 0));
+  await host.run('Gridz.printGrid();');
+  await drawAndRead(host, varsOf(220, 60));
+  await host.run('Gridz.printGrid();');
+  assert.deepStrictEqual(host.prints, [
+    { layerLabel: '[20, 35, 10]', groupName: 'Gridz [0, 0, 90, h, 0]' },
+    { layerLabel: '[20, 35, 10]', groupName: 'Gridz [0, 0, 220, h, 60]' },
+  ]);
+
+  const group = host.addGroup('Gridz [0, 0, 220, h, 60]');
+  const earlier = host.addGroup('Perspective [0, 0, 90, h]');
+  userPaths.cropDocument(host.app, { left: 200, top: 0, width: 1000, height: CANVAS.height });
+  const camera = (await host.run("Gridz.reframe('crop', 0)")).split(',').map(Number);
+  assert.ok(Math.round(camera[2]) < 220, 'narrower canvas, narrower field of view');
+  assert.strictEqual(group.name, `Gridz [20, 0, ${Math.round(camera[2])}, h, 60]`);
+  const straightFov = Math.round(2 * Math.atan(500 / (CANVAS.width / 2)) / DEGREE);
+  assert.strictEqual(earlier.name, `Perspective [20, 0, ${straightFov}, h]`);
+}
+
 async function main() {
   for (const name of Object.keys(LAYOUTS)) {
     console.log(`golden (${name} curved grid):`);
@@ -120,6 +145,8 @@ async function main() {
   console.log('golden: Krita Grab on a curved grid shows its handles');
   await checkKritaMatch();
   console.log('golden: Krita Persp. Match on a curved grid seeds at 0 % and comes out straight');
+  await checkKritaPrintedNames();
+  console.log('golden: Krita printed grids named with the curvature, names follow a crop');
 }
 
 main().catch((error) => {

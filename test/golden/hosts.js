@@ -103,6 +103,7 @@ function createKritaHost(canvas) {
     name: 'Krita',
     hasHistory: false,
     written: stub.written,
+    prints: stub.prints,
     app: stub.app,
     recorded: stub.recorded,
     run: async (code) => virtualMachine.runInContext(code, context),
