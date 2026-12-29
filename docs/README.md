@@ -6,7 +6,7 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 |---|---|
 | [01 · Camera and FoV](01-camera-and-fov.md) | canvas unit, radius R, FoV axis, focal length |
 | [02 · Vanishing points](02-vanishing-points.md) | rx, ry, rz → the four VPs; points at infinity; the station-point construction |
-| [03 · Rays and clipping](03-rays-and-clipping.md) | fans, parallel families, clipping to the canvas, the fixed VP set |
+| [03 · Rays and clipping](03-rays-and-clipping.md) | equal turns in space around each axis, the lines joining two VPs, clipping to the canvas, the fixed VP set |
 | [04 · Inverse problems](04-inverse-problems.md) | Grab, perspective match, reading a grid back from its path; Gridz camera vs a real camera |
 | [05 · Curvilinear perspective](05-curvilinear-perspective.md) | beyond Gridz today: the view sphere, r = R·g(θ) from straight (k = 1) to stereographic (½) and fisheye (0), five/six VPs, compass rules, porting notes |
 | [06 · Drag grab](06-grab-drag.md) | mouse delta → rx, ry: the horizon frame, turntable (the panel's), exact follow, arcball |
@@ -50,7 +50,7 @@ How the numbers in the panel become a perspective grid, and back. Written from t
 Fixed in the plugin and in `gridz-math.js` (details in each doc):
 
 - **Focal length** now uses the film-frame side of the FoV axis (36 mm `h`, 24 mm `v`, 43.27 mm `k`); it always used the diagonal. → [01](01-camera-and-fov.md#focal-length)
-- **A VP inside the canvas** drew every line twice (fan over 360°); now 180°. → [03](03-rays-and-clipping.md#fan-from-a-finite-vp)
+- **A VP inside the canvas** drew every line twice (fan over 360°); now 180°. → [03](03-rays-and-clipping.md#ray-count)
 - **Points at infinity** were found by exact float equality on radians, so near-90° angles after a Grab gave a huge finite VP; now a 0.01° tolerance. Grab also rounds the panel degrees for every VP. → [02](02-vanishing-points.md#points-at-infinity)
 - **rx ± 180° jump** after a Grab: the new angle now stays the one closest to the previous value. → [04](04-inverse-problems.md#grab)
 

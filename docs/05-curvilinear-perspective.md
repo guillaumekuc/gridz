@@ -93,7 +93,7 @@ He drew by eye, and to our knowledge left no construction to match. What the pag
 
 Done in the UXP plugin (2026-12-03, `feature/uxp-curvature`): `core/curves.js`, `com.guillaumekuc.gridz-uxp/host/curvedGrid.js`, the Curvature field; details in its `MIGRATION_NOTES.md`. CEP stays straight. Gridz already uses the real camera ([07](07-camera-model.md)), so the horizon moves off f with rx as here. What changed, as first planned:
 
-- **Rays become sampled curves.** One family = a pencil of planes around the axis a, each giving the half great circle cos t·a + sin t·m (t from 0 to 180°), flattened with g. `family()` spaces the planes at equal angles around a; Gridz today spaces rays at equal angles on the page around the VP. Both are fans, only the spacing differs.
+- **Rays become sampled curves.** One family = a pencil of planes around the axis a, each giving the half great circle cos t·a + sin t·m (t from 0 to 180°), flattened with g. The planes are the straight grid's ([03](03-rays-and-clipping.md#spacing-equal-turns-in-space)): equal angles around a, counted from the plane through a second axis, so the lines joining two VPs are always drawn. (`family()` on the interactive page spaces them the same way, from an arbitrary start.)
 - **Photoshop paths**: stereographic lines are exact circles, so 4 Bézier arcs each (or ellipse subpaths); other k need a Bézier fit of the samples (a few per half circle).
 - **Clipping**: break the curve where kθ reaches 90° (k > ½) or at the sphere's edge (θ = 180°), then clip to the canvas as today.
 - **Grab inverts g**: page distance r → θ = atan(k·r/R)/k (`unproject()`), φ from the angle around f, then rx, ry from the direction as in 04. Perspective match does not carry over (lines are no longer straight).
