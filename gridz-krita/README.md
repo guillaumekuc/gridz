@@ -14,7 +14,7 @@ Shortcuts: Settings > Configure Krita > Keyboard Shortcuts, search "Gridz" (Show
 
 ## Use
 
-- **Settings**, laid out and worded like the UXP panel: center of vision (centered %, or type `px`), field of vision or focal length (35 mm equivalent) and its axis (W/H/D), curvature, rotations X/Y/Z, subdivisions. Drag a field sideways to scrub, double-click a label to reset it (a group label resets its rows), lock a row. Generate draws the grid.
+- **Settings**, laid out and worded like the UXP panel: center of vision (centered %, or type `px`), field of vision or focal length (35 mm equivalent) and its axis (W/H/D), curvature, rotations X/Y/Z, subdivisions. Drag a field sideways to scrub, click it to type, double-click a label to reset it (a group label resets its rows), lock a row. Generate draws the grid.
 - **Curvature** 0–100 %: 0 % straight lines, 50 % circles (stereographic), 100 % fisheye. From 50 % the field of vision goes past 180° (up to 359°); the focal length keeps the same focal distance.
 - **Drag grab**: press the hand and drag (sideways turns Y, up and down X); drag around the ring to roll (Z). Shift: finer.
 - Icons as in the Photoshop panel: the button beside FoV picks the axis (width, height, diagonal), a padlock per row. **Print** (printer) copies the grid to a faint layer `Gridz N [rx,ry,rz]` in a `Perspective [cvx, cvy, fov, axis]` group. **Hide/Show**, **Delete**.
@@ -30,7 +30,7 @@ gridz-krita/
     __init__.py      registers the plugin (plugin.py)
     plugin.py        docker factory, the two actions
     panel.py         the docker (js/model.js and index.html of the panel, in Qt)
-    widgets.py       scrub fields, Drag grab ring
+    widgets.py       scrub fields (grouped ones touch), Drag grab ring
     icons.py         the UXP panel's SVG icons (icons.json, built) in the theme's colour
     engine.py        QJSEngine running host.js; call(name, *args) -> (answer, events)
     native.py        Krita's side, `kritaNative` in JS: paths as layers, px <-> pt, Print

@@ -202,10 +202,17 @@ function checkMatchAndPrint(match) {
   console.log('krita: Persp. Match gives the grid back, Print numbers its layers in one group, Delete');
 }
 
+// Qt::CursorShape: SizeHorCursor, IBeamCursor, ArrowCursor.
+const CURSOR = { drag: 6, type: 4, locked: 0 };
+
 // The docker driven like a user (live.py run_panel), on the match scenario's
 // 800 x 1200 canvas.
 function checkPanel(panel) {
   assert.deepStrictEqual(panel.defaults, ['0 %', '0 %', '90°', '12 mm', '0°', '64']);
+  assert.deepStrictEqual(panel.fields.gaps, [0, 0, 0, 0], 'grouped fields touch');
+  assert.strictEqual(panel.fields.scrubbed, '15°', 'dragged 15 px');
+  const { drag, type, locked } = CURSOR;
+  assert.deepStrictEqual(panel.fields.cursors, [drag, drag, drag, type, drag, locked], 'cursor: drag until typing');
   assert.deepStrictEqual(panel.afterGenerate, [true, true, true], 'Generate draws the grid, its buttons shown');
   assert.deepStrictEqual(panel.typed, ['11°', '30°'], '0.2 rad read as 11°');
   assert.deepStrictEqual(panel.readBack, [[400, 600, 90, 11, 30, 12, 'h', 1200, 800]], 'typed and rolled values drawn');
