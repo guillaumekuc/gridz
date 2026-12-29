@@ -177,9 +177,3 @@ def read_svg_path(svg, pixels_per_point_x, pixels_per_point_y, matrix=None):
                            handle[0] * pixels_per_point_x, handle[1] * pixels_per_point_y])
         lists.append(points)
     return lists
-
-
-def frame_of(matrix):
-    """The turn (degrees, clockwise on screen) and scale of a transform."""
-    a, b = matrix[0], matrix[1]
-    return math.degrees(math.atan2(b, a)), math.hypot(a, b)

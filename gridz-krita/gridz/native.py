@@ -1,30 +1,38 @@
 """Krita's side of the Gridz host: the `kritaNative` object the adapter
 (src/krita.js, in host.js) calls from the QJSEngine, with JSON in and out.
 
-Each Gridz path is a vector layer of its own, named like the Photoshop path
-and holding one path shape, inside a group layer "Gridz" (made on first
-draw, on top). A path is replaced by replacing its layer: Krita crashes
-removing a shape once the image was cropped, never a layer. Coordinates
-cross in pixels; Krita keeps points (1/72 in), so they are scaled by the
-document's resolution here and the document itself is never resized.
+The live grid is one locked paint layer, "Gridz", on top of the stack, its
+rays painted with QPainter (Krita takes seconds to rasterize hundreds of
+vector rays on a large canvas). Its values (the four handles, a curved grid's
+lens) are a document annotation: saved in the .kra, not shown in the layer
+list. It also holds what tells a crop, resize or rotation since (frame.py).
 
-The grid's rays and the Persp. Match preview are pixels instead: a locked
-paint layer "<path> grid" under the path's layer, painted with QPainter
-(Krita takes seconds to rasterize hundreds of vector rays on a large canvas).
-The grid's vector layer keeps only its four handles (read back, followed
-through crops and rotations, dragged by Grab); the preview has no vector
-layer. Show, hide, remove and Print act on both.
+Persp. Match and Grab need vector layers while the user drags them (Edit
+Shapes): one per path, named like the Photoshop path and holding one path
+shape. Outside of the Persp. Match tab the guides are an annotation too. A path
+is replaced by replacing its layer: Krita crashes removing a shape once the
+image was cropped, never a layer. Coordinates cross in pixels; Krita keeps
+points (1/72 in), so they are scaled by the document's resolution here and
+the document itself is never resized.
+
+Files of the first version hold a "Gridz" group: a vector layer "Gridz" (the
+handles), its pixels in "Gridz grid", the guides. Read as they are; the next
+redraw replaces the group.
 """
 import json
 import re
 
-from PyQt5.QtCore import QObject, pyqtSlot
+from PyQt5.QtCore import QByteArray, QObject, QUuid, pyqtSlot
 from PyQt5.QtWidgets import QToolButton
 
-from . import paths, raster
+from . import frame, paths, raster
 
-GROUP_NAME = "Gridz"
 GRID_NAME = "Gridz"
+PREVIEW_NAME = "preview [Gridz]"
+LEGACY_GROUP_NAME = "Gridz"
+LEGACY_PIXEL_SUFFIX = " grid"
+GRID_ANNOTATION = "gridz/grid"
+GUIDES_ANNOTATION = "gridz/guides"
 PRINT_OPACITY = round(255 * 0.30)
 # Shown paths: the grid thin, the paths the user drags with Edit Shapes
 # (guides, grab handles) bolder, the preview like the grid.
@@ -36,11 +44,8 @@ STYLES = {
 USED_NUMBER = re.compile(r"Gridz (\d+) ")
 MAX_PRINTED_LAYERS = 10000
 EDIT_SHAPES_TOOL = "PathTool"
-PIXEL_SUFFIX = " grid"
-# Paths drawn as pixels: how many of their first sub paths stay vector, the
-# rest painted. None: the leading one-node sub paths (the grid's handles,
-# then a curved grid's lens; its rays have two nodes or more).
-PAINTED_PATHS = {GRID_NAME: None, "preview [Gridz]": 0}
+PAINTED_PATHS = (GRID_NAME, PREVIEW_NAME)
+VECTOR_PATH = re.compile(r"(guides \dVP|grab|[ltrb]VP) \[Gridz\]")
 PIXEL_COLOR_SPACE = ("RGBA", "U8", "sRGB-elle-V2-srgbtrc.icc")
 
 
@@ -68,6 +73,11 @@ def walk(node):
     for child in node.childNodes():
         yield child
         yield from walk(child)
+
+
+def exact_lists(point_lists):
+    """Every point as [x, y, handleX, handleY]."""
+    return [[point if len(point) > 2 else point + point for point in points] for points in point_lists]
 
 
 def add_on_top(parent, node):
@@ -105,22 +115,41 @@ class KritaNative(QObject):
     def pixels_per_point(self, document):
         return document.xRes() / 72.0, document.yRes() / 72.0
 
-    def group(self, document, is_made=False):
-        for node in document.rootNode().childNodes():
-            if node.type() == "grouplayer" and node.name() == GROUP_NAME:
-                return node
-        if not is_made:
-            return None
-        group = document.createGroupLayer(GROUP_NAME)
-        add_on_top(document.rootNode(), group)
-        return group
+    @staticmethod
+    def read_annotation(document, kind):
+        text = bytes(document.annotation(kind))
+        return json.loads(text.decode("utf-8")) if text else None
 
-    def path_layers(self):
-        document = self.document()
-        group = document and self.group(document)
+    @staticmethod
+    def write_annotation(document, kind, description, value):
+        document.setAnnotation(kind, description, QByteArray(json.dumps(value).encode("utf-8")))
+
+    @staticmethod
+    def legacy_group(document):
+        for node in document.rootNode().childNodes():
+            if node.type() == "grouplayer" and node.name() == LEGACY_GROUP_NAME:
+                return node
+        return None
+
+    def legacy_layers(self, document):
+        """Gridz's own layers in the group of the first version."""
+        group = self.legacy_group(document)
         if group is None:
             return []
-        return [node for node in group.childNodes() if node.type() == "vectorlayer"]
+        painted = [name + LEGACY_PIXEL_SUFFIX for name in PAINTED_PATHS]
+        return [node for node in group.childNodes() if
+                (node.type() == "paintlayer" and node.name() in painted) or
+                (node.type() == "vectorlayer" and (
+                    node.name() == GRID_NAME or VECTOR_PATH.fullmatch(node.name())))]
+
+    def path_layers(self):
+        """The vector layers holding a path."""
+        document = self.document()
+        if document is None:
+            return []
+        return [node for node in document.rootNode().childNodes()
+                if node.type() == "vectorlayer" and VECTOR_PATH.fullmatch(node.name())] + [
+                    node for node in self.legacy_layers(document) if node.type() == "vectorlayer"]
 
     def path_layer(self, name):
         for layer in self.path_layers():
@@ -128,31 +157,57 @@ class KritaNative(QObject):
                 return layer
         return None
 
-    def pixel_layer(self, name):
+    def pixel_layers(self):
+        """{path name: its paint layer}, those to be repainted left out. The
+        grid's is the one its annotation names, wherever the user put it."""
         document = self.document()
-        group = document and self.group(document)
-        if group is None:
-            return None
-        if name in self.spare_pixels:
-            return None
-        for node in group.childNodes():
-            if node.type() == "paintlayer" and node.name() == name + PIXEL_SUFFIX:
-                return node
-        return None
+        if document is None:
+            return {}
+        layers = {node.name()[:-len(LEGACY_PIXEL_SUFFIX)]: node
+                  for node in self.legacy_layers(document) if node.type() == "paintlayer"}
+        layers.update({node.name(): node for node in document.rootNode().childNodes()
+                       if node.type() == "paintlayer" and node.name() in PAINTED_PATHS})
+        record = self.read_annotation(document, GRID_ANNOTATION)
+        if record is not None:
+            layer = document.nodeByUniqueID(QUuid(record["layer"]))
+            if layer is not None:
+                layers[GRID_NAME] = layer
+        return {name: layer for name, layer in layers.items() if name not in self.spare_pixels}
 
-    def paint_pixels(self, document, group, name, point_lists, layer=None):
+    def pixel_layer(self, name):
+        return self.pixel_layers().get(name)
+
+    def grid_record(self, document):
+        """The grid's annotation, or None: no grid, its layer deleted by the
+        user, or a file of the first version."""
+        record = self.read_annotation(document, GRID_ANNOTATION)
+        layer = self.spare_pixels.get(GRID_NAME) or self.pixel_layer(GRID_NAME)
+        return None if record is None or layer is None else record
+
+    def movement(self, document):
+        """What moved the grid since it was drawn (frame.movement), or None."""
+        record = self.grid_record(document)
+        if record is None:
+            return None
+        layer = self.spare_pixels.get(GRID_NAME) or self.pixel_layer(GRID_NAME)
+        size, position = (document.width(), document.height()), layer.position()
+        return frame.movement(record["canvas"], size, (position.x(), position.y()), record["marks"],
+                              lambda: bytes(layer.pixelData(0, 0, *size))[3::4])
+
+    def paint_pixels(self, document, name, point_lists, layer=None):
         """point_lists painted into layer, or into a new locked paint layer
-        "<name> grid" on top of the group."""
+        on top of the stack. The layer and its pixel bytes."""
         if layer is None:
-            layer = document.createNode(name + PIXEL_SUFFIX, "paintlayer")
+            layer = document.createNode(name, "paintlayer")
             if (layer.colorModel(), layer.colorDepth()) != PIXEL_COLOR_SPACE[:2]:
                 layer.setColorSpace(*PIXEL_COLOR_SPACE)
-            add_on_top(group, layer)
+            add_on_top(document.rootNode(), layer)
         width, height = document.width(), document.height()
-        layer.setPixelData(raster.paint(point_lists, width, height), 0, 0, width, height)
+        pixels = raster.paint(point_lists, width, height)
+        layer.setPixelData(pixels, 0, 0, width, height)
         layer.setLocked(True)
         self.painted_sizes[layer.uniqueId().toString()] = (width, height)
-        return layer
+        return layer, pixels
 
     def shape(self, name):
         layer = self.path_layer(name)
@@ -179,13 +234,31 @@ class KritaNative(QObject):
 
     @pyqtSlot(str, result=bool)
     def hasPath(self, name):
-        return self.shape(name) is not None or self.pixel_layer(name) is not None
+        document = self.document()
+        if document is None:
+            return False
+        if name == GRID_NAME:
+            return name not in self.spare_pixels and (
+                self.grid_record(document) is not None or self.shape(name) is not None)
+        return (self.shape(name) is not None or self.pixel_layer(name) is not None or
+                self.stored_guides(document, name) is not None)
 
     @pyqtSlot(str, result=str)
     def readPath(self, name):
+        document = self.document()
+        if document is None or name in self.spare_pixels:
+            return ""
+        record = self.grid_record(document) if name == GRID_NAME else None
+        if record is not None:
+            moved = self.movement(document)
+            return json.dumps(record["points"] if moved is None else
+                              frame.moved_lists(moved[2], record["points"]))
         layer = self.path_layer(name)
         shape = self.shape(name)
         if shape is None:
+            stored = self.stored_guides(document, name)
+            if stored is not None:
+                return json.dumps(stored)
             pixels = self.pixel_layer(name)
             kept = pixels and self.written.get(pixels.uniqueId().toString())
             return json.dumps(kept[1]) if kept else ""
@@ -193,130 +266,228 @@ class KritaNative(QObject):
         kept = self.written.get(layer.uniqueId().toString())
         if kept is not None and kept[0] == svg and kept[2] == matrix:
             return json.dumps(kept[1])
-        scale_x, scale_y = self.pixels_per_point(self.document())
+        scale_x, scale_y = self.pixels_per_point(document)
         return json.dumps(paths.read_svg_path(svg, scale_x, scale_y, matrix))
 
     @pyqtSlot(str, str)
     def writePath(self, name, point_lists_json):
-        """A new layer named name holding the path, replacing any other, shown
-        alone (as a new Photoshop path is the one shown). A painted path's
-        pixels are repainted in place while the canvas keeps its size (adding
-        and removing layers is most of a redraw's time)."""
+        """The path drawn, replacing any other of that name, shown alone (as a
+        new Photoshop path is the one shown)."""
         document = self.document()
         if document is None:
             return
         point_lists = json.loads(point_lists_json)
-        group = self.group(document, is_made=True)
-        exact = [[point if len(point) > 2 else point + point for point in points]
-                 for points in point_lists]
-        kept_vector = PAINTED_PATHS.get(name, len(point_lists))
-        if kept_vector is None:
-            kept_vector = next((index for index, points in enumerate(point_lists) if len(points) != 1),
-                               len(point_lists))
-        size = (document.width(), document.height())
-        pixels = self.spare_pixels.pop(name, None) or self.pixel_layer(name)
-        if pixels is not None and (kept_vector == len(point_lists) or
-                                   self.painted_sizes.get(pixels.uniqueId().toString()) != size):
-            self.remove_node(document, pixels)
-            pixels = None
-        self.remove_layers(name, pixels)
-        if kept_vector < len(point_lists):
-            pixels = self.paint_pixels(document, group, name, point_lists[kept_vector:], pixels)
-            if kept_vector == 0:
-                self.written[pixels.uniqueId().toString()] = (None, exact, None)
-        if kept_vector:
-            layer = document.createVectorLayer(name)
-            add_on_top(group, layer)
-            added = layer.addShapesFromSvg(paths.svg_document(
-                name, point_lists[:kept_vector], size[0], size[1], style_for(name)))
-            if added:
-                self.written[layer.uniqueId().toString()] = (
-                    added[0].toSvg(), exact, absolute_matrix(added[0]))
+        if name in PAINTED_PATHS:
+            self.write_painted(document, name, point_lists)
+        else:
+            self.write_vector(document, name, point_lists)
         self.show_only(name)
         document.refreshProjection()
+
+    def write_painted(self, document, name, point_lists):
+        """Repainted in place while the canvas keeps its size (adding and
+        removing layers is most of a redraw's time), else in a new layer, so
+        a layer is always painted at position 0, 0."""
+        if name == GRID_NAME:
+            self.carry_guides(document)
+        size = (document.width(), document.height())
+        pixels = self.spare_pixels.pop(name, None) or self.pixel_layer(name)
+        if pixels is not None and (self.painted_sizes.get(pixels.uniqueId().toString()) != size or
+                                   (pixels.position().x(), pixels.position().y()) != (0, 0)):
+            self.remove_nodes(document, [pixels])
+            pixels = None
+        # The grid's leading one-node sub paths are its values (the handles,
+        # then a curved grid's lens); its rays have two nodes or more.
+        value_count = 0
+        if name == GRID_NAME:
+            value_count = next((index for index, points in enumerate(point_lists) if len(points) != 1),
+                               len(point_lists))
+        pixels, painted = self.paint_pixels(document, name, point_lists[value_count:], pixels)
+        if name != GRID_NAME:
+            self.written[pixels.uniqueId().toString()] = (None, exact_lists(point_lists), None)
+            return
+        self.write_annotation(document, GRID_ANNOTATION, "Gridz live grid", {
+            "layer": pixels.uniqueId().toString(), "points": exact_lists(point_lists[:value_count]),
+            "canvas": size, "marks": frame.marks_on(point_lists[value_count:], size,
+                                                    lambda x, y: painted[4 * (y * size[0] + x) + 3])})
+        self.remove_legacy(document)
+
+    def write_vector(self, document, name, point_lists):
+        old, active = self.path_layer(name), document.activeNode()
+        is_active = old is not None and active is not None and active.uniqueId() == old.uniqueId()
+        layer = document.createVectorLayer(name)
+        add_on_top(document.rootNode(), layer)
+        added = layer.addShapesFromSvg(paths.svg_document(
+            name, point_lists, document.width(), document.height(), style_for(name)))
+        if added:
+            self.written[layer.uniqueId().toString()] = (
+                added[0].toSvg(), exact_lists(point_lists), absolute_matrix(added[0]))
+        if is_active:
+            # Edited right now: Edit Shapes goes on with the new one.
+            document.setActiveNode(layer)
+        if old is not None:
+            self.remove_nodes(document, [old])
+        self.forget_guides(document, name)
 
     @pyqtSlot(str)
     def removePath(self, name):
         """The path's layers removed; its paint layer only hidden until the
         host call ends (finish_call), so a redraw (remove, then write)
         repaints it in place."""
+        document = self.document()
+        if document is None:
+            return
         pixels = self.pixel_layer(name)
-        if pixels is not None and name not in self.spare_pixels:
+        if pixels is not None:
             self.written.pop(pixels.uniqueId().toString(), None)
             pixels.setVisible(False)
             self.spare_pixels[name] = pixels
-            self.remove_layers(name, pixels)
-            return
-        self.remove_layers(name)
+        layer = self.path_layer(name)
+        if layer is not None:
+            self.remove_nodes(document, [layer])
+        self.forget_guides(document, name)
 
     def finish_call(self):
         """End of a host call: paint layers of removed paths not drawn again go."""
         spare, self.spare_pixels = self.spare_pixels, {}
-        document = self.document()
-        for layer in spare.values():
-            self.remove_node(document, layer)
-
-    def remove_node(self, document, layer):
-        layer_id = layer.uniqueId()
-        self.painted_sizes.pop(layer_id.toString(), None)
-        self.written.pop(layer_id.toString(), None)
-        active = document.activeNode()
-        if active is not None and active.uniqueId() == layer_id:
-            document.setActiveNode(self.group(document))
-        layer.remove()
-
-    def remove_layers(self, name, kept_pixels=None):
-        """The path's layers removed, but kept_pixels (its paint layer, to be
-        repainted). The active layer, if one of them, goes to the group."""
-        document = self.document()
-        layers = [self.path_layer(name)]
-        if kept_pixels is None:
-            layers.append(self.pixel_layer(name))
-        layers = [layer for layer in layers if layer is not None]
-        if not layers:
+        if not spare:
             return
+        document = self.document()
+        self.remove_nodes(document, list(spare.values()))
+        if GRID_NAME in spare:
+            document.removeAnnotation(GRID_ANNOTATION)
+            self.remove_legacy(document)
+
+    def remove_nodes(self, document, layers):
+        """Layers removed; the active one, if among them, gives way to the
+        user's."""
         ids = [layer.uniqueId() for layer in layers]
         for layer_id in ids:
-            self.written.pop(layer_id.toString(), None)
             self.painted_sizes.pop(layer_id.toString(), None)
-        if self.node_before_edit is None:
-            active = document.activeNode()
-            if active is not None and active.uniqueId() in ids:
-                document.setActiveNode(self.group(document))
+            self.written.pop(layer_id.toString(), None)
+        active = document.activeNode()
+        if active is not None and active.uniqueId() in ids:
+            others = self.user_layers(document)
+            target = self.node_before_edit or (others[-1] if others else None)
+            if target is not None:
+                document.setActiveNode(target)
         for layer in layers:
             layer.remove()
 
-    def pixel_layers(self):
-        document = self.document()
-        group = document and self.group(document)
+    def user_layers(self, document):
+        """The layers at the root but Gridz's live ones."""
+        own = [layer.uniqueId() for layer in [
+            *self.path_layers(), *self.pixel_layers().values(), *self.spare_pixels.values()]]
+        group = self.legacy_group(document)
+        if group is not None:
+            own.append(group.uniqueId())
+        return [node for node in document.rootNode().childNodes() if node.uniqueId() not in own]
+
+    def remove_legacy(self, document):
+        """The first version's group removed (kept with only the user's
+        layers, if some were put in it), its guides stored."""
+        group = self.legacy_group(document)
         if group is None:
-            return []
-        spare = [layer.uniqueId() for layer in self.spare_pixels.values()]
-        return [node for node in group.childNodes()
-                if node.type() == "paintlayer" and node.name().endswith(PIXEL_SUFFIX) and
-                node.uniqueId() not in spare]
+            return
+        for layer in self.legacy_layers(document):
+            if layer.name().startswith("guides"):
+                self.store_guides(document, layer.name())
+        self.remove_nodes(document, self.legacy_layers(document))
+        if not group.childNodes():
+            self.remove_nodes(document, [group])
+
+    # The guides while Persp. Match is closed
+
+    def store_guides(self, document, name):
+        """The guides' layer replaced by an annotation."""
+        points = self.readPath(name)
+        layer = self.path_layer(name)
+        if layer is None or not points:
+            return
+        self.write_guides(document, name, json.loads(points))
+        self.remove_nodes(document, [layer])
+
+    def write_guides(self, document, name, points):
+        self.write_annotation(document, GUIDES_ANNOTATION, "Gridz Persp. Match guides", {
+            "name": name, "points": points, "canvas": (document.width(), document.height())})
+
+    def stored_guides(self, document, name):
+        """Their point lists, or None: none of that name, or the canvas
+        changed with no grid to tell how."""
+        stored = self.read_annotation(document, GUIDES_ANNOTATION) if name.startswith("guides") else None
+        if stored is None or stored["name"] != name:
+            return None
+        if stored["canvas"] == [document.width(), document.height()]:
+            return stored["points"]
+        record, moved = self.grid_record(document), self.movement(document)
+        if moved is None or record["canvas"] != stored["canvas"]:
+            return None
+        return frame.moved_lists(moved[2], stored["points"])
+
+    def carry_guides(self, document):
+        """Before the grid is redrawn on a changed canvas: the stored guides
+        moved with it (the redraw forgets what changed)."""
+        stored = self.read_annotation(document, GUIDES_ANNOTATION)
+        if stored is None or stored["canvas"] == [document.width(), document.height()]:
+            return
+        points = self.stored_guides(document, stored["name"])
+        if points is None:
+            document.removeAnnotation(GUIDES_ANNOTATION)
+        else:
+            self.write_guides(document, stored["name"], points)
+
+    def forget_guides(self, document, name):
+        stored = self.read_annotation(document, GUIDES_ANNOTATION) if name.startswith("guides") else None
+        if stored is not None and stored["name"] == name:
+            document.removeAnnotation(GUIDES_ANNOTATION)
+
+    def stow_match(self):
+        """Persp. Match is closed: no layer of it is left (one saved, or left
+        by a document switch, while the tab was open)."""
+        document = self.document()
+        if document is None:
+            return
+        for node in document.rootNode().childNodes():
+            if node.type() == "vectorlayer" and node.name().startswith("guides") and (
+                    VECTOR_PATH.fullmatch(node.name())):
+                self.store_guides(document, node.name())
+        preview = self.pixel_layer(PREVIEW_NAME)
+        if preview is not None:
+            self.remove_nodes(document, [preview])
 
     def show_only(self, name):
         for layer in self.path_layers():
             layer.setVisible(layer.name() == name)
-        for layer in self.pixel_layers():
-            layer.setVisible(layer.name() == name + PIXEL_SUFFIX)
+        for path_name, layer in self.pixel_layers().items():
+            layer.setVisible(path_name == name)
         self.shown_path = name
 
     @pyqtSlot(str, bool)
     def showPath(self, name, is_shown):
         """Shown: the one Gridz path shown (Photoshop shows the selected path
-        only). Hidden: that path alone."""
+        only). Hidden: that path alone; the guides and the preview leave the
+        layer list, the guides stored for next time."""
+        document = self.document()
+        if document is None:
+            return
+        if is_shown:
+            stored = self.stored_guides(document, name) if self.path_layer(name) is None else None
+            if stored is not None:
+                self.write_vector(document, name, stored)
         layers = [layer for layer in (self.path_layer(name), self.pixel_layer(name))
                   if layer is not None]
         if not layers:
             return
-        if not is_shown:
+        if is_shown:
+            self.show_only(name)
+        elif name.startswith("guides"):
+            self.store_guides(document, name)
+        elif name == PREVIEW_NAME:
+            self.remove_nodes(document, layers)
+        else:
             for layer in layers:
                 layer.setVisible(False)
-        else:
-            self.show_only(name)
-        self.document().refreshProjection()
+        document.refreshProjection()
 
     @pyqtSlot(str, str)
     def dispatch(self, event_type, data_json):
@@ -367,8 +538,8 @@ class KritaNative(QObject):
     # Printed grids and their groups
 
     def group_layers(self, document):
-        """Every group layer but Gridz's own."""
-        gridz = self.group(document)
+        """Every group layer but the first version's."""
+        gridz = self.legacy_group(document)
         return [node for node in walk(document.rootNode()) if node.type() == "grouplayer" and (
             gridz is None or node.uniqueId() != gridz.uniqueId())]
 
@@ -399,12 +570,9 @@ class KritaNative(QObject):
             if group.name() == group_name:
                 return group
         group = document.createGroupLayer(group_name)
-        root = document.rootNode()
-        gridz = self.group(document)
-        # Under the Gridz group, so the live grid stays on top.
-        below = [child for child in root.childNodes()
-                 if gridz is None or child.uniqueId() != gridz.uniqueId()]
-        root.addChildNode(group, below[-1] if below else None)
+        # Under the live grid, so it stays on top.
+        below = self.user_layers(document)
+        document.rootNode().addChildNode(group, below[-1] if below else None)
         return group
 
     @pyqtSlot(str, str, str)
@@ -429,31 +597,14 @@ class KritaNative(QObject):
 
     # Frame (polled by the docker)
 
-    def grid_frame(self):
-        """(turn in degrees, scale) of the grid shape's transform, or None."""
-        shape = self.shape(GRID_NAME)
-        return None if shape is None else paths.frame_of(absolute_matrix(shape))
-
-    def drawn_frame(self):
-        layer = self.path_layer(GRID_NAME)
-        kept = None if layer is None else self.written.get(layer.uniqueId().toString())
-        return None if kept is None else paths.frame_of(kept[2])
-
     def frame_change(self, old_canvas):
         """What changed the frame since the grid was drawn, as reframe's
-        (kind, angle): a turn of the grid's transform is an image rotation
-        (clockwise degrees), a new scale an image resize, else a crop or a
-        canvas resize (Krita moved the shapes with the image). None: no grid
-        drawn by this session, or the same canvas."""
+        (kind, clockwise angle). None: no grid (or one of the first version,
+        not redrawn yet), or the same canvas."""
         document = self.document()
-        drawn, now = self.drawn_frame(), self.grid_frame()
-        if document is None or drawn is None or now is None:
+        if document is None or self.grid_record(document) is None:
             return None
         if (document.width(), document.height()) == (old_canvas["width"], old_canvas["height"]):
             return None
-        turn = (now[0] - drawn[0] + 180.0) % 360.0 - 180.0
-        if abs(turn) > 0.01:
-            return "rotate", round(turn, 6)
-        if drawn[1] and abs(now[1] / drawn[1] - 1.0) > 1e-6:
-            return "imageSize", 0
-        return "crop", 0
+        moved = self.movement(document)
+        return ("crop", 0) if moved is None else moved[:2]
