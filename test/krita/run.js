@@ -272,7 +272,9 @@ function checkPanel(panel) {
   assert.deepStrictEqual(panel.readBack, [[400, 600, 90, 11, 30, 12, 'h', 1200, 800]], 'typed and rolled values drawn');
   assert.deepStrictEqual(panel.printed, ['Background', 'Gridz [0, 0, 90, h, 0]', 'Gridz']);
   assert.deepStrictEqual(panel.shownAgain, [false, true], 'Print hides the grid, the button shows it again');
-  assert.ok(panel.guides && panel.guidesShownAlone.join() === 'guides 3VP [Gridz]', 'guides shown alone');
+  assert.ok(panel.guides, 'Persp. Match opens on its guides');
+  assert.deepStrictEqual(panel.matchLayers, [['Gridz', false], ['preview [Gridz]', true], ['guides 3VP [Gridz]', true]],
+    'guides shown over their preview, the grid hidden');
   assert.deepStrictEqual(panel.vpStates, ['✓', '✓', '✓']);
   assert.deepStrictEqual(panel.afterMatch, [false, 0, ['11°', '30°', '12°']], 'Match gives the grid back, Settings shown');
   assert.deepStrictEqual(panel.afterCrop.slice(1), [{ width: 600, height: 1100 }, '0 %', '0 %'], 'crop followed');

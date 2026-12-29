@@ -203,13 +203,31 @@ class KritaNative(QObject):
             layer = document.createNode(name, "paintlayer")
             if (layer.colorModel(), layer.colorDepth()) != PIXEL_COLOR_SPACE[:2]:
                 layer.setColorSpace(*PIXEL_COLOR_SPACE)
-            add_on_top(document.rootNode(), layer)
+            if name == PREVIEW_NAME:
+                self.add_under_guides(document, layer)
+            else:
+                add_on_top(document.rootNode(), layer)
         width, height = document.width(), document.height()
         pixels = raster.paint(point_lists, width, height)
         layer.setPixelData(pixels, 0, 0, width, height)
         layer.setLocked(True)
         self.painted_sizes[layer.uniqueId().toString()] = (width, height)
         return layer, pixels
+
+    def add_under_guides(self, document, layer):
+        """The preview right under the guides, whose lines and nodes stay
+        in view (on top of the stack without guides)."""
+        nodes = document.rootNode().childNodes()
+        below = nodes[-1] if nodes else None
+        for index, node in enumerate(nodes):
+            if self.is_guides(node):
+                below = nodes[index - 1] if index else None
+        document.rootNode().addChildNode(layer, below)
+
+    @staticmethod
+    def is_guides(node):
+        return node.type() == "vectorlayer" and node.name().startswith("guides") and (
+            VECTOR_PATH.fullmatch(node.name()) is not None)
 
     def shape(self, name):
         layer = self.path_layer(name)
@@ -450,24 +468,33 @@ class KritaNative(QObject):
         if document is None:
             return
         for node in document.rootNode().childNodes():
-            if node.type() == "vectorlayer" and node.name().startswith("guides") and (
-                    VECTOR_PATH.fullmatch(node.name())):
+            if self.is_guides(node):
                 self.store_guides(document, node.name())
         preview = self.pixel_layer(PREVIEW_NAME)
         if preview is not None:
             self.remove_nodes(document, [preview])
 
+    @staticmethod
+    def is_match_path(name):
+        return name.startswith("guides") or name == PREVIEW_NAME
+
     def show_only(self, name):
+        """The path shown, the others hidden; the Persp. Match guides and
+        their preview show together."""
+        def is_shown(other):
+            return other == name or (self.is_match_path(name) and self.is_match_path(other))
         for layer in self.path_layers():
-            layer.setVisible(layer.name() == name)
+            layer.setVisible(is_shown(layer.name()))
         for path_name, layer in self.pixel_layers().items():
-            layer.setVisible(path_name == name)
-        self.shown_path = name
+            layer.setVisible(is_shown(path_name))
+        if name != PREVIEW_NAME:
+            self.shown_path = name
 
     @pyqtSlot(str, bool)
     def showPath(self, name, is_shown):
         """Shown: the one Gridz path shown (Photoshop shows the selected path
-        only). Hidden: that path alone; the guides and the preview leave the
+        only), but for the guides and the preview, shown together. Hidden:
+        that path alone; the guides and the preview leave the
         layer list, the guides stored for next time."""
         document = self.document()
         if document is None:
