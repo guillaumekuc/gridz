@@ -16,7 +16,7 @@ Shortcuts: Settings > Configure Krita > Keyboard Shortcuts, search "Gridz" (Show
 
 - **Settings**, laid out and worded like the UXP panel: center of vision (centered %, or type `px`), field of vision or focal length (35 mm equivalent) and its axis (W/H/D), curvature, rotations X/Y/Z, subdivisions. Drag a field sideways to scrub, click it to type, double-click a label to reset it (a group label resets its rows), lock a row. Generate draws the grid.
 - **Curvature** 0–100 %: 0 % straight lines, 50 % circles (stereographic), 100 % fisheye. From 50 % the field of vision goes past 180° (up to 359°); the focal length keeps the same focal distance.
-- **Drag grab**: press the hand and drag (sideways turns Y, up and down X); drag around the ring to roll (Z). Shift: finer.
+- **Drag grab**: press the hand and drag (sideways turns Y, up and down X); drag around the ring to roll (Z). Shift: finer. The part under the mouse lights up.
 - Icons as in the Photoshop panel: the button beside FoV picks the axis (width, height, diagonal), a padlock per row. **Print** (printer) copies the grid to a faint layer `Grid #N [rx, ry, rz]` in a `Gridz [cvx, cvy, fov, axis, curvature]` group. **Hide/Show**, **Delete**.
 - **Persp. Match**: guide pairs for 1, 2 or 3 vanishing points; drag their ends with the **Edit Shapes** tool (Gridz switches to it and back). The preview follows each move; ✓ draws the grid, ✕ cancels. On a curved grid the guides follow it at Curvature 0 % and the matched grid comes out straight (a note says so).
 - Crop, canvas size, image size and image rotation: the grid and the values follow.

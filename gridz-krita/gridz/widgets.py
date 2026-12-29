@@ -193,12 +193,15 @@ class DragGrab(QWidget):
     turns ry, across it rx (DEGREES_PER_PX each, Shift finer). Ring: the angle
     the mouse turns around the center turns rz. `turned(rx, ry, rz)` while
     dragging (degrees, None for unchanged), `released()` after a move.
-    The hand on the button and the open/closed hand cursor, as in the UXP
-    panel."""
+    The part under the mouse is highlighted, more while it is pressed. The
+    hand on the button and the open/closed hand cursor, as in the UXP panel."""
 
     DEGREES_PER_PX = 0.25
     HAND_SIZE = 18
     FINE_FACTOR = 0.2
+    # Opacity (0-255) of each part: idle, under the mouse, pressed.
+    RING_ALPHAS = {"idle": 90, "hover": 145, "pressed": 200}
+    BUTTON_ALPHAS = {"idle": 60, "hover": 100, "pressed": 140}
     turned = pyqtSignal(object, object, object)
     released = pyqtSignal()
 
@@ -208,6 +211,9 @@ class DragGrab(QWidget):
         self.setToolTip("Center: press and drag, sideways turns Y, up and down turns X.\n"
                         "Ring: drag around it to roll (Z).\nShift: finer.")
         self.start = None
+        self.hovered = None
+        # Moves without a button pressed, for the highlight.
+        self.setMouseTracking(True)
         self.read_rotation = lambda: (0, 0, 0)
         self.read_locks = lambda: (False, False, False)
         self.hand = None
@@ -220,16 +226,39 @@ class DragGrab(QWidget):
         offset = point - self.center()
         return math.hypot(offset.x(), offset.y()) > self.width() * 0.3
 
+    def part_at(self, point):
+        """What a press at `point` would drag: "ring", "button", or None
+        (outside, or the ring with its roll locked)."""
+        if not QRectF(self.rect()).contains(point):
+            return None
+        if not self.is_on_ring(point):
+            return "button"
+        return None if self.read_locks()[2] else "ring"
+
+    def set_hovered(self, part):
+        if part != self.hovered:
+            self.hovered = part
+            self.update()
+
+    def part_state(self, part):
+        if self.start is not None:
+            return "pressed" if self.start["isRoll"] == (part == "ring") else "idle"
+        return "hover" if self.hovered == part else "idle"
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self.set_hovered(None)
+
     def paintEvent(self, _event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         text = self.palette().color(self.foregroundRole())
         ring = QColor(text)
-        ring.setAlpha(90 if self.start is None or not self.start["isRoll"] else 200)
+        ring.setAlpha(self.RING_ALPHAS[self.part_state("ring")])
         painter.setPen(QPen(ring, 6))
         painter.drawEllipse(QRectF(5, 5, self.width() - 10, self.height() - 10))
         button = QColor(text)
-        button.setAlpha(60 if self.start is None or self.start["isRoll"] else 140)
+        button.setAlpha(self.BUTTON_ALPHAS[self.part_state("button")])
         painter.setPen(Qt.NoPen)
         painter.setBrush(button)
         size = self.width() * 0.5
@@ -255,6 +284,7 @@ class DragGrab(QWidget):
 
     def mouseMoveEvent(self, event):
         if self.start is None:
+            self.set_hovered(self.part_at(QPointF(event.pos())))
             return
         is_fine = bool(event.modifiers() & Qt.ShiftModifier)
         rate = self.FINE_FACTOR if is_fine else 1.0
@@ -292,11 +322,12 @@ class DragGrab(QWidget):
         second = math.atan2(after.y() - center.y(), after.x() - center.x())
         return wrap_degrees(math.degrees(second - first))
 
-    def mouseReleaseEvent(self, _event):
+    def mouseReleaseEvent(self, event):
         if self.start is None:
             return
         is_moved = self.start["shown"] != ""
         self.start = None
+        self.hovered = self.part_at(QPointF(event.pos()))
         self.setCursor(Qt.OpenHandCursor)
         self.update()
         if is_moved:
