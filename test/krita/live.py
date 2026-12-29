@@ -336,6 +336,50 @@ def check_fields(panel):
     return {"gaps": gaps, "scrubbed": scrubbed, "cursors": [int(cursor) for cursor in cursors]}
 
 
+def check_grab(panel):
+    """The Drag grab under the mouse: the state of its ring and button idle,
+    over each, pressed, released, left, and over the ring with Z locked; and
+    the ring's painted opacity idle, hovered and pressed."""
+    from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
+    from PyQt5.QtGui import QImage, QMouseEvent
+    from PyQt5.QtWidgets import QApplication, QWidget
+    grab = panel.drag_grab
+    middle = QPointF(36, 36)
+    on_ring = QPointF(36, 5)
+    states = []
+    alphas = []
+
+    def mouse(kind, point, button=Qt.NoButton, buttons=Qt.NoButton):
+        QApplication.sendEvent(grab, QMouseEvent(kind, point, QPointF(grab.mapToGlobal(point.toPoint())),
+                                                 button, buttons, Qt.NoModifier))
+        note()
+
+    def note():
+        states.append([grab.part_state("ring"), grab.part_state("button")])
+
+    def ring_alpha():
+        image = QImage(grab.size(), QImage.Format_ARGB32)
+        image.fill(Qt.transparent)
+        grab.render(image, QPoint(), flags=QWidget.RenderFlags())
+        alphas.append(image.pixelColor(on_ring.toPoint()).alpha())
+
+    note()
+    ring_alpha()
+    mouse(QEvent.MouseMove, middle)
+    mouse(QEvent.MouseMove, on_ring)
+    ring_alpha()
+    mouse(QEvent.MouseButtonPress, on_ring, Qt.LeftButton, Qt.LeftButton)
+    ring_alpha()
+    mouse(QEvent.MouseButtonRelease, on_ring, Qt.LeftButton)
+    QApplication.sendEvent(grab, QEvent(QEvent.Leave))
+    note()
+    panel.locks["rz"].setChecked(True)
+    mouse(QEvent.MouseMove, on_ring)
+    panel.locks["rz"].setChecked(False)
+    QApplication.sendEvent(grab, QEvent(QEvent.Leave))
+    return {"states": states, "ringAlphas": alphas, "isTracking": grab.hasMouseTracking()}
+
+
 def run_panel(scenario):
     """The docker's panel driven like a user: defaults, Generate, a typed
     and a dragged value, Print, Hide, Persp. Match, a crop followed, Delete."""
@@ -351,6 +395,7 @@ def run_panel(scenario):
     panel.init_gridz()
     result["defaults"] = [fields[name].text() for name in ["cvx", "cvy", "fov", "fLength", "rx", "density"]]
     result["fields"] = check_fields(panel)
+    result["grab"] = check_grab(panel)
     panel.generate()
     result["afterGenerate"] = [native.hasPath("Gridz"), panel.is_grid, panel.generate_button.isHidden()]
     fields["ry"].setText("30")

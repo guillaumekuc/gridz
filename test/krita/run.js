@@ -266,6 +266,7 @@ function checkPanel(panel) {
   assert.strictEqual(panel.fields.scrubbed, '15°', 'dragged 15 px');
   const { drag, type, locked } = CURSOR;
   assert.deepStrictEqual(panel.fields.cursors, [drag, drag, drag, type, drag, locked], 'cursor: drag until typing');
+  checkGrab(panel.grab);
   assert.deepStrictEqual(panel.afterGenerate, [true, true, true], 'Generate draws the grid, its buttons shown');
   assert.deepStrictEqual(panel.typed, ['11°', '30°'], '0.2 rad read as 11°');
   assert.deepStrictEqual(panel.readBack, [[400, 600, 90, 11, 30, 12, 'h', 1200, 800]], 'typed and rolled values drawn');
@@ -278,6 +279,17 @@ function checkPanel(panel) {
   checkCurvedPanel(panel);
   assert.deepStrictEqual(panel.afterDelete, [false, false, '0°'], 'Delete, defaults back');
   console.log('krita: docker panel: Generate, typed and dragged values, Print, Show, Persp. Match, crop, Delete');
+}
+
+// [ring, button] of the Drag grab, in live.py check_grab's order.
+function checkGrab(grab) {
+  assert.ok(grab.isTracking, 'Drag grab sees the mouse with no button pressed');
+  assert.deepStrictEqual(grab.states, [
+    ['idle', 'idle'], ['idle', 'hover'], ['hover', 'idle'], ['pressed', 'idle'], ['hover', 'idle'],
+    ['idle', 'idle'], ['idle', 'idle'],
+  ], 'Drag grab: idle, over the button, over the ring, ring pressed, released, left, ring locked');
+  const [idle, hovered, pressed] = grab.ringAlphas;
+  assert.ok(idle < hovered && hovered < pressed, `Drag grab ring opacity ${grab.ringAlphas}`);
 }
 
 // Curvature 60 % (k = 0.4) and a 220° field of view typed on the 600 px
