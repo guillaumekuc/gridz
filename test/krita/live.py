@@ -178,6 +178,50 @@ def run_match_and_print(scenario):
     return result
 
 
+def check_fields(panel):
+    """The number fields as laid out and under the mouse: the gap in px under
+    each field of a group, and the cursor idle, scrubbed, after a scrub,
+    clicked to type, after Enter, locked. GRIDZ_LIVE_SHOT: a png of the docker."""
+    from PyQt5.QtCore import QEvent, QPointF, Qt
+    from PyQt5.QtGui import QFocusEvent, QMouseEvent
+    from PyQt5.QtWidgets import QApplication
+    from gridz.panel import FIELD_GROUPS
+    shot = panel.grab()
+    if os.environ.get("GRIDZ_LIVE_SHOT"):
+        shot.save(os.environ["GRIDZ_LIVE_SHOT"])
+    fields = panel.fields
+    gaps = [fields[below].geometry().top() - fields[above].geometry().bottom() - 1
+            for names in FIELD_GROUPS for above, below in zip(names, names[1:])]
+    field = fields["rz"]
+    cursors = [field.cursor().shape()]
+
+    def mouse(kind, x, buttons=Qt.LeftButton):
+        point = QPointF(x, 8)
+        QApplication.sendEvent(field, QMouseEvent(kind, point, QPointF(field.mapToGlobal(point.toPoint())),
+                                                  Qt.LeftButton, buttons, Qt.NoModifier))
+
+    def press():
+        QApplication.sendEvent(field, QFocusEvent(QEvent.FocusIn, Qt.MouseFocusReason))
+        mouse(QEvent.MouseButtonPress, 10)
+
+    press()
+    mouse(QEvent.MouseMove, 25)
+    cursors.append(field.cursor().shape())
+    scrubbed = field.text()
+    mouse(QEvent.MouseMove, 10)
+    mouse(QEvent.MouseButtonRelease, 10, Qt.NoButton)
+    cursors.append(field.cursor().shape())
+    press()
+    mouse(QEvent.MouseButtonRelease, 10, Qt.NoButton)
+    cursors.append(field.cursor().shape())
+    QApplication.sendEvent(field, QFocusEvent(QEvent.FocusOut, Qt.OtherFocusReason))
+    cursors.append(field.cursor().shape())
+    panel.locks["rz"].setChecked(True)
+    cursors.append(field.cursor().shape())
+    panel.locks["rz"].setChecked(False)
+    return {"gaps": gaps, "scrubbed": scrubbed, "cursors": [int(cursor) for cursor in cursors]}
+
+
 def run_panel(scenario):
     """The docker's panel driven like a user: defaults, Generate, a typed
     and a dragged value, Print, Hide, Persp. Match, a crop followed, Delete."""
@@ -192,6 +236,7 @@ def run_panel(scenario):
     fields = panel.fields
     panel.init_gridz()
     result["defaults"] = [fields[name].text() for name in ["cvx", "cvy", "fov", "fLength", "rx", "density"]]
+    result["fields"] = check_fields(panel)
     panel.generate()
     result["afterGenerate"] = [native.hasPath("Gridz"), panel.is_grid, panel.generate_button.isHidden()]
     fields["ry"].setText("30")
