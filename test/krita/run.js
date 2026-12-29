@@ -267,6 +267,7 @@ function checkPanel(panel) {
   const { drag, type, locked } = CURSOR;
   assert.deepStrictEqual(panel.fields.cursors, [drag, drag, drag, type, drag, locked], 'cursor: drag until typing');
   checkGrab(panel.grab);
+  assert.deepStrictEqual(panel.spacing, [12, 6, 6], 'room under the Drag grab and between the buttons');
   assert.deepStrictEqual(panel.afterGenerate, [true, true, true], 'Generate draws the grid, its buttons shown');
   assert.deepStrictEqual(panel.typed, ['11°', '30°'], '0.2 rad read as 11°');
   assert.deepStrictEqual(panel.readBack, [[400, 600, 90, 11, 30, 12, 'h', 1200, 800]], 'typed and rolled values drawn');

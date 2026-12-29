@@ -35,7 +35,12 @@ CAMERA_FIELDS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "axis", "height", "width
 # spacing of their own, so the fields of a group touch.
 CENTER_ROW, FOV_ROW, CURVATURE_ROW, ROTATION_ROW, DENSITY_ROW, BUTTONS_ROW = 0, 3, 6, 8, 12, 14
 GAP_ROWS = [2, 5, 7, 11, 13]
-ROW_GAP_PX = 6
+ROW_GAP_PX = 8
+# Between buttons side by side, and the rows of Persp. Match. Set on each
+# layout: one nested in the settings' grid would inherit its 0.
+ITEM_GAP_PX = 6
+# Around the Drag grab, and under the tabs: a drag never starts on a neighbour.
+SECTION_GAP_PX = 12
 # Fields that touch, top to bottom.
 FIELD_GROUPS = [["cvx", "cvy"], ["fov", "fLength"], ["rx", "ry", "rz"]]
 CURVED_MATCH_NOTE = "Curved grid: the guides follow it at Curvature 0 %; Validate makes it straight."
@@ -142,7 +147,9 @@ class GridzPanel(QWidget):
     def build(self):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(SECTION_GAP_PX)
         tabs = QHBoxLayout()
+        tabs.setSpacing(ITEM_GAP_PX)
         self.settings_tab = QPushButton("Settings", checkable=True, checked=True)
         self.match_tab = QPushButton("Persp. Match", checkable=True)
         self.settings_tab.clicked.connect(self.close_match)
@@ -208,11 +215,12 @@ class GridzPanel(QWidget):
         field, bracket, lock, axis."""
         page = QWidget()
         grid = QGridLayout(page)
-        grid.setContentsMargins(0, 4, 0, 0)
+        grid.setContentsMargins(0, 0, 0, 0)
         grid.setColumnStretch(3, 1)
         grid.setVerticalSpacing(0)
         for row in GAP_ROWS:
             grid.setRowMinimumHeight(row, ROW_GAP_PX)
+        grid.setRowMinimumHeight(BUTTONS_ROW - 1, SECTION_GAP_PX)
         self.locks = {}
         self.fields = {
             "cvx": NumField(" %"), "cvy": NumField(" %"),
@@ -268,6 +276,7 @@ class GridzPanel(QWidget):
         fields["density"].fired.connect(self.update_density)
 
         buttons = QVBoxLayout()
+        buttons.setSpacing(SECTION_GAP_PX)
         self.generate_button = QPushButton("Generate")
         self.generate_button.setToolTip("Set the values, then Generate. Or build the grid from "
                                         "vanishing points in Persp. Match.")
@@ -280,6 +289,7 @@ class GridzPanel(QWidget):
         self.drag_grab.released.connect(self.commit)
         buttons.addWidget(self.drag_grab, 0, Qt.AlignHCenter)
         row = QHBoxLayout()
+        row.setSpacing(ITEM_GAP_PX)
         self.print_button = QPushButton()
         self.print_button.setToolTip("Copies the grid to a new layer.")
         self.print_button.clicked.connect(self.print_grid)
@@ -294,6 +304,8 @@ class GridzPanel(QWidget):
             row.addWidget(button)
         buttons.addLayout(row)
         grid.addLayout(buttons, BUTTONS_ROW, 0, 1, 7)
+        # The spare height goes under the buttons, not between the rows.
+        grid.setRowStretch(BUTTONS_ROW + 1, 1)
         self.grid_widgets = [self.drag_grab, self.print_button, self.visibility_button, self.delete_button]
         self.load_density()
         self.set_axis("h")
@@ -314,7 +326,8 @@ class GridzPanel(QWidget):
     def build_match(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 4, 0, 0)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(ROW_GAP_PX)
         row = QHBoxLayout()
         row.addWidget(QLabel("Number of vanishing points"))
         self.vp_count = QComboBox()
@@ -351,8 +364,12 @@ class GridzPanel(QWidget):
         layout.addLayout(row)
         self.match_status = QLabel("")
         self.match_status.setWordWrap(True)
+        self.match_status.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        # Two lines kept: a short message does not move the buttons.
+        self.match_status.setMinimumHeight(2 * self.match_status.fontMetrics().lineSpacing())
         layout.addWidget(self.match_status)
         row = QHBoxLayout()
+        row.setSpacing(ITEM_GAP_PX)
         self.match_button = QPushButton("✓")
         self.match_button.setToolTip("Validate: draws the grid from the guides. The guides are kept for "
                                      "later edits.")
@@ -363,6 +380,7 @@ class GridzPanel(QWidget):
         row.addWidget(self.match_button)
         row.addWidget(cancel)
         layout.addLayout(row)
+        layout.addStretch(1)
         return page
 
     # Values
