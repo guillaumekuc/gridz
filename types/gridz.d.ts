@@ -43,6 +43,13 @@ interface Canvas {
   height: number;
 }
 
+/** A family of grid lines: planes turning around axis, from first to second (core/rays.js). */
+interface LineFamily {
+  axis: Vector3;
+  first: Vector3;
+  second: Vector3;
+}
+
 /** The side the field of view is measured on: horizontal, vertical, diagonal. */
 type FovAxis = 'h' | 'v' | 'k';
 

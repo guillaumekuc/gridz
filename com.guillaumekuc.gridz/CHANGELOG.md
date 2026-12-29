@@ -7,6 +7,7 @@ Changes to the Photoshop CEP panel (`com.guillaumekuc.gridz`, host script and `c
 ### Camera model
 - **The center of vision is the camera's principal point** (`7b94922`): rx tilts the scene in front of the camera, so the horizon leaves the center of vision by R·tan rx, like tilting a real camera. With 3 vanishing points the center of vision is their orthocentre. The grid drawn for a photo is the same; the camera read from it (center of vision, field of vision) is now the lens's own. Maths: `docs/07-camera-model.md`.
 - Grids read back from a document, Grab and Persp. Match all follow the camera model.
+- **Lines spaced by equal turns in space** around each axis, no longer at equal angles on the page: the lines joining two vanishing points, the horizon first, are always drawn. Subdivisions is a target: the step halves to stay near it. Grids already in a document open as before, their lines move at the next redraw. Maths: `docs/03-rays-and-clipping.md`.
 
 ### Persp. Match tab
 - **Number of vanishing points** and **Center of vision** each on one line: text left, dropdown right; the status line is left-aligned and its ⚠ Invalid part shows in the alert colours.

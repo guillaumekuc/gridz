@@ -611,280 +611,339 @@ Gridz.geometry = (function () {
     reframedPerspective: reframedPerspective
   };
 }());
-// Grid lines as segments across the canvas: rays fanning out of a vanishing
-// point, or parallel lines when the point is at infinity. Two Strategy
-// objects with one call, segments(canvas, rayCount), picked per vanishing
-// point by Gridz.rays.forPoint. No Photoshop calls, ES3 only.
+// Straight grid lines (docs/03-rays-and-clipping.md). Every line is a plane
+// through the eye that holds one of the scene's three axes, cut by the page:
+// the planes of one axis meet at its vanishing point, or draw parallels when
+// it is at infinity. They turn around the axis by equal angles in space,
+// counted from a plane through a second axis, so the lines joining two
+// vanishing points (the horizon first) are always among them. curves.js
+// takes its planes from here too. No Photoshop calls, ES3 only.
 /* exported Gridz */
 var Gridz = Gridz || /** @type {typeof Gridz} */ ({});
 
 Gridz.rays = (function () {
   var geometry = Gridz.geometry;
-  var NEAR_ZERO_TANGENT = 0.0001;
+  var HALF_TURN = Math.PI;
+  var QUARTER_TURN = Math.PI / 2;
+  // The step is halved at most this many times (a very narrow field of view).
+  var MAX_HALVINGS = 12;
+  // A line on the edge of the canvas counts as reaching it (in steps).
+  var STEP_TOLERANCE = 1e-9;
+  // A shorter segment (px) only touches a corner.
+  var SHORTEST_SEGMENT = 1e-6;
+  // A handle is its vanishing point in whole pixels: this near is the same.
+  var HANDLE_TOLERANCE = 1;
 
-  function isWithin(value, maximum) {
-    return value !== undefined && value >= 0 && value <= maximum;
+  function dot(first, second) {
+    return first.x * second.x + first.y * second.y + first.z * second.z;
   }
 
-  function hasTopCrossing(crossings, canvas) {
-    return isWithin(crossings.top.x, canvas.width);
+  function cross(first, second) {
+    return {
+      x: first.y * second.z - first.z * second.y,
+      y: first.z * second.x - first.x * second.z,
+      z: first.x * second.y - first.y * second.x
+    };
   }
 
-  function hasRightCrossing(crossings, canvas) {
-    return isWithin(crossings.right.y, canvas.height);
+  // The unit vector square to the family's axis at `angle` around it.
+  function acrossAt(family, angle) {
+    var cosine = Math.cos(angle);
+    var sine = Math.sin(angle);
+
+    return {
+      x: cosine * family.first.x + sine * family.second.x,
+      y: cosine * family.first.y + sine * family.second.y,
+      z: cosine * family.first.z + sine * family.second.z
+    };
   }
 
-  function hasBottomCrossing(crossings, canvas) {
-    return isWithin(crossings.bottom.x, canvas.width);
+  // The top, left and right families: the axis the planes turn around, then
+  // the axes in the planes at 0° and at 90°.
+  /**
+   * @param {{left: Vector3, top: Vector3, right: Vector3}} axes
+   * @returns {LineFamily[]}
+   */
+  function familiesOf(axes) {
+    return [
+      { axis: axes.top, first: axes.left, second: axes.right },
+      { axis: axes.left, first: axes.right, second: axes.top },
+      { axis: axes.right, first: axes.top, second: axes.left }
+    ];
   }
 
-  function hasLeftCrossing(crossings, canvas) {
-    return isWithin(crossings.left.y, canvas.height);
+  // Steps in a quarter turn: a whole number, so 0° and 90° are both lines.
+  // rayCount / 2 lines for a family seen all around (half a turn). When the
+  // canvas sees less, the step is halved until about as many show: the lines
+  // there stay when it changes.
+  /**
+   * @param {number} extent the angle around the axis the canvas sees
+   * @param {number} rayCount
+   * @returns {number}
+   */
+  function quarterSteps(extent, rayCount) {
+    var steps = Math.max(1, Math.round(rayCount / 4));
+    var halvings = Math.round(Math.log(HALF_TURN / extent) / Math.LN2);
+
+    return steps * Math.pow(2, Math.max(0, Math.min(MAX_HALVINGS, halvings)));
   }
 
-  // First border the line crosses on the canvas, going top, right, bottom,
-  // left; the second goes the other way round so it never finds the same one.
-  function firstCrossing(crossings, canvas) {
-    if (hasTopCrossing(crossings, canvas)) {
-      return crossings.top;
-    }
-    if (hasRightCrossing(crossings, canvas)) {
-      return crossings.right;
-    }
-    if (hasBottomCrossing(crossings, canvas)) {
-      return crossings.bottom;
-    }
-    if (hasLeftCrossing(crossings, canvas)) {
-      return crossings.left;
-    }
-
-    return null;
+  // The line at 90° joins two vanishing points, and so is the line at 0° of
+  // another family, which draws it: twice would show stronger.
+  function isDrawnByAnother(stepIndex, stepsInQuarter) {
+    return Math.abs(stepIndex) % (2 * stepsInQuarter) === stepsInQuarter;
   }
 
-  function secondCrossing(crossings, canvas) {
-    if (hasLeftCrossing(crossings, canvas)) {
-      return crossings.left;
-    }
-    if (hasBottomCrossing(crossings, canvas)) {
-      return crossings.bottom;
-    }
-    if (hasRightCrossing(crossings, canvas)) {
-      return crossings.right;
-    }
-    if (hasTopCrossing(crossings, canvas)) {
-      return crossings.top;
+  // The angles around the family's axis that `directions` (the canvas center
+  // first, then its corners) span: under half a turn when the vanishing
+  // point is off the canvas.
+  /**
+   * @param {LineFamily} family
+   * @param {Vector3[]} directions
+   */
+  function spanOf(family, directions) {
+    var center = angleAround(family, directions[0]);
+    var span = { start: center, end: center };
+    var directionIndex;
+    var angle;
+    for (directionIndex = 1; directionIndex < directions.length; directionIndex++) {
+      angle = center + geometry.wrapToHalfTurn(angleAround(family, directions[directionIndex]) - center);
+      span.start = Math.min(span.start, angle);
+      span.end = Math.max(span.end, angle);
     }
 
-    return null;
+    return span;
   }
 
-  // The part of a line inside the canvas, as [[x, y], [x, y]], or null when
-  // the line misses it.
-  function clipToCanvas(crossings, canvas) {
-    var start = firstCrossing(crossings, canvas);
-    var end = secondCrossing(crossings, canvas);
-    if (start === null || end === null) {
+  function angleAround(family, direction) {
+    return Math.atan2(dot(direction, family.second), dot(direction, family.first));
+  }
+
+  /**
+   * @param {Canvas} canvas
+   * @returns {Point[]}
+   */
+  function centerAndCorners(canvas) {
+    return [
+      { x: canvas.width / 2, y: canvas.height / 2 },
+      { x: 0, y: 0 },
+      { x: canvas.width, y: 0 },
+      { x: canvas.width, y: canvas.height },
+      { x: 0, y: canvas.height }
+    ];
+  }
+
+  function isOnCanvas(point, canvas) {
+    return point.x >= 0 && point.x <= canvas.width && point.y >= 0 && point.y <= canvas.height;
+  }
+
+  function turnedZ(vector, angle) {
+    var cosine = Math.cos(angle);
+    var sine = Math.sin(angle);
+
+    return {
+      x: cosine * vector.x - sine * vector.y,
+      y: sine * vector.x + cosine * vector.y,
+      z: vector.z
+    };
+  }
+
+  // The camera on the page: the eye is `radius` in front of its center of
+  // vision, the axes turned by rz.
+  function viewFor(camera, canvasUnit) {
+    var axes = geometry.axisDirections(camera.rotation);
+
+    return {
+      center: camera.centerOfVision,
+      radius: geometry.radiusFor(camera.fovRadians, canvasUnit),
+      families: familiesOf({
+        left: turnedZ(axes.left, camera.rotation.z),
+        top: turnedZ(axes.top, camera.rotation.z),
+        right: turnedZ(axes.right, camera.rotation.z)
+      })
+    };
+  }
+
+  // Where the axis meets the page, not rounded; null at infinity (as
+  // geometry.vanishingPoints decides it).
+  function exactPoint(axis, view) {
+    if (Math.abs(axis.z) <= Math.sin(geometry.ANGLE_EPSILON)) {
       return null;
     }
 
-    return [[start.x, start.y], [end.x, end.y]];
+    return {
+      x: view.center.x + view.radius * axis.x / axis.z,
+      y: view.center.y + view.radius * axis.y / axis.z
+    };
   }
 
-  // Where the line through `point` with tangent `tangent` meets each border
-  // line (lines, not segments). Horizontal or vertical: no top or bottom x.
-  function pointCrossings(point, tangent, canvas) {
-    var isAxisAligned = Math.abs(tangent) < NEAR_ZERO_TANGENT ||
-      !isFinite(tangent);
+  function canvasDirections(view, canvas) {
+    var points = centerAndCorners(canvas);
+    var directions = [];
+    var pointIndex;
+    for (pointIndex = 0; pointIndex < points.length; pointIndex++) {
+      directions.push({
+        x: points[pointIndex].x - view.center.x,
+        y: points[pointIndex].y - view.center.y,
+        z: view.radius
+      });
+    }
+
+    return directions;
+  }
+
+  // The family's lines that reach the canvas: steps firstIndex to lastIndex,
+  // `quarter` of them in 90°. A vanishing point on the canvas: half a turn,
+  // each line being a full one.
+  function stepsFor(family, view, canvas, rayCount) {
+    var point = exactPoint(family.axis, view);
+    var quarter;
+    var span;
+    if (point !== null && isOnCanvas(point, canvas)) {
+      quarter = quarterSteps(HALF_TURN, rayCount);
+
+      return { quarter: quarter, firstIndex: 0, lastIndex: 2 * quarter - 1 };
+    }
+
+    span = spanOf(family, canvasDirections(view, canvas));
+    quarter = quarterSteps(span.end - span.start, rayCount);
 
     return {
-      left: { x: 0, y: point.y - point.x * tangent },
-      top: {
-        x: isAxisAligned ? undefined : point.x - (point.y / tangent),
-        y: 0
-      },
-      right: { x: canvas.width, y: point.y + (canvas.width - point.x) * tangent },
-      bottom: {
-        x: isAxisAligned ? undefined : point.x + (canvas.height - point.y) / tangent,
-        y: canvas.height
-      }
+      quarter: quarter,
+      firstIndex: Math.ceil(span.start / QUARTER_TURN * quarter - STEP_TOLERANCE),
+      lastIndex: Math.floor(span.end / QUARTER_TURN * quarter + STEP_TOLERANCE)
     };
   }
 
-  function lineCrossings(slope, offset, canvas) {
-    var isFlat = geometry.isNearZero(slope);
+  // The plane at `angle` cut by the page: a point of the line and its unit
+  // direction, or null for the plane parallel to the page.
+  function lineAt(family, view, angle) {
+    var normal = cross(family.axis, acrossAt(family, angle));
+    var flat = Math.sqrt(normal.x * normal.x + normal.y * normal.y);
+    var distance;
+    if (flat < STEP_TOLERANCE) {
+      return null;
+    }
+
+    distance = -view.radius * normal.z / (flat * flat);
 
     return {
-      left: { x: 0, y: offset },
-      top: { x: isFlat ? undefined : -offset / slope, y: 0 },
-      right: { x: canvas.width, y: slope * canvas.width + offset },
-      bottom: {
-        x: isFlat ? undefined : (canvas.height - offset) / slope,
-        y: canvas.height
-      }
+      point: { x: view.center.x + distance * normal.x, y: view.center.y + distance * normal.y },
+      direction: { x: -normal.y / flat, y: normal.x / flat }
     };
   }
 
-  function halfRayCount(rayCount) {
-    var count = rayCount / 2;
-    if (count === 0 || isNaN(count)) {
-      return 1;
-    }
-
-    return count;
-  }
-
-  function pushClipped(segments, segment) {
-    if (segment !== null) {
-      segments.push(segment);
-    }
-  }
-
-  // Angle from `point` to a canvas corner, kept within ±90°.
-  function cornerAngle(point, corner) {
-    var deltaY = point.y - corner.y;
-    if (geometry.isNearZero(point.x - corner.x)) {
-      return deltaY >= 0 ? Math.PI / 2 : -Math.PI / 2;
-    }
-
-    return Math.atan(deltaY / (point.x - corner.x));
-  }
-
-  // The angles from the point to the four corners; straight above or below
-  // the canvas, two of them need half a turn to stay on one side.
-  function cornerAngles(point, canvas) {
-    var angles = {
-      topLeft: cornerAngle(point, { x: 0, y: 0 }),
-      topRight: cornerAngle(point, { x: canvas.width, y: 0 }),
-      bottomLeft: cornerAngle(point, { x: 0, y: canvas.height }),
-      bottomRight: cornerAngle(point, { x: canvas.width, y: canvas.height })
-    };
-    var isAboveOrBelow = point.x > 0 && point.x < canvas.width;
-    if (isAboveOrBelow && point.y < 0) {
-      angles.topLeft += Math.PI;
-      angles.bottomLeft += Math.PI;
-    }
-    if (isAboveOrBelow && point.y > canvas.height) {
-      angles.topRight += Math.PI;
-      angles.bottomRight += Math.PI;
-    }
-
-    return angles;
-  }
-
-  function cornerRange(angles) {
-    return {
-      minimum: Math.min(angles.topLeft, angles.topRight, angles.bottomLeft, angles.bottomRight),
-      maximum: Math.max(angles.topLeft, angles.topRight, angles.bottomLeft, angles.bottomRight)
-    };
-  }
-
-  function isInside(point, canvas) {
-    return point.x >= 0 && point.x <= canvas.width &&
-      point.y >= 0 && point.y <= canvas.height;
-  }
-
-  // Inside the canvas, rays go every way: each is a full line, so 180° is
-  // enough and the ray at 180° (the one at 0° again) is skipped. Outside,
-  // only the angles that reach the canvas, with as many rays.
-  function fanFor(point, canvas, rayCount) {
-    var count = halfRayCount(rayCount);
-    var range;
-    if (isInside(point, canvas)) {
-      return { startDegrees: 0, stepDegrees: 180 / count, lastIndex: count - 1 };
-    }
-
-    range = cornerRange(cornerAngles(point, canvas));
-
-    return {
-      startDegrees: geometry.toDegrees(range.minimum),
-      stepDegrees: geometry.toDegrees(range.maximum - range.minimum) / count,
-      lastIndex: count
-    };
-  }
-
-  function fromPoint(point) {
-    function segments(canvas, rayCount) {
-      var fan = fanFor(point, canvas, rayCount);
-      var result = [];
-      var rayIndex;
-      var angle;
-      for (rayIndex = 0; rayIndex <= fan.lastIndex; rayIndex++) {
-        angle = geometry.toRadians(fan.startDegrees + rayIndex * fan.stepDegrees);
-        pushClipped(result, clipToCanvas(
-          pointCrossings(point, Math.tan(angle), canvas),
-          canvas
-        ));
+  // Narrows range (along the line) to where 0 <= start + slope·t <= size.
+  function clipSide(range, start, slope, size) {
+    var toZero;
+    var toSize;
+    if (Math.abs(slope) < 1e-12) {
+      if (start < 0 || start > size) {
+        range.end = -Infinity;
       }
 
-      return result;
+      return;
     }
 
-    return { segments: segments };
+    toZero = -start / slope;
+    toSize = (size - start) / slope;
+    range.start = Math.max(range.start, Math.min(toZero, toSize));
+    range.end = Math.min(range.end, Math.max(toZero, toSize));
   }
 
-  function verticalLines(canvas, count) {
-    var result = [];
-    var lineIndex;
-    var offset;
-    for (lineIndex = 0; lineIndex <= count; lineIndex++) {
-      offset = lineIndex * canvas.width / count;
-      result.push([[offset, 0], [offset, canvas.height]]);
+  // The part of a line inside the canvas, as [[x, y], [x, y]], or null when
+  // the line misses it or only touches a corner.
+  function clipToCanvas(line, canvas) {
+    var range = { start: -Infinity, end: Infinity };
+    clipSide(range, line.point.x, line.direction.x, canvas.width);
+    clipSide(range, line.point.y, line.direction.y, canvas.height);
+    if (!(range.end - range.start > SHORTEST_SEGMENT)) {
+      return null;
     }
 
-    return result;
+    return [
+      [line.point.x + range.start * line.direction.x, line.point.y + range.start * line.direction.y],
+      [line.point.x + range.end * line.direction.x, line.point.y + range.end * line.direction.y]
+    ];
   }
 
-  // Parallel lines share the slope; their offsets run from the line through
-  // one canvas corner to the line through the opposite one.
-  function offsetRange(slope, canvas) {
-    if (slope >= 0) {
-      return { minimum: -slope * canvas.width, maximum: canvas.height };
-    }
-
-    return { minimum: 0, maximum: canvas.height - slope * canvas.width };
-  }
-
-  function slantedLines(slope, canvas, count) {
-    var range = offsetRange(slope, canvas);
-    var step = (range.maximum - range.minimum) / count;
-    var result = [];
-    var lineIndex;
-    for (lineIndex = 0; lineIndex <= count; lineIndex++) {
-      pushClipped(result, clipToCanvas(
-        lineCrossings(slope, lineIndex * step + range.minimum, canvas),
-        canvas
-      ));
-    }
-
-    return result;
-  }
-
-  // Lines at `angle` (radians). The angle is rz + 90° for the top point, so
-  // ±90° or 270°: vertical is tested on the cosine, not the angle.
-  function parallel(angle) {
-    function segments(canvas, rayCount) {
-      var count = halfRayCount(rayCount);
-      if (Math.abs(Math.cos(angle)) < Math.sin(geometry.ANGLE_EPSILON)) {
-        return verticalLines(canvas, count);
+  function familySegments(family, view, canvas, rayCount) {
+    var steps = stepsFor(family, view, canvas, rayCount);
+    var segments = [];
+    var stepIndex;
+    var line;
+    var segment;
+    for (stepIndex = steps.firstIndex; stepIndex <= steps.lastIndex; stepIndex++) {
+      line = isDrawnByAnother(stepIndex, steps.quarter) ? null :
+        lineAt(family, view, stepIndex * QUARTER_TURN / steps.quarter);
+      segment = line === null ? null : clipToCanvas(line, canvas);
+      if (segment !== null) {
+        segments.push(segment);
       }
-
-      return slantedLines(Math.tan(angle), canvas, count);
     }
 
-    return { segments: segments };
+    return segments;
   }
 
-  // The angles (radians) of the rays fromPoint draws out of `point`, each a
-  // line through it: the ones a guide can lie on.
-  function fanAngles(point, canvas, rayCount) {
-    var fan = fanFor(point, canvas, rayCount);
+  // The grid's lines as segments across the canvas: top, left, then right.
+  /**
+   * @param {Camera} camera
+   * @param {number} canvasUnit
+   * @param {Canvas} canvas
+   * @param {number} rayCount
+   * @returns {PointLists}
+   */
+  function gridSegments(camera, canvasUnit, canvas, rayCount) {
+    var view = viewFor(camera, canvasUnit);
+    var segments = [];
+    var familyIndex;
+    for (familyIndex = 0; familyIndex < view.families.length; familyIndex++) {
+      segments = segments.concat(familySegments(view.families[familyIndex], view, canvas, rayCount));
+    }
+
+    return segments;
+  }
+
+  // The page angles (radians) of the family's lines, the one another family
+  // draws included.
+  function pageAngles(family, view, canvas, rayCount) {
+    var steps = stepsFor(family, view, canvas, rayCount);
     var angles = [];
-    var rayIndex;
-    for (rayIndex = 0; rayIndex <= fan.lastIndex; rayIndex++) {
-      angles.push(geometry.toRadians(fan.startDegrees + rayIndex * fan.stepDegrees));
+    var stepIndex;
+    var line;
+    for (stepIndex = steps.firstIndex; stepIndex <= steps.lastIndex; stepIndex++) {
+      line = lineAt(family, view, stepIndex * QUARTER_TURN / steps.quarter);
+      if (line !== null) {
+        angles.push(Math.atan2(line.direction.y, line.direction.x));
+      }
     }
 
     return angles;
+  }
+
+  // The fan of grid lines out of `handle` (a vanishing point in whole
+  // pixels), the lines a guide can lie on: { point, angles }, point being
+  // where they meet exactly. null when the grid has no vanishing point there.
+  /**
+   * @param {Point} handle
+   * @param {Camera} camera
+   * @param {number} canvasUnit
+   * @param {Canvas} canvas
+   * @param {number} rayCount
+   */
+  function fanThrough(handle, camera, canvasUnit, canvas, rayCount) {
+    var view = viewFor(camera, canvasUnit);
+    var familyIndex;
+    var point;
+    for (familyIndex = 0; familyIndex < view.families.length; familyIndex++) {
+      point = exactPoint(view.families[familyIndex].axis, view);
+      if (point !== null && Math.abs(point.x - handle.x) < HANDLE_TOLERANCE &&
+        Math.abs(point.y - handle.y) < HANDLE_TOLERANCE) {
+        return { point: point, angles: pageAngles(view.families[familyIndex], view, canvas, rayCount) };
+      }
+    }
+
+    return null;
   }
 
   // Between two line directions, half a turn apart being the same line.
@@ -921,21 +980,16 @@ Gridz.rays = (function () {
     return best;
   }
 
-  // Strategy choice: a vanishing point at infinity (isAtInfinity) draws
-  // parallel lines at `direction`, any other fans out of `point`.
-  function forPoint(point, isAtInfinity, direction) {
-    if (isAtInfinity) {
-      return parallel(direction);
-    }
-
-    return fromPoint(point);
-  }
-
   return {
-    fromPoint: fromPoint,
-    parallel: parallel,
-    forPoint: forPoint,
-    fanAngles: fanAngles,
+    familiesOf: familiesOf,
+    acrossAt: acrossAt,
+    spanOf: spanOf,
+    quarterSteps: quarterSteps,
+    isDrawnByAnother: isDrawnByAnother,
+    centerAndCorners: centerAndCorners,
+    isOnCanvas: isOnCanvas,
+    gridSegments: gridSegments,
+    fanThrough: fanThrough,
     nearestAngle: nearestAngle
   };
 }());
@@ -1978,37 +2032,13 @@ Gridz.photoshop = (function () {
     return geometry.vanishingPoints(coreCamera(), state.canvasUnit);
   }
 
-  // Strategy per vanishing point: at infinity it draws parallel lines along
-  // the direction the core gives it.
-  function rayStrategy(point) {
-    var direction;
-    if (geometry.isFinitePoint(point)) {
-      return rays.forPoint(point, false);
-    }
-
-    direction = geometry.directionOf(point);
-
-    return rays.forPoint(point, true, Math.atan2(direction.y, direction.x));
-  }
-
-  function rayStrategies(points) {
-    return [rayStrategy(points.top), rayStrategy(points.left), rayStrategy(points.right)];
-  }
-
   // The grid path: the four handles (center of vision, left, top, right; the panel and
   // Grab read them back), then the top, left and right rays.
   function gridPointLists() {
     var points = vanishingPoints();
-    var strategies = rayStrategies(points);
-    var lists = photoshop.handleLists(points);
-    var strategyIndex;
-    for (strategyIndex = 0; strategyIndex < strategies.length; strategyIndex++) {
-      lists = lists.concat(
-        strategies[strategyIndex].segments(state.canvas, state.rayCount)
-      );
-    }
 
-    return lists;
+    return photoshop.handleLists(points)
+      .concat(rays.gridSegments(coreCamera(), state.canvasUnit, state.canvas, state.rayCount));
   }
 
   // Reads the canvas itself: the panel's getCanvas may not have run for this
@@ -2612,23 +2642,6 @@ Gridz.photoshop = (function () {
     return { camera: camera, isGrid: false };
   }
 
-  // The grid draws rays out of point: it is one of the camera's finite
-  // vanishing points.
-  function isGridPoint(point, camera) {
-    var points = geometry.vanishingPoints(camera, state.canvasUnit);
-    var sides = ['left', 'right', 'top'];
-    var sideIndex;
-    for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
-      if (isFinitePoint(points[sides[sideIndex]]) &&
-        Math.abs(points[sides[sideIndex]].x - point.x) < 1e-6 &&
-        Math.abs(points[sides[sideIndex]].y - point.y) < 1e-6) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
   // Seeded guide lines for count vanishing points, VP 1 first.
   function seededLines(count) {
     var sides = MATCH_SIDES_BY_COUNT[count];
@@ -2639,6 +2652,7 @@ Gridz.photoshop = (function () {
     var lines = [];
     var sideIndex;
     var point;
+    var fan;
     state.canvas = canvas;
     refreshCanvasUnit();
     if (!state.canvasUnit) {
@@ -2655,8 +2669,10 @@ Gridz.photoshop = (function () {
     }
     for (sideIndex = 0; sideIndex < sides.length; sideIndex++) {
       point = points[sides[sideIndex]];
-      lines = lines.concat(guidePair(point, canvas,
-        seed.isGrid && isGridPoint(point, camera) ? rays.fanAngles(point, canvas, state.rayCount) : null));
+      fan = seed.isGrid ?
+        rays.fanThrough(point, camera, state.canvasUnit, canvas, state.rayCount) : null;
+      lines = lines.concat(fan === null ? guidePair(point, canvas, null) :
+        guidePair(fan.point, canvas, fan.angles));
     }
 
     return lines;

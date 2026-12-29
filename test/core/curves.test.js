@@ -185,3 +185,31 @@ test('given a field of view past 180°, when the grid is drawn, then no curve st
     }
   }
 });
+
+// The great circle through two axes is square to the third one.
+function curvesSquareTo(axis, polylines, lens) {
+  return polylines.filter((polyline) => polyline.every(([pointX, pointY]) =>
+    Math.abs(dot(axis, curves.unproject({ x: pointX, y: pointY }, lens))) * lens.radius < 1.5));
+}
+
+// Another of the curves passes where this one's middle point is.
+function isOverlapped(polyline, others) {
+  const [middleX, middleY] = polyline[Math.floor(polyline.length / 2)];
+
+  return others.some((other) => other !== polyline &&
+    other.some(([pointX, pointY]) => Math.hypot(pointX - middleX, pointY - middleY) < 5));
+}
+
+test('given a curved grid, when it is drawn, then the circles joining two vanishing points are there, nothing twice', () => {
+  for (const [curveK, fovDegrees] of [[0.8, 100], [0.5, 150], [0.3, 200]]) {
+    const camera = cameraOf(fovDegrees, { x: 25, y: 40, z: 0 });
+    const lists = curves.curveLists(camera, CANVAS_UNIT, curveK, CANVAS, 64);
+    const polylines = curves.flatten(lists, FLATTEN_STEPS);
+    const axes = geometry.axisDirections(camera.rotation);
+    for (const name of ['left', 'top', 'right']) {
+      const joining = curvesSquareTo(axes[name], polylines, lensOf(camera, curveK));
+      assert.ok(joining.length >= 1, `k ${curveK}, square to ${name}: missing`);
+      assert.ok(!joining.some((polyline) => isOverlapped(polyline, joining)), `k ${curveK}, square to ${name}: drawn twice`);
+    }
+  }
+});
