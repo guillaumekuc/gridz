@@ -203,8 +203,8 @@ function checkFrames(frames) {
   Object.entries(changes).forEach(([step, kind]) => assert.deepStrictEqual(frames[step].change, [kind, 0], step));
   assert.deepStrictEqual(['cut', 'cropped', 'grown', 'moved', 'halved'].map(center),
     [[400, 600], [400, 600], [400, 600], [460, 640], [230, 320]]);
-  const moved = (points, scale, x, y) => points.map((list) => list.map((point) =>
-    point.map((value, index) => value * scale + (index % 2 ? y : x))));
+  const moved = (points, scale, shiftX, shiftY) => points.map((list) => list.map((point) =>
+    point.map((value, index) => value * scale + (index % 2 ? shiftY : shiftX))));
   assertSameLists(frames.guides[0], frames.guides[3], 'guides after canvas changes');
   assertSameLists(moved(frames.guides[0], 1, 60, 40), frames.guides[4], 'guides after a move');
   assertSameLists(moved(frames.guides[0], 0.5, 30, 20), frames.guides[5], 'guides after an image resize');
@@ -214,8 +214,8 @@ function checkFrames(frames) {
 
 function checkTurn(turn) {
   assert.deepStrictEqual(turn.change, ['rotate', 30]);
-  const [x, y, , , , rotationZ] = turn.camera.split(',').map(Number);
-  assert.ok(Math.abs(x - turn.canvas[0] / 2) <= 1 && Math.abs(y - turn.canvas[1] / 2) <= 1, `center ${x}, ${y}`);
+  const [centerX, centerY, , , , rotationZ] = turn.camera.split(',').map(Number);
+  assert.ok(Math.abs(centerX - turn.canvas[0] / 2) <= 1 && Math.abs(centerY - turn.canvas[1] / 2) <= 1, `center ${centerX}, ${centerY}`);
   assert.strictEqual(rotationZ, 45, '15° + 30°');
   console.log('krita: 30° rotation followed');
 }
