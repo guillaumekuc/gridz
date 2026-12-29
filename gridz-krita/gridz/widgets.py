@@ -4,7 +4,7 @@ maths in docs/06-grab-drag.md)."""
 import math
 import re
 
-from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
+from PyQt5.QtCore import QEvent, QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter, QPalette, QPen
 from PyQt5.QtWidgets import QLineEdit, QSizePolicy, QWidget
 
@@ -48,7 +48,8 @@ def wrap_degrees(degrees):
 class NumField(QLineEdit):
     """A value with a unit, typed (px, rad and mm read too, see the docker) or
     scrubbed by dragging sideways: `scrubbed` while the mouse moves, `fired`
-    when the user is done (release after a scrub, Enter, focus out).
+    when the user is done (release after a scrub, Enter, focus out). The
+    cursor says drag (horizontal arrows) until the user types in the field.
     `place` in a group of touching fields: see FIELD_CORNERS."""
 
     scrubbed = pyqtSignal()
@@ -69,6 +70,7 @@ class NumField(QLineEdit):
         self.setMinimumHeight(FIELD_HEIGHT)
         # Fills its row, so the fields of a group touch.
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self.show_typing(False)
         self.editingFinished.connect(self.fired)
 
     def restyle(self, palette):
@@ -84,6 +86,28 @@ class NumField(QLineEdit):
             "off": palette.color(QPalette.Disabled, QPalette.Text).name(),
             "topLeft": corners[0], "topRight": corners[1], "botRight": corners[2], "botLeft": corners[3],
         })
+
+    def show_typing(self, is_typing):
+        self.setCursor(Qt.IBeamCursor if is_typing else Qt.SizeHorCursor)
+
+    def focusInEvent(self, event):
+        super().focusInEvent(event)
+        # A mouse press may become a scrub: mouseReleaseEvent settles it.
+        self.show_typing(event.reason() != Qt.MouseFocusReason)
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        # The field's own context menu (copy, paste) leaves it typing.
+        if event.reason() != Qt.PopupFocusReason:
+            self.show_typing(False)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.EnabledChange:
+            if self.isEnabled():
+                self.show_typing(False)
+            else:
+                self.setCursor(Qt.ArrowCursor)
 
     def number(self):
         return first_number(self.text())
@@ -118,7 +142,9 @@ class NumField(QLineEdit):
         moved = event.globalPos().x() - self.press[0]
         if not self.is_scrubbing and abs(moved) < SCRUB_THRESHOLD_PX:
             return
-        self.is_scrubbing = True
+        if not self.is_scrubbing:
+            self.is_scrubbing = True
+            self.show_typing(False)
         before = self.text()
         self.set_number(self.bounded(self.press[1] + moved * self.step))
         if self.text() != before:
@@ -134,6 +160,7 @@ class NumField(QLineEdit):
             self.fired.emit()
         else:
             self.selectAll()
+            self.show_typing(True)
 
 
 class Bracket(QWidget):
