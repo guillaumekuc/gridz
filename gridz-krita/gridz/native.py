@@ -203,7 +203,12 @@ class KritaNative(QObject):
             layer = document.createNode(name, "paintlayer")
             if (layer.colorModel(), layer.colorDepth()) != PIXEL_COLOR_SPACE[:2]:
                 layer.setColorSpace(*PIXEL_COLOR_SPACE)
-            add_on_top(document.rootNode(), layer)
+            active = document.activeNode()
+            if name == PREVIEW_NAME:
+                self.add_under_guides(document, layer)
+            else:
+                add_on_top(document.rootNode(), layer)
+            self.give_back(document, active)
         width, height = document.width(), document.height()
         pixels = raster.paint(point_lists, width, height)
         layer.setPixelData(pixels, 0, 0, width, height)
@@ -211,8 +216,37 @@ class KritaNative(QObject):
         self.painted_sizes[layer.uniqueId().toString()] = (width, height)
         return layer, pixels
 
+    def give_back(self, document, active):
+        """Krita makes an added layer the active one, and drops Edit Shapes
+        when that is a paint layer: the one active before is active again."""
+        if active is None:
+            return
+        edited = self.shown_path and self.path_layer(self.shown_path)
+        if edited and edited.uniqueId() == active.uniqueId():
+            self.edit_shown_path()
+        else:
+            document.setActiveNode(active)
+
+    def add_under_guides(self, document, layer):
+        """The preview right under the guides, whose lines and nodes stay
+        in view (on top of the stack without guides)."""
+        nodes = document.rootNode().childNodes()
+        below = nodes[-1] if nodes else None
+        for index, node in enumerate(nodes):
+            if self.is_guides(node):
+                below = nodes[index - 1] if index else None
+        document.rootNode().addChildNode(layer, below)
+
+    @staticmethod
+    def is_guides(node):
+        return node.type() == "vectorlayer" and node.name().startswith("guides") and (
+            VECTOR_PATH.fullmatch(node.name()) is not None)
+
     def shape(self, name):
-        layer = self.path_layer(name)
+        return self.shape_in(self.path_layer(name))
+
+    @staticmethod
+    def shape_in(layer):
         shapes = [] if layer is None else layer.shapes()
         return shapes[0] if shapes else None
 
@@ -327,6 +361,9 @@ class KritaNative(QObject):
         if is_active:
             # Edited right now: Edit Shapes goes on with the new one.
             document.setActiveNode(layer)
+            self.select_shape(layer)
+        else:
+            self.give_back(document, active)
         if old is not None:
             self.remove_nodes(document, [old])
         self.forget_guides(document, name)
@@ -367,7 +404,7 @@ class KritaNative(QObject):
         for layer_id in ids:
             self.painted_sizes.pop(layer_id.toString(), None)
             self.written.pop(layer_id.toString(), None)
-        active = document.activeNode()
+        active, target = document.activeNode(), None
         if active is not None and active.uniqueId() in ids:
             others = self.user_layers(document)
             target = self.node_before_edit or (others[-1] if others else None)
@@ -375,6 +412,8 @@ class KritaNative(QObject):
                 document.setActiveNode(target)
         for layer in layers:
             layer.remove()
+        if target is not None and document.activeNode() is None:
+            document.setActiveNode(target)
 
     def user_layers(self, document):
         """The layers at the root but Gridz's live ones."""
@@ -450,24 +489,33 @@ class KritaNative(QObject):
         if document is None:
             return
         for node in document.rootNode().childNodes():
-            if node.type() == "vectorlayer" and node.name().startswith("guides") and (
-                    VECTOR_PATH.fullmatch(node.name())):
+            if self.is_guides(node):
                 self.store_guides(document, node.name())
         preview = self.pixel_layer(PREVIEW_NAME)
         if preview is not None:
             self.remove_nodes(document, [preview])
 
+    @staticmethod
+    def is_match_path(name):
+        return name.startswith("guides") or name == PREVIEW_NAME
+
     def show_only(self, name):
+        """The path shown, the others hidden; the Persp. Match guides and
+        their preview show together."""
+        def is_shown(other):
+            return other == name or (self.is_match_path(name) and self.is_match_path(other))
         for layer in self.path_layers():
-            layer.setVisible(layer.name() == name)
+            layer.setVisible(is_shown(layer.name()))
         for path_name, layer in self.pixel_layers().items():
-            layer.setVisible(path_name == name)
-        self.shown_path = name
+            layer.setVisible(is_shown(path_name))
+        if name != PREVIEW_NAME:
+            self.shown_path = name
 
     @pyqtSlot(str, bool)
     def showPath(self, name, is_shown):
         """Shown: the one Gridz path shown (Photoshop shows the selected path
-        only). Hidden: that path alone; the guides and the preview leave the
+        only), but for the guides and the preview, shown together. Hidden:
+        that path alone; the guides and the preview leave the
         layer list, the guides stored for next time."""
         document = self.document()
         if document is None:
@@ -513,10 +561,26 @@ class KritaNative(QObject):
                     return name
         return self.selected_tool
 
+    def edit_shown_path(self):
+        """The path shown last ready to drag: its layer active, its shape
+        selected, Edit Shapes picked. The facade skips selectTool when that
+        tool is already the current one, whatever layer is active."""
+        if self.shown_path is not None and self.path_layer(self.shown_path) is not None:
+            self.selectTool(EDIT_SHAPES_TOOL)
+
+    @staticmethod
+    def select_shape(layer):
+        """Edit Shapes shows the nodes of the selected shapes only. No
+        window, no selection."""
+        shape = KritaNative.shape_in(layer)
+        if shape is not None and krita().activeWindow() is not None:
+            shape.select()
+
     @pyqtSlot(str)
     def selectTool(self, tool_id):
-        """Edit Shapes: the path shown last made the active layer (its shape
-        is what the tool edits); any other tool gives the user's layer back."""
+        """Edit Shapes: the path shown last made the active layer and its
+        shape selected (what the tool edits); any other tool gives the user's
+        layer back."""
         document = self.document()
         if document is not None:
             self.switch_layer(document, tool_id == EDIT_SHAPES_TOOL)
@@ -532,6 +596,7 @@ class KritaNative(QObject):
             if active is not None and active.uniqueId() != layer.uniqueId():
                 self.node_before_edit = active
             document.setActiveNode(layer)
+            self.select_shape(layer)
             return
         if not is_editing and self.node_before_edit is not None:
             document.setActiveNode(self.node_before_edit)

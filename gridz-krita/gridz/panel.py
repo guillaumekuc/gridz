@@ -321,7 +321,8 @@ class GridzPanel(QWidget):
         self.vp_count.addItems(["1", "2", "3"])
         self.vp_count.setCurrentIndex(2)
         self.vp_count.setToolTip("How many vanishing points the guides match. Each one is a pair of guide "
-                                 "lines: drag their ends with Edit Shapes.")
+                                 "lines: drag their ends with Edit Shapes (picked for you; click the tab "
+                                 "again to get it back). The solved grid shows under them.")
         self.vp_count.activated.connect(self.set_match_count)
         row.addWidget(self.vp_count)
         layout.addLayout(row)
@@ -351,11 +352,6 @@ class GridzPanel(QWidget):
         self.match_status = QLabel("")
         self.match_status.setWordWrap(True)
         layout.addWidget(self.match_status)
-        self.preview_button = QPushButton("Preview", enabled=False)
-        self.preview_button.setToolTip("Shows the grid solved from the guides, updated after each move. "
-                                       "Click again for the guides.")
-        self.preview_button.clicked.connect(self.toggle_preview)
-        layout.addWidget(self.preview_button)
         row = QHBoxLayout()
         self.match_button = QPushButton("✓")
         self.match_button.setToolTip("Validate: draws the grid from the guides. The guides are kept for "
@@ -764,10 +760,6 @@ class GridzPanel(QWidget):
             is_valid = is_valid and state not in ("lost", "parallel")
         self.match_button.setEnabled(is_valid and is_solved)
 
-    def show_preview_button(self, is_available, view):
-        self.preview_button.setEnabled(is_available)
-        self.preview_button.setText("Guides" if view == "preview" else "Preview")
-
     @staticmethod
     def read_match_answer(text):
         parts = (str(text or "").split("|") + ["", "", "", ""])[:4]
@@ -783,8 +775,6 @@ class GridzPanel(QWidget):
                                       self.match_note)
         if answer["camera"]:
             self.display_camera(answer["camera"])
-            showing = "preview" if self.preview_button.text() == "Guides" else "guides"
-            self.show_preview_button(True, showing)
 
     def poll_guides(self):
         if not self.is_match_open:
@@ -808,13 +798,15 @@ class GridzPanel(QWidget):
     def show_guides(self):
         self.show_match_choices()
         self.show_vp_states([])
-        self.show_preview_button(False, "guides")
         self.call("showGuides", self.match_count, self.center_mode)
+        self.engine.native.edit_shown_path()
         self.start_live()
 
     def open_match(self):
         self.match_tab.setChecked(True)
         if self.is_match_open:
+            # The tab clicked again after another tool or layer was picked.
+            self.engine.native.edit_shown_path()
             return
         if self.engine.native.document() is None:
             self.show_settings_tab()
@@ -865,19 +857,15 @@ class GridzPanel(QWidget):
         self.show_match_choices()
         self.match_status.setText(self.match_note)
         self.call("setMatchCenter", mode)
+        self.engine.native.edit_shown_path()
         self.poll_guides()
 
     def reset_guide(self, index):
         if not self.is_match_open:
             return
-        self.show_preview_button(False, "guides")
         self.call("resetGuide", index)
+        self.engine.native.edit_shown_path()
         self.poll_guides()
-
-    def toggle_preview(self):
-        view = "preview" if self.preview_button.text() == "Preview" else "guides"
-        self.call("showMatchPath", view)
-        self.show_preview_button(True, view)
 
     def cancel_match(self):
         self.stop_live(True)

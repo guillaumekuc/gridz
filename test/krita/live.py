@@ -419,9 +419,10 @@ def run_panel(scenario):
     result["shownAgain"] = [panel.is_grid_hidden, native.pixel_layer("Gridz").visible()]
     panel.open_match()
     result["guides"] = native.hasPath("guides 3VP [Gridz]")
-    result["guidesShownAlone"] = [node.name() for node in document.rootNode().childNodes()
-                                  if node.visible() and "[Gridz]" in node.name() or node.name() == "Gridz" and node.visible()]
     panel.poll_guides()
+    # Bottom to top, the live ones only.
+    result["matchLayers"] = [[node.name(), node.visible()] for node in document.rootNode().childNodes()
+                             if node.name() == "Gridz" or "[Gridz]" in node.name()]
     result["vpStates"] = [row[1].text() for row in panel.vp_rows]
     panel.perspective_match()
     result["afterMatch"] = [panel.is_match_open, panel.pages.currentIndex(),
