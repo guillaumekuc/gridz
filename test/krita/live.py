@@ -336,6 +336,21 @@ def check_fields(panel):
     return {"gaps": gaps, "scrubbed": scrubbed, "cursors": [int(cursor) for cursor in cursors]}
 
 
+def check_spacing(panel):
+    """The px between the Drag grab and the buttons under it, then between
+    those buttons, left to right."""
+    from PyQt5.QtWidgets import QApplication
+    panel.resize(230, 600)
+    panel.show()
+    QApplication.processEvents()
+    ring = panel.drag_grab.geometry()
+    row = [button.geometry() for button in
+           (panel.print_button, panel.visibility_button, panel.delete_button)]
+    panel.hide()
+    return [row[1].top() - ring.bottom() - 1] + [
+        right.left() - left.right() - 1 for left, right in zip(row, row[1:])]
+
+
 def check_grab(panel):
     """The Drag grab under the mouse: the state of its ring and button idle,
     over each, pressed, released, left, and over the ring with Z locked; and
@@ -397,6 +412,7 @@ def run_panel(scenario):
     result["fields"] = check_fields(panel)
     result["grab"] = check_grab(panel)
     panel.generate()
+    result["spacing"] = check_spacing(panel)
     result["afterGenerate"] = [native.hasPath("Gridz"), panel.is_grid, panel.generate_button.isHidden()]
     fields["ry"].setText("30")
     fields["ry"].fired.emit()
