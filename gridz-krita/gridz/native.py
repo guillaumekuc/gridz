@@ -203,16 +203,29 @@ class KritaNative(QObject):
             layer = document.createNode(name, "paintlayer")
             if (layer.colorModel(), layer.colorDepth()) != PIXEL_COLOR_SPACE[:2]:
                 layer.setColorSpace(*PIXEL_COLOR_SPACE)
+            active = document.activeNode()
             if name == PREVIEW_NAME:
                 self.add_under_guides(document, layer)
             else:
                 add_on_top(document.rootNode(), layer)
+            self.give_back(document, active)
         width, height = document.width(), document.height()
         pixels = raster.paint(point_lists, width, height)
         layer.setPixelData(pixels, 0, 0, width, height)
         layer.setLocked(True)
         self.painted_sizes[layer.uniqueId().toString()] = (width, height)
         return layer, pixels
+
+    def give_back(self, document, active):
+        """Krita makes an added layer the active one, and drops Edit Shapes
+        when that is a paint layer: the one active before is active again."""
+        if active is None:
+            return
+        edited = self.shown_path and self.path_layer(self.shown_path)
+        if edited and edited.uniqueId() == active.uniqueId():
+            self.edit_shown_path()
+        else:
+            document.setActiveNode(active)
 
     def add_under_guides(self, document, layer):
         """The preview right under the guides, whose lines and nodes stay
@@ -230,7 +243,10 @@ class KritaNative(QObject):
             VECTOR_PATH.fullmatch(node.name()) is not None)
 
     def shape(self, name):
-        layer = self.path_layer(name)
+        return self.shape_in(self.path_layer(name))
+
+    @staticmethod
+    def shape_in(layer):
         shapes = [] if layer is None else layer.shapes()
         return shapes[0] if shapes else None
 
@@ -345,6 +361,9 @@ class KritaNative(QObject):
         if is_active:
             # Edited right now: Edit Shapes goes on with the new one.
             document.setActiveNode(layer)
+            self.select_shape(layer)
+        else:
+            self.give_back(document, active)
         if old is not None:
             self.remove_nodes(document, [old])
         self.forget_guides(document, name)
@@ -385,7 +404,7 @@ class KritaNative(QObject):
         for layer_id in ids:
             self.painted_sizes.pop(layer_id.toString(), None)
             self.written.pop(layer_id.toString(), None)
-        active = document.activeNode()
+        active, target = document.activeNode(), None
         if active is not None and active.uniqueId() in ids:
             others = self.user_layers(document)
             target = self.node_before_edit or (others[-1] if others else None)
@@ -393,6 +412,8 @@ class KritaNative(QObject):
                 document.setActiveNode(target)
         for layer in layers:
             layer.remove()
+        if target is not None and document.activeNode() is None:
+            document.setActiveNode(target)
 
     def user_layers(self, document):
         """The layers at the root but Gridz's live ones."""
@@ -540,10 +561,26 @@ class KritaNative(QObject):
                     return name
         return self.selected_tool
 
+    def edit_shown_path(self):
+        """The path shown last ready to drag: its layer active, its shape
+        selected, Edit Shapes picked. The facade skips selectTool when that
+        tool is already the current one, whatever layer is active."""
+        if self.shown_path is not None and self.path_layer(self.shown_path) is not None:
+            self.selectTool(EDIT_SHAPES_TOOL)
+
+    @staticmethod
+    def select_shape(layer):
+        """Edit Shapes shows the nodes of the selected shapes only. No
+        window, no selection."""
+        shape = KritaNative.shape_in(layer)
+        if shape is not None and krita().activeWindow() is not None:
+            shape.select()
+
     @pyqtSlot(str)
     def selectTool(self, tool_id):
-        """Edit Shapes: the path shown last made the active layer (its shape
-        is what the tool edits); any other tool gives the user's layer back."""
+        """Edit Shapes: the path shown last made the active layer and its
+        shape selected (what the tool edits); any other tool gives the user's
+        layer back."""
         document = self.document()
         if document is not None:
             self.switch_layer(document, tool_id == EDIT_SHAPES_TOOL)
@@ -559,6 +596,7 @@ class KritaNative(QObject):
             if active is not None and active.uniqueId() != layer.uniqueId():
                 self.node_before_edit = active
             document.setActiveNode(layer)
+            self.select_shape(layer)
             return
         if not is_editing and self.node_before_edit is not None:
             document.setActiveNode(self.node_before_edit)

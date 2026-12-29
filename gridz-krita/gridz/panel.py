@@ -321,8 +321,8 @@ class GridzPanel(QWidget):
         self.vp_count.addItems(["1", "2", "3"])
         self.vp_count.setCurrentIndex(2)
         self.vp_count.setToolTip("How many vanishing points the guides match. Each one is a pair of guide "
-                                 "lines: drag their ends with Edit Shapes. The solved grid shows "
-                                 "under them.")
+                                 "lines: drag their ends with Edit Shapes (picked for you; click the tab "
+                                 "again to get it back). The solved grid shows under them.")
         self.vp_count.activated.connect(self.set_match_count)
         row.addWidget(self.vp_count)
         layout.addLayout(row)
@@ -799,11 +799,14 @@ class GridzPanel(QWidget):
         self.show_match_choices()
         self.show_vp_states([])
         self.call("showGuides", self.match_count, self.center_mode)
+        self.engine.native.edit_shown_path()
         self.start_live()
 
     def open_match(self):
         self.match_tab.setChecked(True)
         if self.is_match_open:
+            # The tab clicked again after another tool or layer was picked.
+            self.engine.native.edit_shown_path()
             return
         if self.engine.native.document() is None:
             self.show_settings_tab()
@@ -854,12 +857,14 @@ class GridzPanel(QWidget):
         self.show_match_choices()
         self.match_status.setText(self.match_note)
         self.call("setMatchCenter", mode)
+        self.engine.native.edit_shown_path()
         self.poll_guides()
 
     def reset_guide(self, index):
         if not self.is_match_open:
             return
         self.call("resetGuide", index)
+        self.engine.native.edit_shown_path()
         self.poll_guides()
 
     def cancel_match(self):
