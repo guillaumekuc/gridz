@@ -671,6 +671,7 @@ class GridzPanel(QWidget):
             self.setEnabled(False)
             return
         self.setEnabled(True)
+        self.engine.native.stow_match()
         _answer, events = self.call("gridCheck")
         is_grid = bool(self.event_data(events, "gridExists"))
         _answer, events = self.call("sendDocId")
