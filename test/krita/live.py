@@ -351,6 +351,27 @@ def check_spacing(panel):
         right.left() - left.right() - 1 for left, right in zip(row, row[1:])]
 
 
+def check_room(panel):
+    """Docker sizes to [the Drag grab's circle, px left under the last
+    button], then the px between the fields' right edge and the panel's.
+    GRIDZ_LIVE_SHOTS: a png of each."""
+    from PyQt5.QtCore import QPoint
+    from PyQt5.QtWidgets import QApplication
+    folder = os.environ.get("GRIDZ_LIVE_SHOTS")
+    sizes = []
+    panel.show()
+    for width, height in [(230, panel.minimumSizeHint().height()), (305, 550), (305, 900)]:
+        panel.resize(width, height)
+        QApplication.processEvents()
+        sizes.append([panel.drag_grab.diameter(), panel.height() - panel.match_toggle.geometry().bottom() - 1])
+        if folder:
+            panel.grab().save(os.path.join(folder, "room-%dx%d.png" % (width, panel.height())))
+    field = panel.fields["fov"]
+    beside = panel.width() - field.mapTo(panel, QPoint(field.width(), 0)).x()
+    panel.hide()
+    return {"sizes": sizes, "besideFields": beside}
+
+
 def check_grab(panel):
     """The Drag grab under the mouse: the state of its ring and button idle,
     over each, pressed, released, left, and over the ring with Z locked; and
@@ -359,12 +380,19 @@ def check_grab(panel):
     from PyQt5.QtGui import QImage, QMouseEvent
     from PyQt5.QtWidgets import QApplication, QWidget
     grab = panel.drag_grab
-    middle = QPointF(36, 36)
-    on_ring = QPointF(36, 5)
     states = []
     alphas = []
 
-    def mouse(kind, point, button=Qt.NoButton, buttons=Qt.NoButton):
+    def middle():
+        return grab.center()
+
+    def on_ring():
+        """Read when used: painting a hidden widget lays it out again."""
+        return QPointF(QPoint(round(grab.center().x()),
+                              round(grab.center().y() - grab.diameter() * 0.43)))
+
+    def mouse(kind, place, button=Qt.NoButton, buttons=Qt.NoButton):
+        point = place()
         QApplication.sendEvent(grab, QMouseEvent(kind, point, QPointF(grab.mapToGlobal(point.toPoint())),
                                                  button, buttons, Qt.NoModifier))
         note()
@@ -376,7 +404,7 @@ def check_grab(panel):
         image = QImage(grab.size(), QImage.Format_ARGB32)
         image.fill(Qt.transparent)
         grab.render(image, QPoint(), flags=QWidget.RenderFlags())
-        alphas.append(image.pixelColor(on_ring.toPoint()).alpha())
+        alphas.append(image.pixelColor(on_ring().toPoint()).alpha())
 
     note()
     ring_alpha()
@@ -557,6 +585,7 @@ def run_panel(scenario):
     result["grab"] = check_grab(panel)
     panel.generate()
     result["spacing"] = check_spacing(panel)
+    result["room"] = check_room(panel)
     result["afterGenerate"] = [native.hasPath("Gridz"), panel.is_grid, panel.generate_button.isHidden()]
     fields["ry"].setText("30")
     fields["ry"].fired.emit()
