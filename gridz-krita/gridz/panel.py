@@ -44,6 +44,8 @@ ROW_GAP_PX = 8
 ITEM_GAP_PX = 6
 # Around the Drag grab and Persp. Match: a drag never starts on a neighbour.
 SECTION_GAP_PX = 12
+# The docker's border, near the gaps inside: a thinner one looks cramped.
+PANEL_MARGIN_PX = 10
 # Room for the axis button beside the centred value.
 AXIS_FIELD_WIDTH_PX = 84
 # Fields that touch, top to bottom.
@@ -159,7 +161,7 @@ class GridzPanel(QWidget):
 
     def build(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setContentsMargins(PANEL_MARGIN_PX, PANEL_MARGIN_PX, PANEL_MARGIN_PX, PANEL_MARGIN_PX)
         layout.setSpacing(SECTION_GAP_PX)
         layout.addWidget(self.build_settings())
         self.match_toggle = QPushButton("Persp. Match", checkable=True)
