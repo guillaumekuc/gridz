@@ -292,6 +292,18 @@ def run_match_and_print(scenario):
     return result
 
 
+def check_signs(panel):
+    """The center of vision as shown once typed: X, then Y in px (up is +),
+    then a curvature, which has no negative side."""
+    shown = []
+    for name, text in [("cvx", "25"), ("cvx", "+30 %"), ("cvx", "-25"), ("cvx", "0"),
+                       ("cvy", "0 px"), ("cvy", "0"), ("curvature", "40"), ("curvature", "0")]:
+        panel.fields[name].setText(text)
+        panel.fields[name].fired.emit()
+        shown.append(panel.fields[name].text())
+    return shown
+
+
 def check_fields(panel):
     """The number fields as laid out and under the mouse: the gap in px under
     each field of a group, and the cursor idle, scrubbed, after a scrub,
@@ -581,6 +593,7 @@ def run_panel(scenario):
     fields = panel.fields
     panel.init_gridz()
     result["defaults"] = [fields[name].text() for name in ["cvx", "cvy", "fov", "fLength", "rx", "density"]]
+    result["signs"] = check_signs(panel)
     result["fields"] = check_fields(panel)
     result["grab"] = check_grab(panel)
     panel.generate()
