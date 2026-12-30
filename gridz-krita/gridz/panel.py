@@ -632,8 +632,7 @@ class GridzPanel(QWidget):
 
     def draft_density(self):
         self.send_density()
-        if not self.is_match_open:
-            self.redraw("draftDensity")
+        self.redraw("draftDensity")
 
     def update_density_setting(self):
         """The count shown, for the next grid and the next session."""
@@ -643,9 +642,7 @@ class GridzPanel(QWidget):
     def update_density(self):
         self.interpret("density")
         self.update_density_setting()
-        # The preview has its own few rays: Validate draws these.
-        if not self.is_match_open:
-            self.commit()
+        self.commit()
 
     # Grid buttons
 
@@ -877,8 +874,8 @@ class GridzPanel(QWidget):
 
     def solve_again(self):
         """A value the guides do not solve was changed: they are solved with
-        it. It stays as typed (the answer's focal length is recomputed from
-        a rounded field of view)."""
+        it, the preview drawn again (Subdivisions too). It stays as typed (the
+        answer's focal length is recomputed from a rounded field of view)."""
         typed = self.typed_texts()
         self.sync_vars()
         # Same mode: only makes the next preview solve the guides again.
