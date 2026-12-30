@@ -414,6 +414,21 @@ def texts(panel):
     return {name: field.text() for name, field in panel.fields.items()}
 
 
+def painted_count(native, name):
+    """How many pixels of a painted path are not transparent."""
+    layer, document = native.pixel_layer(name), native.document()
+    return sum(1 for alpha in bytes(layer.pixelData(0, 0, document.width(), document.height()))[3::4] if alpha)
+
+
+def match_layout(panel):
+    """[the match button under the grid controls, no padlock on a solved
+    row, a padlock on Subdivisions]."""
+    layout = panel.layout()
+    return [layout.indexOf(panel.match_toggle) == layout.indexOf(panel.grid_controls) + 1,
+            all(button.isHidden() == any(panel.fields[name].property("solved") for name in panel.locked_fields[key])
+                for key, button in panel.locks.items()), not panel.locks["density"].isHidden()]
+
+
 def bend_guides(native, name):
     """The guides dragged by hand to a far-off camera that still solves:
     every end moved, unevenly."""
@@ -457,6 +472,7 @@ def run_match_panel(scenario):
     panel.poll_guides()
     result["open"] = match_state(panel)
     result["solved"] = texts(panel)
+    result["layout"] = match_layout(panel)
     shoot(panel, "matching")
     seeded = json.loads(native.readPath(guides))
     bend_guides(native, guides)
@@ -475,10 +491,14 @@ def run_match_panel(scenario):
     result["lost"] = [panel.match_status.text(), panel.match_button.isEnabled()]
     panel.reset_guide(0)
     result["found"] = [json.loads(native.readPath(guides)), panel.match_button.isEnabled()]
-    # Subdivisions typed while matching draws no grid.
-    fields["density"].setText("96")
-    fields["density"].fired.emit()
-    wait_redraw(panel)
+    # Subdivisions while matching: the preview follows, scrubbed or typed; no grid drawn.
+    result["density"] = [painted_count(native, "preview [Gridz]")]
+    for text, signal in [("128", "scrubbed"), ("32", "fired")]:
+        fields["density"].setText(text)
+        getattr(fields["density"], signal).emit()
+        wait_redraw(panel)
+        result["density"].append(painted_count(native, "preview [Gridz]"))
+    result["densityKept"] = [fields["density"].text(), native.hasPath("Gridz")]
     panel.cancel_match()
     result["cancelled"] = [texts(panel), match_state(panel), native.kept_guides(), native.hasPath("Gridz"),
                            [node.name() for node in document.rootNode().childNodes()]]
