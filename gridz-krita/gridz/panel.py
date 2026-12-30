@@ -38,14 +38,15 @@ CAMERA_FIELDS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "axis", "height", "width
 # spacing of their own, so the fields of a group touch.
 CENTER_ROW, FOV_ROW, CURVATURE_ROW, ROTATION_ROW, DENSITY_ROW = 0, 3, 6, 8, 12
 GAP_ROWS = [2, 5, 7, 11]
-ROW_GAP_PX = 8
+ROW_GAP_PX = 10
 # Between buttons side by side, and the rows of Persp. Match. Set on each
 # layout: one nested in the settings' grid would inherit its 0.
 ITEM_GAP_PX = 6
 # Around the Drag grab and Persp. Match: a drag never starts on a neighbour.
 SECTION_GAP_PX = 12
-# The docker's border, near the gaps inside: a thinner one looks cramped.
-PANEL_MARGIN_PX = 10
+# The docker's border: as much room above the first field as between two
+# fields that don't touch.
+PANEL_MARGIN_PX = ROW_GAP_PX
 # Room for the axis button beside the centred value.
 AXIS_FIELD_WIDTH_PX = 84
 # Fields that touch, top to bottom.
