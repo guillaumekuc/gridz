@@ -271,6 +271,7 @@ function checkPanel(panel) {
   checkGrab(panel.grab);
   assert.deepStrictEqual(panel.spacing, [12, 6, 6], 'room under the Drag grab and between the buttons');
   checkRoom(panel.room);
+  checkFieldGaps(panel.fieldGaps);
   assert.deepStrictEqual(panel.afterGenerate, [true, true, true], 'Generate draws the grid, its buttons shown');
   assert.deepStrictEqual(panel.typed, ['11°', '30°'], '0.2 rad read as 11°');
   assert.deepStrictEqual(panel.readBack, [[400, 600, 90, 11, 30, 12, 'h', 1200, 800]], 'typed and rolled values drawn');
@@ -298,6 +299,13 @@ function checkRoom(room) {
   assert.strictEqual(tall[0], GRAB_SIZE.max, 'Drag grab stops growing');
   assert.deepStrictEqual([usual[1], tall[1]], [PANEL_MARGIN, PANEL_MARGIN], 'last button at the bottom');
   assert.ok(room.besideFields <= 60, `only the padlocks beside the fields: ${room.besideFields} px`);
+}
+
+// live.py check_field_gaps: above the first field as between separate fields.
+function checkFieldGaps(sizes) {
+  sizes.forEach((gaps) => {
+    assert.deepStrictEqual(gaps, gaps.map(() => PANEL_MARGIN), 'same room above the first field as between fields');
+  });
 }
 
 // [ring, button] of the Drag grab, in live.py check_grab's order.
