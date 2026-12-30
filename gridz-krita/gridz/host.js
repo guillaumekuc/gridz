@@ -1587,7 +1587,8 @@ Gridz.curves = (function () {
 
   // Adds `point` after the run's last point, with the points between them a
   // chord too long needs (see WRAP_JUMP). A long chord with both ends past
-  // the canvas's farthest corner is cut, not halved: it never shows.
+  // the canvas's farthest corner is cut, not halved: it never shows, since
+  // walkCircle stops at the point nearest f.
   function extend(trace, point, depth) {
     var last = trace.run.length > 0 ? trace.run[trace.run.length - 1] : null;
     var middle;
@@ -1608,21 +1609,80 @@ Gridz.curves = (function () {
     trace.run.push(point);
   }
 
-  // The circle sampled at `count` steps, both ends (VP and anti-VP)
-  // included, as runs of page points where it is defined and continuous.
-  function sampledRuns(circle, lens, count, farDistance, reach) {
-    var trace = { circle: circle, lens: lens, farDistance: farDistance, reach: reach, runs: [], run: [] };
-    var sampleIndex;
-    var point;
-    for (sampleIndex = 0; sampleIndex <= count; sampleIndex++) {
-      point = sampleAt(trace, HALF_TURN * sampleIndex / count);
-      if (point === null) {
-        cutRun(trace);
-        continue;
+  // The last parameter with a page point between `inside` (has one) and
+  // `outside` (has none).
+  function lastDefined(trace, inside, outside) {
+    var halving;
+    var middle;
+    for (halving = 0; halving < JUMP_DEPTH; halving++) {
+      middle = (inside + outside) / 2;
+      if (sampleAt(trace, middle) === null) {
+        outside = middle;
+      } else {
+        inside = middle;
+      }
+    }
+
+    return inside;
+  }
+
+  // Where the page ends between two steps (the rim, or too far), the run goes
+  // up to there: near the rim one step can cross the canvas.
+  function extendToEdge(trace, inside, outside) {
+    var edge = lastDefined(trace, inside, outside);
+    if (edge !== inside) {
+      extend(trace, sampleAt(trace, edge), JUMP_DEPTH);
+    }
+  }
+
+  // Goes on from trace.last, the parameter of the step before, to `parameter`.
+  function stepTo(trace, parameter) {
+    var point = sampleAt(trace, parameter);
+    if (point === null) {
+      if (trace.wasDefined) {
+        extendToEdge(trace, trace.last, parameter);
+      }
+      cutRun(trace);
+    } else {
+      if (trace.last !== null && !trace.wasDefined) {
+        extendToEdge(trace, parameter, trace.last);
       }
       extend(trace, point, JUMP_DEPTH);
     }
+    trace.last = parameter;
+    trace.wasDefined = point !== null;
+  }
+
+  function isOutOfReach(trace, parameter) {
+    var point = sampleAt(trace, parameter);
+
+    return point === null || isFar(point, trace.lens, trace.reach);
+  }
+
+  // The circle walked in `count` steps, both ends (VP and anti-VP) included.
+  // Its distance from f has one minimum: when that falls between two steps
+  // out of the canvas's reach, it is a step too, or the line would be missed.
+  function walkCircle(trace, count) {
+    var nearest = Math.atan2(trace.circle.across.z, trace.circle.axis.z);
+    var step = HALF_TURN / count;
+    var sampleIndex;
+    trace.last = null;
+    trace.wasDefined = false;
+    stepTo(trace, 0);
+    for (sampleIndex = 1; sampleIndex <= count && !trace.crosses; sampleIndex++) {
+      if (nearest > (sampleIndex - 1) * step && nearest < sampleIndex * step &&
+        isOutOfReach(trace, (sampleIndex - 1) * step) && isOutOfReach(trace, sampleIndex * step)) {
+        stepTo(trace, nearest);
+      }
+      stepTo(trace, sampleIndex * step);
+    }
     cutRun(trace);
+  }
+
+  // The circle as runs of page points where it is defined and continuous.
+  function sampledRuns(circle, lens, count, farDistance, reach) {
+    var trace = { circle: circle, lens: lens, farDistance: farDistance, reach: reach, runs: [], run: [] };
+    walkCircle(trace, count);
 
     return trace.runs;
   }
@@ -1678,16 +1738,7 @@ Gridz.curves = (function () {
       runs: [], run: [],
       canvas: canvas, crosses: false
     };
-    var sampleIndex;
-    var point;
-    for (sampleIndex = 1; sampleIndex < count && !trace.crosses; sampleIndex++) {
-      point = sampleAt(trace, HALF_TURN * sampleIndex / count);
-      if (point === null) {
-        cutRun(trace);
-        continue;
-      }
-      extend(trace, point, JUMP_DEPTH);
-    }
+    walkCircle(trace, count);
 
     return trace.crosses;
   }
