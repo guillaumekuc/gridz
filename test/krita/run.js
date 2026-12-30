@@ -262,10 +262,10 @@ const CURSOR = { drag: 6, type: 4, locked: 0 };
 // 800 x 1200 canvas.
 function checkPanel(panel) {
   assert.deepStrictEqual(panel.defaults, ['0 %', '0 %', '90°', '12 mm', '0°', '64']);
-  assert.deepStrictEqual(panel.signs, ['+25 %', '+30 %', '-25 %', '0 %', '+100 %', '0 %', '40 %', '0 %'],
-    'center of vision: + above 0, no sign on 0');
+  assert.deepStrictEqual(panel.signs, ['+25 %', '+30 %', '-25 %', '0 %', '+100 %', '0 %', '40 %', '0 %',
+    '+20°', '-20°', '0°', '+35°', '0°', '+8°', '0°'], 'center of vision and rotations: + above 0, no sign on 0');
   assert.deepStrictEqual(panel.fields.gaps, [0, 0, 0, 0], 'grouped fields touch');
-  assert.strictEqual(panel.fields.scrubbed, '15°', 'dragged 15 px');
+  assert.strictEqual(panel.fields.scrubbed, '+15°', 'dragged 15 px');
   const { drag, type, locked } = CURSOR;
   assert.deepStrictEqual(panel.fields.cursors, [drag, drag, drag, type, drag, locked], 'cursor: drag until typing');
   checkGrab(panel.grab);
@@ -273,7 +273,7 @@ function checkPanel(panel) {
   checkRoom(panel.room);
   checkFieldGaps(panel.fieldGaps);
   assert.deepStrictEqual(panel.afterGenerate, [true, true, true], 'Generate draws the grid, its buttons shown');
-  assert.deepStrictEqual(panel.typed, ['11°', '30°'], '0.2 rad read as 11°');
+  assert.deepStrictEqual(panel.typed, ['+11°', '+30°'], '0.2 rad read as 11°');
   assert.deepStrictEqual(panel.readBack, [[400, 600, 90, 11, 30, 12, 'h', 1200, 800]], 'typed and rolled values drawn');
   assert.deepStrictEqual(panel.printed, ['Background', 'Gridz [0, 0, 90, h, 0]', 'Gridz']);
   assert.deepStrictEqual(panel.shownAgain, [false, true], 'Print hides the grid, the button shows it again');
@@ -281,7 +281,7 @@ function checkPanel(panel) {
   assert.deepStrictEqual(panel.matchLayers, [['Gridz', false], ['preview [Gridz]', true], ['guides 3VP [Gridz]', true]],
     'guides shown over their preview, the grid hidden');
   assert.deepStrictEqual(panel.vpStates, ['✓', '✓', '✓']);
-  assert.deepStrictEqual(panel.afterMatch, [false, true, ['11°', '30°', '12°']], 'Match gives the grid back, its controls gone');
+  assert.deepStrictEqual(panel.afterMatch, [false, true, ['+11°', '+30°', '+12°']], 'Match gives the grid back, its controls gone');
   assert.deepStrictEqual(panel.afterCrop.slice(1), [{ width: 600, height: 1100 }, '0 %', '0 %'], 'crop followed');
   checkCurvedPanel(panel);
   assert.deepStrictEqual(panel.afterDelete, [false, false, '0°'], 'Delete, defaults back');
@@ -374,8 +374,8 @@ function checkMatchPanel(panel) {
   assert.deepStrictEqual(panel.cancelled, [panel.typed, AT_REST, null, false, ['Background']],
     'Cancel without a grid: typed values back, nothing drawn, no guides kept');
   assert.deepStrictEqual(panel.one, [opened, SOLVED_BY_ONE], '1 VP: lens and roll editable');
-  assert.deepStrictEqual(panel.oneTyped, ['50 mm', '8°'], '1 VP: typed values kept');
-  assert.deepStrictEqual(panel.oneReset, ['50 mm', '8°'], '1 VP: kept through a pair reset');
+  assert.deepStrictEqual(panel.oneTyped, ['50 mm', '+8°'], '1 VP: typed values kept');
+  assert.deepStrictEqual(panel.oneReset, ['50 mm', '+8°'], '1 VP: kept through a pair reset');
   assert.deepStrictEqual(panel.shortcuts, ['Background', 'preview [Gridz]', 'guides 1VP [Gridz]'],
     'Show and Print shortcuts wait while matching');
   const [matched, state, guides] = panel.oneMatched;
