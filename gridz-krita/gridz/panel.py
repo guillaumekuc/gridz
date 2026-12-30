@@ -44,6 +44,8 @@ ROW_GAP_PX = 8
 ITEM_GAP_PX = 6
 # Around the Drag grab and Persp. Match: a drag never starts on a neighbour.
 SECTION_GAP_PX = 12
+# Room for the axis button beside the centred value.
+AXIS_FIELD_WIDTH_PX = 84
 # Fields that touch, top to bottom.
 FIELD_GROUPS = [["cvx", "cvy"], ["fov", "fLength"], ["rx", "ry", "rz"]]
 # The values Persp. Match solves, by number of vanishing points: read-only
@@ -238,7 +240,8 @@ class GridzPanel(QWidget):
         group labels with a bracket over their rows, Field of Vision and
         Focal length sharing a bracket, a lock and the axis button,
         Curvature, Subdivisions. Columns: group label, bracket, row label,
-        field, bracket, lock, axis."""
+        field, bracket, lock. The axis button sits in the Field of Vision
+        field: a column of its own would narrow every field."""
         page = QWidget()
         grid = QGridLayout(page)
         grid.setContentsMargins(0, 0, 0, 0)
@@ -277,7 +280,8 @@ class GridzPanel(QWidget):
         self.axis_button = QToolButton()
         self.axis_button.setAutoRaise(True)
         self.axis_button.clicked.connect(self.cycle_axis)
-        grid.addWidget(self.axis_button, FOV_ROW, 6, 2, 1)
+        grid.addWidget(self.axis_button, FOV_ROW, 3, Qt.AlignRight | Qt.AlignVCenter)
+        fields["fov"].setMinimumWidth(AXIS_FIELD_WIDTH_PX)
         grid.addWidget(self.reset_label("Curvature", ROW_TIPS["curvature"], ["curvature"]),
                        CURVATURE_ROW, 0, 1, 3)
         grid.addWidget(fields["curvature"], CURVATURE_ROW, 3)
