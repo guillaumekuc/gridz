@@ -294,10 +294,12 @@ def run_match_and_print(scenario):
 
 def check_signs(panel):
     """The center of vision as shown once typed: X, then Y in px (up is +),
-    then a curvature, which has no negative side."""
+    then a curvature, which has no negative side, then the rotations."""
     shown = []
     for name, text in [("cvx", "25"), ("cvx", "+30 %"), ("cvx", "-25"), ("cvx", "0"),
-                       ("cvy", "0 px"), ("cvy", "0"), ("curvature", "40"), ("curvature", "0")]:
+                       ("cvy", "0 px"), ("cvy", "0"), ("curvature", "40"), ("curvature", "0"),
+                       ("rx", "20"), ("rx", "-20"), ("rx", "0"), ("ry", "+35"), ("ry", "0"),
+                       ("rz", "8"), ("rz", "0")]:
         panel.fields[name].setText(text)
         panel.fields[name].fired.emit()
         shown.append(panel.fields[name].text())
