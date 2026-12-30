@@ -44,6 +44,8 @@ ROW_GAP_PX = 8
 ITEM_GAP_PX = 6
 # Around the Drag grab and Persp. Match: a drag never starts on a neighbour.
 SECTION_GAP_PX = 12
+# Room for the axis button beside the centred value.
+AXIS_FIELD_WIDTH_PX = 84
 # Fields that touch, top to bottom.
 FIELD_GROUPS = [["cvx", "cvy"], ["fov", "fLength"], ["rx", "ry", "rz"]]
 # The values Persp. Match solves, by number of vanishing points: read-only
@@ -171,10 +173,19 @@ class GridzPanel(QWidget):
         self.match_controls = self.build_match()
         self.match_controls.hide()
         layout.addWidget(self.match_controls)
+        # Takes the room left while there is no Drag grab to take it.
         layout.addStretch(1)
         self.load_density()
         self.set_axis("h")
         self.refresh_icons()
+
+    def share_room(self):
+        """The height left goes to the Drag grab, the buttons under it at the
+        panel's bottom; without it, under the last row."""
+        layout = self.layout()
+        is_grab_shown = self.is_grid and not self.is_match_open
+        layout.setStretch(layout.indexOf(self.grid_controls), 1 if is_grab_shown else 0)
+        layout.setStretch(layout.count() - 1, 0 if is_grab_shown else 1)
 
     def reset_label(self, text, tip, fields):
         """A label whose double-click resets fields (tip says so)."""
@@ -238,7 +249,8 @@ class GridzPanel(QWidget):
         group labels with a bracket over their rows, Field of Vision and
         Focal length sharing a bracket, a lock and the axis button,
         Curvature, Subdivisions. Columns: group label, bracket, row label,
-        field, bracket, lock, axis."""
+        field, bracket, lock. The axis button sits in the Field of Vision
+        field: a column of its own would narrow every field."""
         page = QWidget()
         grid = QGridLayout(page)
         grid.setContentsMargins(0, 0, 0, 0)
@@ -269,6 +281,7 @@ class GridzPanel(QWidget):
         ])
         grid.addWidget(self.reset_label("Field of Vision", ROW_TIPS["fov"], ["fov"]), FOV_ROW, 0, 1, 3)
         grid.addWidget(fields["fov"], FOV_ROW, 3)
+        fields["fov"].setMinimumWidth(AXIS_FIELD_WIDTH_PX)
         grid.addWidget(self.reset_label("Focal length", ROW_TIPS["fLength"], ["fov"]), FOV_ROW + 1, 0, 1, 3)
         grid.addWidget(fields["fLength"], FOV_ROW + 1, 3)
         grid.addWidget(Bracket(is_left=False), FOV_ROW, 4, 2, 1)
@@ -277,7 +290,7 @@ class GridzPanel(QWidget):
         self.axis_button = QToolButton()
         self.axis_button.setAutoRaise(True)
         self.axis_button.clicked.connect(self.cycle_axis)
-        grid.addWidget(self.axis_button, FOV_ROW, 6, 2, 1)
+        grid.addWidget(self.axis_button, FOV_ROW, 3, Qt.AlignRight | Qt.AlignVCenter)
         grid.addWidget(self.reset_label("Curvature", ROW_TIPS["curvature"], ["curvature"]),
                        CURVATURE_ROW, 0, 1, 3)
         grid.addWidget(fields["curvature"], CURVATURE_ROW, 3)
@@ -318,7 +331,7 @@ class GridzPanel(QWidget):
         self.drag_grab.read_locks = lambda: tuple(not fields[name].isEnabled() for name in ["rx", "ry", "rz"])
         self.drag_grab.turned.connect(self.on_drag_turn)
         self.drag_grab.released.connect(self.commit)
-        buttons.addWidget(self.drag_grab, 0, Qt.AlignHCenter)
+        buttons.addWidget(self.drag_grab, 1)
         row = QHBoxLayout()
         row.setSpacing(ITEM_GAP_PX)
         self.print_button = QPushButton()
@@ -656,6 +669,7 @@ class GridzPanel(QWidget):
         self.generate_button.setVisible(not is_grid)
         for widget in self.grid_widgets:
             widget.setVisible(is_grid)
+        self.share_room()
         if not is_grid:
             self.set_grid_hidden(False)
 
@@ -807,6 +821,7 @@ class GridzPanel(QWidget):
         # Hidden first: both shown would stretch the docker for a moment.
         (self.grid_controls if is_open else self.match_controls).hide()
         (self.match_controls if is_open else self.grid_controls).show()
+        self.share_room()
         self.refresh_fields()
 
     def leave_match(self):

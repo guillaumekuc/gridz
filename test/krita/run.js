@@ -268,6 +268,7 @@ function checkPanel(panel) {
   assert.deepStrictEqual(panel.fields.cursors, [drag, drag, drag, type, drag, locked], 'cursor: drag until typing');
   checkGrab(panel.grab);
   assert.deepStrictEqual(panel.spacing, [12, 6, 6], 'room under the Drag grab and between the buttons');
+  checkRoom(panel.room);
   assert.deepStrictEqual(panel.afterGenerate, [true, true, true], 'Generate draws the grid, its buttons shown');
   assert.deepStrictEqual(panel.typed, ['11°', '30°'], '0.2 rad read as 11°');
   assert.deepStrictEqual(panel.readBack, [[400, 600, 90, 11, 30, 12, 'h', 1200, 800]], 'typed and rolled values drawn');
@@ -282,6 +283,19 @@ function checkPanel(panel) {
   checkCurvedPanel(panel);
   assert.deepStrictEqual(panel.afterDelete, [false, false, '0°'], 'Delete, defaults back');
   console.log('krita: docker panel: Generate, typed and dragged values, Print, Show, Persp. Match, crop, Delete');
+}
+
+// live.py check_room: smallest docker, a usual one, a tall one.
+const GRAB_SIZE = { min: 72, max: 200 };
+const PANEL_MARGIN = 6;
+
+function checkRoom(room) {
+  const [smallest, usual, tall] = room.sizes;
+  assert.deepStrictEqual(smallest, [GRAB_SIZE.min, PANEL_MARGIN], 'smallest docker');
+  assert.ok(usual[0] > GRAB_SIZE.min && usual[0] <= GRAB_SIZE.max, `Drag grab grows: ${usual[0]} px`);
+  assert.strictEqual(tall[0], GRAB_SIZE.max, 'Drag grab stops growing');
+  assert.deepStrictEqual([usual[1], tall[1]], [PANEL_MARGIN, PANEL_MARGIN], 'last button at the bottom');
+  assert.ok(room.besideFields <= 60, `only the padlocks beside the fields: ${room.besideFields} px`);
 }
 
 // [ring, button] of the Drag grab, in live.py check_grab's order.

@@ -4,7 +4,7 @@ maths in docs/06-grab-drag.md)."""
 import math
 import re
 
-from PyQt5.QtCore import QEvent, QPointF, QRectF, Qt, pyqtSignal
+from PyQt5.QtCore import QEvent, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter, QPalette, QPen
 from PyQt5.QtWidgets import QLineEdit, QSizePolicy, QWidget
 
@@ -205,10 +205,18 @@ class DragGrab(QWidget):
     the mouse turns around the center turns rz. `turned(rx, ry, rz)` while
     dragging (degrees, None for unchanged), `released()` after a move.
     The part under the mouse is highlighted, more while it is pressed. The
-    hand on the button and the open/closed hand cursor, as in the UXP panel."""
+    hand on the button and the open/closed hand cursor, as in the UXP panel.
+    Takes the room the docker has left: a circle centred in it, from MIN_SIZE
+    to MAX_SIZE across."""
 
     DEGREES_PER_PX = 0.25
-    HAND_SIZE = 18
+    MIN_SIZE = 72
+    MAX_SIZE = 200
+    # Fractions of the circle's diameter.
+    RING_WIDTH = 1 / 12
+    BUTTON_SIZE = 0.5
+    HAND_SIZE = 0.25
+    HAND_MAX_PX = 32
     FINE_FACTOR = 0.2
     # Opacity (0-255) of each part: idle, under the mouse, pressed.
     RING_ALPHAS = {"idle": 90, "hover": 145, "pressed": 200}
@@ -218,7 +226,8 @@ class DragGrab(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(72, 72)
+        self.setMinimumSize(self.MIN_SIZE, self.MIN_SIZE)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setToolTip("Center: press and drag, sideways turns Y, up and down turns X.\n"
                         "Ring: drag around it to roll (Z).\nShift: finer.")
         self.start = None
@@ -228,25 +237,39 @@ class DragGrab(QWidget):
         self.read_rotation = lambda: (0, 0, 0)
         self.read_locks = lambda: (False, False, False)
         self.hand = None
-        self.setCursor(Qt.OpenHandCursor)
+
+    def sizeHint(self):
+        return QSize(self.MIN_SIZE, self.MIN_SIZE)
 
     def center(self):
         return QPointF(self.width() / 2.0, self.height() / 2.0)
 
-    def is_on_ring(self, point):
+    def diameter(self):
+        return min(self.width(), self.height(), self.MAX_SIZE)
+
+    def from_center(self, point):
         offset = point - self.center()
-        return math.hypot(offset.x(), offset.y()) > self.width() * 0.3
+        return math.hypot(offset.x(), offset.y())
+
+    def is_on_ring(self, point):
+        return self.from_center(point) > self.diameter() * 0.3
+
+    def circle(self, size):
+        """The square around a centred circle of this diameter."""
+        center = self.center()
+        return QRectF(center.x() - size / 2, center.y() - size / 2, size, size)
 
     def part_at(self, point):
         """What a press at `point` would drag: "ring", "button", or None
         (outside, or the ring with its roll locked)."""
-        if not QRectF(self.rect()).contains(point):
+        if self.from_center(point) > self.diameter() / 2:
             return None
         if not self.is_on_ring(point):
             return "button"
         return None if self.read_locks()[2] else "ring"
 
     def set_hovered(self, part):
+        self.setCursor(Qt.OpenHandCursor if part else Qt.ArrowCursor)
         if part != self.hovered:
             self.hovered = part
             self.update()
@@ -266,26 +289,29 @@ class DragGrab(QWidget):
         text = self.palette().color(self.foregroundRole())
         ring = QColor(text)
         ring.setAlpha(self.RING_ALPHAS[self.part_state("ring")])
-        painter.setPen(QPen(ring, 6))
-        painter.drawEllipse(QRectF(5, 5, self.width() - 10, self.height() - 10))
+        diameter = self.diameter()
+        line = diameter * self.RING_WIDTH
+        painter.setPen(QPen(ring, line))
+        # The line is centred on its path: 2 px of air outside it.
+        painter.drawEllipse(self.circle(diameter - line - 4))
         button = QColor(text)
         button.setAlpha(self.BUTTON_ALPHAS[self.part_state("button")])
         painter.setPen(Qt.NoPen)
         painter.setBrush(button)
-        size = self.width() * 0.5
-        painter.drawEllipse(QRectF((self.width() - size) / 2, (self.height() - size) / 2, size, size))
-        if self.hand is None or self.hand[0] != text.rgba():
-            self.hand = (text.rgba(), pixmap("grab", text, self.HAND_SIZE))
-        painter.drawPixmap(QPointF((self.width() - self.HAND_SIZE) / 2, (self.height() - self.HAND_SIZE) / 2),
-                           self.hand[1])
+        painter.drawEllipse(self.circle(diameter * self.BUTTON_SIZE))
+        size = min(round(diameter * self.HAND_SIZE), self.HAND_MAX_PX)
+        if self.hand is None or self.hand[0] != (text.rgba(), size):
+            self.hand = ((text.rgba(), size), pixmap("grab", text, size))
+        painter.drawPixmap(self.circle(size).topLeft(), self.hand[1])
 
     def mousePressEvent(self, event):
         if event.button() != Qt.LeftButton:
             return
-        is_roll = self.is_on_ring(QPointF(event.pos()))
-        locks = self.read_locks()
-        if is_roll and locks[2]:
+        part = self.part_at(QPointF(event.pos()))
+        if part is None:
             return
+        is_roll = part == "ring"
+        locks = self.read_locks()
         rx, ry, rz = self.read_rotation()
         self.start = {"isRoll": is_roll, "x": event.pos().x(), "y": event.pos().y(),
                       "last": QPointF(event.pos()), "turned": 0.0, "rx": rx, "ry": ry, "rz": rz,
@@ -338,8 +364,7 @@ class DragGrab(QWidget):
             return
         is_moved = self.start["shown"] != ""
         self.start = None
-        self.hovered = self.part_at(QPointF(event.pos()))
-        self.setCursor(Qt.OpenHandCursor)
+        self.set_hovered(self.part_at(QPointF(event.pos())))
         self.update()
         if is_moved:
             self.released.emit()
