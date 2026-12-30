@@ -529,6 +529,61 @@ def shoot(panel, name):
         panel.grab().save(os.path.join(folder, name + ".png"))
 
 
+def settle():
+    """Layouts and zero timers, as Krita's event loop would run them."""
+    from PyQt5.QtWidgets import QApplication
+    for _turn in range(5):
+        QApplication.processEvents()
+
+
+def run_match_height(scenario):
+    """The docker between two others in a window, then floating: every dock's
+    height before Persp. Match, while it is open, and after Cancel; then
+    before and after Validate over a grid."""
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtWidgets import QDockWidget, QMainWindow, QTextEdit
+    from gridz import panel as panel_module
+    document = new_document(scenario["canvas"], 150.0)
+    window = QMainWindow()
+    window.setCentralWidget(QTextEdit())
+    panel = panel_module.GridzPanel()
+    panel.frame_timer.stop()
+    panel.engine.native.document = lambda: document
+    docks = []
+    for content in [QTextEdit(), panel, QTextEdit()]:
+        dock = QDockWidget(window)
+        dock.setWidget(content)
+        window.addDockWidget(Qt.RightDockWidgetArea, dock)
+        docks.append(dock)
+    dock_like_krita(panel)
+    window.resize(900, 1000)
+    window.show()
+    panel.init_gridz()
+    settle()
+
+    def heights():
+        settle()
+        return [dock.height() for dock in docks]
+
+    def through_match(close):
+        window.resizeDocks(docks, [300, 1, 300], Qt.Vertical)
+        steps = [heights()]
+        panel.open_match()
+        steps.append(heights())
+        close()
+        return steps + [heights()]
+
+    result = {"cancelled": through_match(panel.cancel_match)}
+    panel.generate()
+    result["validated"] = through_match(panel.perspective_match)
+    docks[1].setFloating(True)
+    settle()
+    docks[1].resize(260, 1)
+    result["floating"] = through_match(panel.cancel_match)
+    window.hide()
+    return result
+
+
 def run_match_panel(scenario):
     """Persp. Match as a mode of the panel, on a document of its own: read-only
     values, resets after a bad match, one vanishing point, Cancel, with and
@@ -739,12 +794,13 @@ def save(output):
 def __main__(args):
     """GRIDZ_LIVE_STAGE: "reframe" (crop and rotation, alone in its process:
     Krita crashes running the event loop after a document was closed),
-    "frames", "turn", "files", "panel" and "matchPanel" (the docker, same reason), or "rest" (Persp. Match and Print,
+    "frames", "turn", "files", "panel", "matchPanel" and "matchHeight" (the docker, same reason), or "rest" (Persp. Match and Print,
     then the grids)."""
     with open(os.environ["GRIDZ_LIVE_IN"], encoding="utf-8") as source:
         task = json.load(source)
     stage = os.environ.get("GRIDZ_LIVE_STAGE")
-    output = {"stage": stage if stage in ("reframe", "frames", "turn", "files", "panel", "matchPanel") else "match"}
+    output = {"stage": stage if stage in ("reframe", "frames", "turn", "files", "panel", "matchPanel",
+                                                 "matchHeight") else "match"}
     save(output)
     try:
         if output["stage"] == "reframe":
@@ -756,6 +812,8 @@ def __main__(args):
             output["panel"] = run_panel(task["match"])
         elif output["stage"] == "matchPanel":
             output["matchPanel"] = run_match_panel(task["match"])
+        elif output["stage"] == "matchHeight":
+            output["matchHeight"] = run_match_height(task["match"])
         else:
             output["match"] = run_match_and_print(task["match"])
             output["stage"] = "grids"

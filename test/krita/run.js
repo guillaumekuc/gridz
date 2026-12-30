@@ -16,8 +16,8 @@ const scenarios = require('../golden/scenarios.js');
 // coordinate is within this fraction of its size, plus a floor.
 const READ_TOLERANCE = { relative: 2e-5, floorPx: 1e-3 };
 const DEFAULT_RUNNER = 'C:\\Program Files\\Krita (x64)\\bin\\kritarunner.com';
-const STAGE_TIMEOUT_MS = { reframe: 60000, frames: 60000, turn: 40000, files: 60000, panel: 60000, matchPanel: 60000, rest: 120000 };
-const STAGE_ATTEMPTS = { reframe: 5, frames: 2, turn: 5, files: 2, panel: 2, matchPanel: 2, rest: 2 };
+const STAGE_TIMEOUT_MS = { reframe: 60000, frames: 60000, turn: 40000, files: 60000, panel: 60000, matchPanel: 60000, matchHeight: 60000, rest: 120000 };
+const STAGE_ATTEMPTS = { reframe: 5, frames: 2, turn: 5, files: 2, panel: 2, matchPanel: 2, matchHeight: 2, rest: 2 };
 // All the Kritas starting at once: one of them sometimes never gets going.
 const PARALLEL_STAGES = 3;
 const rootFolder = path.join(__dirname, '..', '..');
@@ -385,6 +385,16 @@ function checkMatchPanel(panel) {
   console.log('krita: Persp. Match in one panel: read-only values, resets after a bad match, 1 VP, Cancel');
 }
 
+// The docker's height through Persp. Match (live.py run_match_height): each
+// step lists the docks, Gridz second.
+function checkMatchHeight(result) {
+  Object.entries(result).forEach(([way, [before, open, after]]) => {
+    assert.ok(open[1] > before[1], `${way}: the docker grows for the match controls: ${before[1]}, ${open[1]} px`);
+    assert.deepStrictEqual(after, before, `${way}: every dock back to its height`);
+  });
+  console.log('krita: docker back to its height after Persp. Match, docked and floating');
+}
+
 // GRIDZ_LIVE_STAGES: some stages only ("frames,files"). They share nothing:
 // each one is its own Krita.
 async function main() {
@@ -396,6 +406,7 @@ async function main() {
     files: (result) => checkFiles(result.files),
     panel: (result) => checkPanel(result.panel),
     matchPanel: (result) => checkMatchPanel(result.matchPanel),
+    matchHeight: (result) => checkMatchHeight(result.matchHeight),
     rest(result) {
       checkMatchAndPrint(result.match);
       checkGrids(result, gridIndexes);
