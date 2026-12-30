@@ -363,6 +363,25 @@ def check_spacing(panel):
         right.left() - left.right() - 1 for left, right in zip(row, row[1:])]
 
 
+def check_field_gaps(panel):
+    """Per docker size, the px above the first field, then between the fields
+    that don't touch, top to bottom."""
+    from PyQt5.QtCore import QPoint
+    from PyQt5.QtWidgets import QApplication
+    fields = panel.fields
+    gaps = []
+    panel.show()
+    for width, height in [(230, panel.minimumSizeHint().height()), (305, 550), (305, 900)]:
+        panel.resize(width, height)
+        QApplication.processEvents()
+        tops = {name: field.mapTo(panel, QPoint(0, 0)).y() for name, field in fields.items()}
+        gaps.append([tops["cvx"]] + [
+            tops[below] - tops[above] - fields[above].height()
+            for above, below in [("cvy", "fov"), ("fLength", "curvature"), ("curvature", "rx"), ("rz", "density")]])
+    panel.hide()
+    return gaps
+
+
 def check_room(panel):
     """Docker sizes to [the Drag grab's circle, px left under the last
     button], then the px between the fields' right edge and the panel's.
@@ -626,6 +645,7 @@ def run_panel(scenario):
     panel.generate()
     result["spacing"] = check_spacing(panel)
     result["room"] = check_room(panel)
+    result["fieldGaps"] = check_field_gaps(panel)
     result["afterGenerate"] = [native.hasPath("Gridz"), panel.is_grid, panel.generate_button.isHidden()]
     fields["ry"].setText("30")
     fields["ry"].fired.emit()
