@@ -6,7 +6,7 @@ const assert = require('assert');
 const path = require('path');
 const { loadCore } = require('./loadCore.js');
 
-const { curves, geometry } = loadCore();
+const { curves, geometry, rays } = loadCore();
 const curvedMath = require(path.join(__dirname, '..', '..', 'docs', 'interactive', 'curved-math.js'));
 const CANVAS = { width: 1600, height: 1200 };
 const CANVAS_UNIT = 800;
@@ -211,5 +211,90 @@ test('given a curved grid, when it is drawn, then the circles joining two vanish
       assert.ok(joining.length >= 1, `k ${curveK}, square to ${name}: missing`);
       assert.ok(!joining.some((polyline) => isOverlapped(polyline, joining)), `k ${curveK}, square to ${name}: drawn twice`);
     }
+  }
+});
+
+const WIDE_CANVAS = { width: 4000, height: 2000 };
+const HALF_CIRCLE_SAMPLES = 1500;
+const CELL = 20;
+
+function range(count) {
+  return Array.from({ length: count }, (unused, index) => index);
+}
+
+function isInside(point) {
+  return point !== null && point.x > 5 && point.x < WIDE_CANVAS.width - 5 &&
+    point.y > 5 && point.y < WIDE_CANVAS.height - 5;
+}
+
+// One line of the grid on the canvas, from the maths alone: its half great
+// circle finely sampled.
+function circlePoints(axis, across, lens) {
+  return range(HALF_CIRCLE_SAMPLES + 1).map((sample) => {
+    const cosine = Math.cos(Math.PI * sample / HALF_CIRCLE_SAMPLES);
+    const sine = Math.sin(Math.PI * sample / HALF_CIRCLE_SAMPLES);
+
+    return curves.project({
+      x: cosine * axis.x + sine * across.x,
+      y: cosine * axis.y + sine * across.y,
+      z: cosine * axis.z + sine * across.z,
+    }, lens);
+  }).filter(isInside);
+}
+
+// Every line at the coarsest step, `rayCount` half circles per family.
+function expectedPoints(camera, lens, rayCount) {
+  return rays.familiesOf(geometry.axisDirections(camera.rotation)).flatMap((family) =>
+    range(rayCount).flatMap((step) =>
+      circlePoints(family.axis, rays.acrossAt(family, step * 2 * Math.PI / rayCount), lens)));
+}
+
+function cellAt(pointX, pointY) {
+  return `${Math.floor(pointX / CELL)},${Math.floor(pointY / CELL)}`;
+}
+
+function chordCells([startX, startY], [endX, endY]) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(endX - startX, endY - startY) / 8));
+
+  return range(steps + 1).map((step) =>
+    cellAt(startX + (endX - startX) * step / steps, startY + (endY - startY) * step / steps));
+}
+
+// The CELL px squares the polylines go through.
+function cellsOf(polylines) {
+  return new Set(polylines.flatMap((polyline) =>
+    polyline.slice(1).flatMap((point, index) => chordCells(polyline[index], point))));
+}
+
+function isDrawn(point, cells) {
+  return [-CELL, 0, CELL].some((offsetX) =>
+    [-CELL, 0, CELL].some((offsetY) => cells.has(cellAt(point.x + offsetX, point.y + offsetY))));
+}
+
+// settings: curveK, field of view, rotations X, Y, Z (degrees), center of vision.
+function assertNoHole([curveK, fovDegrees, pitch, yaw, roll, centerX, centerY]) {
+  const camera = cameraOf(fovDegrees, { x: pitch, y: yaw, z: roll }, { x: centerX, y: centerY });
+  const canvasUnit = WIDE_CANVAS.width / 2;
+  const lens = curves.lensFor(camera, canvasUnit, curveK);
+  const cells = cellsOf(curves.flatten(curves.curveLists(camera, canvasUnit, curveK, WIDE_CANVAS, 64), 8));
+  const missing = expectedPoints(camera, lens, 64).filter((point) => !isDrawn(point, cells));
+  assert.strictEqual(missing.length, 0, `k ${curveK}, FoV ${fovDegrees}: missing at ${JSON.stringify(missing[0])}`);
+}
+
+test('given a vanishing point near the canvas edge, when the grid is drawn, then the lines on its short side are there', () => {
+  for (const settings of [
+    [0.45, 90, 0, -47, 0, 2000, 1200], [0.45, 90, 0, 47, 0, 2000, 1200],
+    [0.1, 125.3, 28.4, -67.8, -70.3, 5136.9, -152.4], [0.3, 66, 29.1, 56.8, 0, 2335.7, 313.4],
+  ]) {
+    assertNoHole(settings);
+  }
+});
+
+test('given a wide view, when a line crosses the canvas between two samples near the rim, then it is there', () => {
+  for (const settings of [
+    [0.95, 186.5, -82.6, -16.5, -84.7, 4739.4, 1745], [0.6, 296.5, 8, -0.3, 0, -109.2, 2307.6],
+    [0.95, 185.9, -60.2, 47.5, 0, 1159, 2186], [0.9, 197.5, 70.7, 19.1, -71.6, 1869.1, 187.7],
+  ]) {
+    assertNoHole(settings);
   }
 });
