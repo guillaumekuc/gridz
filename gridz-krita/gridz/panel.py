@@ -291,9 +291,9 @@ class GridzPanel(QWidget):
             "cvx": NumField(" %", is_signed=True), "cvy": NumField(" %", is_signed=True),
             "fov": NumField("°", 0, curvature.STRAIGHT_FOV_MAX_DEG), "fLength": NumField(" mm", 1),
             "curvature": NumField(" %", 0, 100),
-            "rx": NumField("°", -180, 180, is_wrapping=True),
-            "ry": NumField("°", -180, 180, is_wrapping=True),
-            "rz": NumField("°", -180, 180, is_wrapping=True),
+            "rx": NumField("°", -180, 180, is_wrapping=True, is_signed=True),
+            "ry": NumField("°", -180, 180, is_wrapping=True, is_signed=True),
+            "rz": NumField("°", -180, 180, is_wrapping=True, is_signed=True),
             "density": NumField("", RAY_COUNT_RANGE[0], RAY_COUNT_RANGE[1], step=2),
         }
         fields = self.fields

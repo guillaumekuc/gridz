@@ -14,7 +14,7 @@ Shortcuts: Settings > Configure Krita > Keyboard Shortcuts, search "Gridz" (Show
 
 ## Use
 
-- **Values**, laid out and worded like the UXP panel: center of vision (centered %, `+` shown above 0, or type `px`), field of vision or focal length (35 mm equivalent) and its axis (W/H/D), curvature, rotations X/Y/Z, subdivisions. Drag a field sideways to scrub, click it to type, double-click a label to reset it (a group label resets its rows), lock a row. Generate draws the grid.
+- **Values**, laid out and worded like the UXP panel: center of vision (centered %, `+` shown above 0, or type `px`), field of vision or focal length (35 mm equivalent) and its axis (W/H/D), curvature, rotations X/Y/Z (`+` above 0 too), subdivisions. Drag a field sideways to scrub, click it to type, double-click a label to reset it (a group label resets its rows), lock a row. Generate draws the grid.
 - **Curvature** 0–100 %: 0 % straight lines, 50 % circles (stereographic), 100 % fisheye. From 50 % the field of vision goes past 180° (up to 359°); the focal length keeps the same focal distance.
 - **Drag grab**: press the hand and drag (sideways turns Y, up and down X); drag around the ring to roll (Z). Shift: finer. The part under the mouse lights up. It takes the height the docker has left (72 to 200 px across), so the buttons under it stay at the bottom.
 - Icons as in the Photoshop panel: the button in the FoV field picks the axis (width, height, diagonal), a padlock per row. **Print** (printer) copies the grid to a faint layer `Grid #N [rx, ry, rz]` in a `Gridz [cvx, cvy, fov, axis, curvature]` group. **Hide/Show**, **Delete**.
