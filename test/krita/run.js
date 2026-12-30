@@ -16,9 +16,9 @@ const scenarios = require('../golden/scenarios.js');
 // coordinate is within this fraction of its size, plus a floor.
 const READ_TOLERANCE = { relative: 2e-5, floorPx: 1e-3 };
 const DEFAULT_RUNNER = 'C:\\Program Files\\Krita (x64)\\bin\\kritarunner.com';
-const STAGE_TIMEOUT_MS = { reframe: 60000, frames: 60000, turn: 40000, files: 60000, panel: 60000, rest: 120000 };
-const STAGE_ATTEMPTS = { reframe: 5, frames: 2, turn: 5, files: 2, panel: 2, rest: 2 };
-// Six Kritas starting at once: one of them sometimes never gets going.
+const STAGE_TIMEOUT_MS = { reframe: 60000, frames: 60000, turn: 40000, files: 60000, panel: 60000, matchPanel: 60000, rest: 120000 };
+const STAGE_ATTEMPTS = { reframe: 5, frames: 2, turn: 5, files: 2, panel: 2, matchPanel: 2, rest: 2 };
+// All the Kritas starting at once: one of them sometimes never gets going.
 const PARALLEL_STAGES = 3;
 const rootFolder = path.join(__dirname, '..', '..');
 const expected = JSON.parse(fileSystem.readFileSync(path.join(rootFolder, 'test', 'golden', 'expected.json'), 'utf8'));
@@ -277,7 +277,7 @@ function checkPanel(panel) {
   assert.deepStrictEqual(panel.matchLayers, [['Gridz', false], ['preview [Gridz]', true], ['guides 3VP [Gridz]', true]],
     'guides shown over their preview, the grid hidden');
   assert.deepStrictEqual(panel.vpStates, ['✓', '✓', '✓']);
-  assert.deepStrictEqual(panel.afterMatch, [false, 0, ['11°', '30°', '12°']], 'Match gives the grid back, Settings shown');
+  assert.deepStrictEqual(panel.afterMatch, [false, true, ['11°', '30°', '12°']], 'Match gives the grid back, its controls gone');
   assert.deepStrictEqual(panel.afterCrop.slice(1), [{ width: 600, height: 1100 }, '0 %', '0 %'], 'crop followed');
   checkCurvedPanel(panel);
   assert.deepStrictEqual(panel.afterDelete, [false, false, '0°'], 'Delete, defaults back');
@@ -310,12 +310,48 @@ function checkCurvedPanel(panel) {
   const values = panel.curvedReadBack[panel.curvedReadBack.length - 1];
   assert.ok(Math.abs(values[2] - 220) < 1e-6 && values[9] === 60, `curved read back ${JSON.stringify(values)}`);
   assert.deepStrictEqual(panel.curvedLayers, [true, true, 6], 'curved grid: pixels, handles and lens');
-  assert.deepStrictEqual(panel.closedLayers, ['Background', 'Gridz [0, 0, 74, h, 0]', 'Gridz'], 'tab closed: no guides layer');
-  assert.ok(panel.reopenedGuides, 'tab opened again: the guides back');
+  assert.deepStrictEqual(panel.closedLayers, ['Background', 'Gridz [0, 0, 74, h, 0]', 'Gridz'], 'closed: no guides layer');
+  assert.strictEqual(panel.straightened, '0 %', 'Validate makes a curved grid straight');
+  assert.ok(panel.reopenedGuides, 'opened again: the guides back');
   assert.ok(panel.curvedNote.startsWith('Curved grid:'), `Match note: ${panel.curvedNote}`);
   assert.deepStrictEqual(panel.afterCancel, ['220°', '60 %'], 'Cancel keeps the curved grid');
   assert.deepStrictEqual(panel.curvedCrop, [{ width: 500, height: 1100 }, `${croppedFov}°`, '60 %'], 'curved crop followed');
   console.log('krita: docker curvature: 220° at 60 %, read back, Match note, Cancel, crop');
+}
+
+const SOLVED_BY_ONE = ['curvature', 'cvx', 'cvy', 'rx', 'ry'];
+const SOLVED_BY_THREE = ['curvature', 'cvx', 'cvy', 'fLength', 'fov', 'rx', 'ry', 'rz'];
+const AT_REST = [[false, false, true, false], []];
+// A bent match is this many degrees off at least, to be worth a reset.
+const BENT_DEGREES = 5;
+
+// Persp. Match as a mode of the panel (live.py run_match_panel).
+function checkMatchPanel(panel) {
+  const opened = [true, true, false, true];
+  assert.deepStrictEqual(panel.rest, AT_REST, 'closed: grid controls, every field open');
+  assert.deepStrictEqual(panel.open, [opened, SOLVED_BY_THREE], 'open: match controls, solved values read-only');
+  assert.notDeepStrictEqual(panel.bent[0], panel.solved, 'the values follow the guides');
+  assert.ok(Math.abs(parseFloat(panel.bent[0].ry) - parseFloat(panel.solved.ry)) >= BENT_DEGREES, 'guides bent far enough');
+  assert.ok(panel.bent[1], 'the bent guides solve: the case a reset has to leave');
+  const [seeded, reset, resetValues, isValid] = panel.resetAll;
+  assertSameLists(seeded, reset, 'Reset guides after a bad match');
+  assert.deepStrictEqual([resetValues, isValid], [panel.solved, true], 'Reset guides: the values of the opening');
+  assertSameLists(seeded, panel.resetEach, 'each pair reset after a bad match');
+  assert.deepStrictEqual(panel.lost, ['No guides left: Reset guides draws them again.', false], 'guides layer deleted');
+  assertSameLists(seeded, panel.found[0], 'guides back after their layer was deleted');
+  assert.ok(panel.found[1], 'and valid');
+  assert.deepStrictEqual(panel.cancelled, [panel.typed, AT_REST, null, false, ['Background']],
+    'Cancel without a grid: typed values back, nothing drawn, no guides kept');
+  assert.deepStrictEqual(panel.one, [opened, SOLVED_BY_ONE], '1 VP: lens and roll editable');
+  assert.deepStrictEqual(panel.oneTyped, ['50 mm', '8°'], '1 VP: typed values kept');
+  assert.deepStrictEqual(panel.oneReset, ['50 mm', '8°'], '1 VP: kept through a pair reset');
+  assert.deepStrictEqual(panel.shortcuts, ['Background', 'preview [Gridz]', 'guides 1VP [Gridz]'],
+    'Show and Print shortcuts wait while matching');
+  const [matched, state, guides] = panel.oneMatched;
+  assert.deepStrictEqual([matched[5], state, guides], [8, AT_REST, 'guides 1VP [Gridz]'], '1 VP matched with the typed roll');
+  assert.deepStrictEqual(panel.cancelledAgain, [true, true, true, true, 1, true, false],
+    'Cancel with a grid: values, guides, grid, count and visibility as before');
+  console.log('krita: Persp. Match in one panel: read-only values, resets after a bad match, 1 VP, Cancel');
 }
 
 // GRIDZ_LIVE_STAGES: some stages only ("frames,files"). They share nothing:
@@ -328,6 +364,7 @@ async function main() {
     turn: (result) => checkTurn(result.turn),
     files: (result) => checkFiles(result.files),
     panel: (result) => checkPanel(result.panel),
+    matchPanel: (result) => checkMatchPanel(result.matchPanel),
     rest(result) {
       checkMatchAndPrint(result.match);
       checkGrids(result, gridIndexes);

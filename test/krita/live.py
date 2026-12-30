@@ -395,6 +395,130 @@ def check_grab(panel):
     return {"states": states, "ringAlphas": alphas, "isTracking": grab.hasMouseTracking()}
 
 
+def wait_redraw(panel):
+    """The redraw waiting its turn, now (no event loop runs here)."""
+    panel.redraw_timer.stop()
+    panel.send_pending()
+
+
+def match_state(panel):
+    """What shows and what can be typed in: [open, button pressed, grid
+    controls, match controls], then the fields read-only as solved."""
+    return [[panel.is_match_open, panel.match_toggle.isChecked(), not panel.grid_controls.isHidden(),
+             not panel.match_controls.isHidden()],
+            sorted(name for name, field in panel.fields.items()
+                   if field.property("solved") and not field.isEnabled())]
+
+
+def texts(panel):
+    return {name: field.text() for name, field in panel.fields.items()}
+
+
+def bend_guides(native, name):
+    """The guides dragged by hand to a far-off camera that still solves:
+    every end moved, unevenly."""
+    lists = json.loads(native.readPath(name))
+    bent = [[[point[0] * 0.6 + 40 * index, point[1] * 0.7 + 25 * index] for point in points]
+            for index, points in enumerate(lists)]
+    native.write_vector(native.document(), name, bent)
+
+
+def shoot(panel, name):
+    """GRIDZ_LIVE_SHOTS: a folder for pngs of the docker."""
+    folder = os.environ.get("GRIDZ_LIVE_SHOTS")
+    if folder:
+        panel.resize(250, panel.sizeHint().height())
+        panel.grab().save(os.path.join(folder, name + ".png"))
+
+
+def run_match_panel(scenario):
+    """Persp. Match as a mode of the panel, on a document of its own: read-only
+    values, resets after a bad match, one vanishing point, Cancel, with and
+    without a grid."""
+    from gridz import panel as panel_module
+    document = new_document(scenario["canvas"], 150.0)
+    result = {}
+    panel = panel_module.GridzPanel()
+    panel.frame_timer.stop()
+    panel.engine.native.document = lambda: document
+    native = panel.engine.native
+    fields = panel.fields
+    guides = "guides 3VP [Gridz]"
+    panel.init_gridz()
+    for name, text in [("cvx", "10"), ("fov", "70"), ("rx", "20"), ("ry", "35")]:
+        fields[name].setText(text)
+        fields[name].fired.emit()
+        wait_redraw(panel)
+    result["typed"] = texts(panel)
+    result["rest"] = match_state(panel)
+    shoot(panel, "rest-no-grid")
+    # No grid: the guides are seeded from the values alone.
+    panel.open_match()
+    panel.poll_guides()
+    result["open"] = match_state(panel)
+    result["solved"] = texts(panel)
+    shoot(panel, "matching")
+    seeded = json.loads(native.readPath(guides))
+    bend_guides(native, guides)
+    panel.poll_guides()
+    result["bent"] = [texts(panel), panel.match_button.isEnabled()]
+    panel.reset_guides()
+    result["resetAll"] = [seeded, json.loads(native.readPath(guides)), texts(panel), panel.match_button.isEnabled()]
+    bend_guides(native, guides)
+    panel.poll_guides()
+    for index in range(3):
+        panel.reset_guide(index)
+    result["resetEach"] = json.loads(native.readPath(guides))
+    # The guides' layer deleted by hand.
+    native.path_layer(guides).remove()
+    panel.poll_guides()
+    result["lost"] = [panel.match_status.text(), panel.match_button.isEnabled()]
+    panel.reset_guide(0)
+    result["found"] = [json.loads(native.readPath(guides)), panel.match_button.isEnabled()]
+    # Subdivisions typed while matching draws no grid.
+    fields["density"].setText("96")
+    fields["density"].fired.emit()
+    wait_redraw(panel)
+    panel.cancel_match()
+    result["cancelled"] = [texts(panel), match_state(panel), native.kept_guides(), native.hasPath("Gridz"),
+                           [node.name() for node in document.rootNode().childNodes()]]
+    # One vanishing point: the lens and the roll stay the user's.
+    panel.generate()
+    result["gridBefore"] = native.readPath("Gridz")
+    panel.open_match()
+    panel.vp_count.setCurrentIndex(0)
+    panel.set_match_count(0)
+    result["one"] = match_state(panel)
+    for name, text in [("fLength", "50 mm"), ("rz", "8")]:
+        fields[name].setText(text)
+        fields[name].fired.emit()
+        wait_redraw(panel)
+    result["oneTyped"] = [fields[name].text() for name in ["fLength", "rz"]]
+    panel.reset_guide(0)
+    result["oneReset"] = [fields[name].text() for name in ["fLength", "rz"]]
+    panel.toggle_visibility()
+    panel.print_grid()
+    result["shortcuts"] = [node.name() for node in document.rootNode().childNodes() if node.visible()]
+    shoot(panel, "matching-one")
+    panel.perspective_match()
+    _answer, events = panel.call("fetchFromPath")
+    result["oneMatched"] = [events_named(events, "varArray")[-1], match_state(panel), native.kept_guides()["name"]]
+    # Guides kept from that match: Cancel gives them back as they were.
+    kept, grid = native.kept_guides(), native.readPath("Gridz")
+    before = texts(panel)
+    panel.open_match()
+    bend_guides(native, "guides 1VP [Gridz]")
+    panel.poll_guides()
+    panel.set_match_count(2)
+    bent = texts(panel)
+    panel.cancel_match()
+    result["cancelledAgain"] = [before != bent, texts(panel) == before, native.kept_guides() == kept,
+                                native.readPath("Gridz") == grid, panel.match_count,
+                                native.pixel_layer("Gridz").visible(), panel.is_grid_hidden]
+    shoot(panel, "rest")
+    return result
+
+
 def run_panel(scenario):
     """The docker's panel driven like a user: defaults, Generate, a typed
     and a dragged value, Print, Hide, Persp. Match, a crop followed, Delete."""
@@ -441,7 +565,7 @@ def run_panel(scenario):
                              if node.name() == "Gridz" or "[Gridz]" in node.name()]
     result["vpStates"] = [row[1].text() for row in panel.vp_rows]
     panel.perspective_match()
-    result["afterMatch"] = [panel.is_match_open, panel.pages.currentIndex(),
+    result["afterMatch"] = [panel.is_match_open, panel.match_controls.isHidden(),
                             [fields[name].text() for name in ["rx", "ry", "rz"]]]
     old = dict(panel.canvas)
     document.crop(100, 50, scenario["canvas"]["width"] - 200, scenario["canvas"]["height"] - 100)
@@ -464,9 +588,14 @@ def run_panel(scenario):
                               len(json.loads(native.readPath("Gridz")))]
     panel.open_match()
     result["curvedNote"] = panel.match_status.text()
-    panel.show_settings_tab()
-    panel.close_match()
+    panel.perspective_match()
+    result["straightened"] = fields["curvature"].text()
     result["closedLayers"] = [node.name() for node in document.rootNode().childNodes()]
+    fields["curvature"].setText("60")
+    fields["curvature"].fired.emit()
+    fields["fov"].setText("220")
+    fields["fov"].fired.emit()
+    wait_redraw(panel)
     panel.open_match()
     result["reopenedGuides"] = native.path_layer("guides 3VP [Gridz]") is not None
     panel.cancel_match()
@@ -493,12 +622,12 @@ def save(output):
 def __main__(args):
     """GRIDZ_LIVE_STAGE: "reframe" (crop and rotation, alone in its process:
     Krita crashes running the event loop after a document was closed),
-    "frames", "turn", "files", "panel" (the docker, same reason), or "rest" (Persp. Match and Print,
+    "frames", "turn", "files", "panel" and "matchPanel" (the docker, same reason), or "rest" (Persp. Match and Print,
     then the grids)."""
     with open(os.environ["GRIDZ_LIVE_IN"], encoding="utf-8") as source:
         task = json.load(source)
     stage = os.environ.get("GRIDZ_LIVE_STAGE")
-    output = {"stage": stage if stage in ("reframe", "frames", "turn", "files", "panel") else "match"}
+    output = {"stage": stage if stage in ("reframe", "frames", "turn", "files", "panel", "matchPanel") else "match"}
     save(output)
     try:
         if output["stage"] == "reframe":
@@ -508,6 +637,8 @@ def __main__(args):
             output[output["stage"]] = run(task["match"], lambda step: save(dict(output, step=step)))
         elif output["stage"] == "panel":
             output["panel"] = run_panel(task["match"])
+        elif output["stage"] == "matchPanel":
+            output["matchPanel"] = run_match_panel(task["match"])
         else:
             output["match"] = run_match_and_print(task["match"])
             output["stage"] = "grids"

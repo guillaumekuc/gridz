@@ -6,8 +6,11 @@ Settings, laid out and worded like the UXP panel: center of vision
 (curvature.py: past 180° from 50 %, the focal length the same focal
 distance), rotations, subdivisions, a lock per row, double-click a label to
 reset it, Generate, Drag grab with its roll ring, Print, Show/Hide, Delete.
-Persp. Match: guide pairs for 1-3 vanishing points dragged with Edit Shapes,
-previewed live, Match or Cancel. Per document: locks, axis and visibility.
+Persp. Match, a mode of the same panel: its controls take the place of the
+grid buttons, the values stay in sight and follow the guides (pairs for 1-3
+vanishing points dragged with Edit Shapes, previewed live). Validate and
+Cancel are the only ways out; Cancel puts values and guides back as they were
+on opening. Per document: locks, axis and visibility.
 A timer follows the document switch and the frame (crop, resize, rotation).
 """
 import math
@@ -15,7 +18,7 @@ import math
 from PyQt5.QtCore import QEvent, QSize, Qt, QTimer
 from PyQt5.QtGui import QPalette
 from PyQt5.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QMessageBox,
-                             QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+                             QPushButton, QToolButton, QVBoxLayout, QWidget)
 
 from . import curvature
 from .engine import Engine, HostError
@@ -33,16 +36,23 @@ GRID_ICON_SIZE = 18
 CAMERA_FIELDS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "axis", "height", "width", "curvature"]
 # The settings' rows. The rows left out are gaps (ROW_GAP_PX): rows have no
 # spacing of their own, so the fields of a group touch.
-CENTER_ROW, FOV_ROW, CURVATURE_ROW, ROTATION_ROW, DENSITY_ROW, BUTTONS_ROW = 0, 3, 6, 8, 12, 14
-GAP_ROWS = [2, 5, 7, 11, 13]
+CENTER_ROW, FOV_ROW, CURVATURE_ROW, ROTATION_ROW, DENSITY_ROW = 0, 3, 6, 8, 12
+GAP_ROWS = [2, 5, 7, 11]
 ROW_GAP_PX = 8
 # Between buttons side by side, and the rows of Persp. Match. Set on each
 # layout: one nested in the settings' grid would inherit its 0.
 ITEM_GAP_PX = 6
-# Around the Drag grab, and under the tabs: a drag never starts on a neighbour.
+# Around the Drag grab and Persp. Match: a drag never starts on a neighbour.
 SECTION_GAP_PX = 12
 # Fields that touch, top to bottom.
 FIELD_GROUPS = [["cvx", "cvy"], ["fov", "fLength"], ["rx", "ry", "rz"]]
+# The values Persp. Match solves, by number of vanishing points: read-only
+# while it is open. One point keeps the lens and the roll the user sets.
+SOLVED_BY_ONE = ["cvx", "cvy", "curvature", "rx", "ry"]
+SOLVED_FIELDS = {1: SOLVED_BY_ONE, 2: SOLVED_BY_ONE + ["fov", "fLength", "rz"],
+                 3: SOLVED_BY_ONE + ["fov", "fLength", "rz"]}
+SOLVED_TIP = "Solved from the guides."
+NO_GUIDES_TEXT = "No guides left: Reset guides draws them again."
 CURVED_MATCH_NOTE = "Curved grid: the guides follow it at Curvature 0 %; Validate makes it straight."
 # Tooltips: the UXP panel's texts.
 GROUP_TIPS = {
@@ -114,7 +124,8 @@ class GridzPanel(QWidget):
         self.is_match_open = False
         self.match_count = 3
         self.center_mode = "orthocenter"
-        self.hidden_before_match = False
+        # What Cancel puts back, while Persp. Match is open (match_start).
+        self.before_match = None
         self.match_note = ""
         self.pending_frame = None
         self.build()
@@ -148,20 +159,21 @@ class GridzPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(SECTION_GAP_PX)
-        tabs = QHBoxLayout()
-        tabs.setSpacing(ITEM_GAP_PX)
-        self.settings_tab = QPushButton("Settings", checkable=True, checked=True)
-        self.match_tab = QPushButton("Persp. Match", checkable=True)
-        self.settings_tab.clicked.connect(self.close_match)
-        self.match_tab.clicked.connect(self.open_match)
-        tabs.addWidget(self.settings_tab)
-        tabs.addWidget(self.match_tab)
-        layout.addLayout(tabs)
-        self.pages = QStackedWidget()
-        self.pages.addWidget(self.build_settings())
-        self.pages.addWidget(self.build_match())
-        layout.addWidget(self.pages)
+        layout.addWidget(self.build_settings())
+        self.match_toggle = QPushButton("Persp. Match", checkable=True)
+        self.match_toggle.setToolTip("Builds the grid from guides dragged over the picture. While it is open, "
+                                     "click again to get Edit Shapes back.")
+        self.match_toggle.clicked.connect(self.open_match)
+        layout.addWidget(self.match_toggle)
+        self.grid_controls = self.build_grid_controls()
+        layout.addWidget(self.grid_controls)
+        self.match_controls = self.build_match()
+        self.match_controls.hide()
+        layout.addWidget(self.match_controls)
         layout.addStretch(1)
+        self.load_density()
+        self.set_axis("h")
+        self.refresh_icons()
 
     def reset_label(self, text, tip, fields):
         """A label whose double-click resets fields (tip says so)."""
@@ -174,14 +186,23 @@ class GridzPanel(QWidget):
         button = QToolButton(checkable=True)
         button.setAutoRaise(True)
         button.setToolTip(tip)
-        button.toggled.connect(lambda locked: self.apply_lock(button, fields, locked))
+        button.toggled.connect(self.refresh_fields)
         self.locks[key] = button
+        self.locked_fields[key] = fields
         return button
 
-    def apply_lock(self, button, fields, is_locked):
-        button.setIcon(icon("LockClosed" if is_locked else "LockOpen", self.icon_color()))
-        for field in fields:
-            field.setEnabled(not is_locked)
+    def refresh_fields(self):
+        """Read-only: the locked fields, and those Persp. Match solves while
+        it is open (their padlocks wait too)."""
+        solved = SOLVED_FIELDS[self.match_count] if self.is_match_open else []
+        for key, button in self.locks.items():
+            button.setIcon(icon("LockClosed" if button.isChecked() else "LockOpen", self.icon_color()))
+            button.setEnabled(key not in solved)
+            for name in self.locked_fields[key]:
+                field = self.fields[name]
+                field.setEnabled(not button.isChecked() and name not in solved)
+                field.set_solved(name in solved)
+                field.setToolTip(SOLVED_TIP if name in solved else FIELD_TIPS[name])
 
     # Icons: the UXP panel's (icons.py), in the theme's text colour, drawn
     # again when Krita's theme changes.
@@ -220,8 +241,8 @@ class GridzPanel(QWidget):
         grid.setVerticalSpacing(0)
         for row in GAP_ROWS:
             grid.setRowMinimumHeight(row, ROW_GAP_PX)
-        grid.setRowMinimumHeight(BUTTONS_ROW - 1, SECTION_GAP_PX)
         self.locks = {}
+        self.locked_fields = {}
         self.fields = {
             "cvx": NumField(" %"), "cvy": NumField(" %"),
             "fov": NumField("°", 0, curvature.STRAIGHT_FOV_MAX_DEG), "fLength": NumField(" mm", 1),
@@ -232,8 +253,6 @@ class GridzPanel(QWidget):
             "density": NumField("", RAY_COUNT_RANGE[0], RAY_COUNT_RANGE[1], step=2),
         }
         fields = self.fields
-        for name, tip in FIELD_TIPS.items():
-            fields[name].setToolTip(tip)
         for names in FIELD_GROUPS:
             for name in names:
                 fields[name].place = "mid"
@@ -248,7 +267,7 @@ class GridzPanel(QWidget):
         grid.addWidget(self.reset_label("Focal length", ROW_TIPS["fLength"], ["fov"]), FOV_ROW + 1, 0, 1, 3)
         grid.addWidget(fields["fLength"], FOV_ROW + 1, 3)
         grid.addWidget(Bracket(is_left=False), FOV_ROW, 4, 2, 1)
-        grid.addWidget(self.lock_button("fov", [fields["fov"], fields["fLength"]], "Locks both fields."),
+        grid.addWidget(self.lock_button("fov", ["fov", "fLength"], "Locks both fields."),
                        FOV_ROW, 5, 2, 1)
         self.axis_button = QToolButton()
         self.axis_button.setAutoRaise(True)
@@ -257,7 +276,7 @@ class GridzPanel(QWidget):
         grid.addWidget(self.reset_label("Curvature", ROW_TIPS["curvature"], ["curvature"]),
                        CURVATURE_ROW, 0, 1, 3)
         grid.addWidget(fields["curvature"], CURVATURE_ROW, 3)
-        grid.addWidget(self.lock_button("curvature", [fields["curvature"]]), CURVATURE_ROW, 5)
+        grid.addWidget(self.lock_button("curvature", ["curvature"]), CURVATURE_ROW, 5)
         self.add_group(grid, ROTATION_ROW, "Rotation", GROUP_TIPS["rotation"], [
             ("X", "rx", "Pitch: tilts the view up or down, the horizon moves. Double-click for 0."),
             ("Y", "ry", "Yaw: turns the view left or right, the vanishing points slide along the horizon. "
@@ -267,15 +286,21 @@ class GridzPanel(QWidget):
         grid.addWidget(self.reset_label("Subdivisions", ROW_TIPS["density"], ["density"]),
                        DENSITY_ROW, 0, 1, 3)
         grid.addWidget(fields["density"], DENSITY_ROW, 3)
-        grid.addWidget(self.lock_button("density", [fields["density"]], "Locks the subdivisions."),
+        grid.addWidget(self.lock_button("density", ["density"], "Locks the subdivisions."),
                        DENSITY_ROW, 5)
         for name in ["cvx", "cvy", "fov", "fLength", "curvature", "rx", "ry", "rz"]:
             fields[name].scrubbed.connect(self.on_scrub(name))
             fields[name].fired.connect(self.on_fire(name))
         fields["density"].scrubbed.connect(self.draft_density)
         fields["density"].fired.connect(self.update_density)
+        self.refresh_fields()
+        return page
 
-        buttons = QVBoxLayout()
+    def build_grid_controls(self):
+        """Generate, or the grid's own buttons once there is one."""
+        page = QWidget()
+        buttons = QVBoxLayout(page)
+        buttons.setContentsMargins(0, 0, 0, 0)
         buttons.setSpacing(SECTION_GAP_PX)
         self.generate_button = QPushButton("Generate")
         self.generate_button.setToolTip("Set the values, then Generate. Or build the grid from "
@@ -283,6 +308,7 @@ class GridzPanel(QWidget):
         self.generate_button.clicked.connect(self.generate)
         buttons.addWidget(self.generate_button)
         self.drag_grab = DragGrab()
+        fields = self.fields
         self.drag_grab.read_rotation = lambda: tuple(fields[name].number() for name in ["rx", "ry", "rz"])
         self.drag_grab.read_locks = lambda: tuple(not fields[name].isEnabled() for name in ["rx", "ry", "rz"])
         self.drag_grab.turned.connect(self.on_drag_turn)
@@ -303,13 +329,7 @@ class GridzPanel(QWidget):
             button.setIconSize(QSize(GRID_ICON_SIZE, GRID_ICON_SIZE))
             row.addWidget(button)
         buttons.addLayout(row)
-        grid.addLayout(buttons, BUTTONS_ROW, 0, 1, 7)
-        # The spare height goes under the buttons, not between the rows.
-        grid.setRowStretch(BUTTONS_ROW + 1, 1)
         self.grid_widgets = [self.drag_grab, self.print_button, self.visibility_button, self.delete_button]
-        self.load_density()
-        self.set_axis("h")
-        self.refresh_icons()
         return page
 
     def add_group(self, grid, first_row, text, tip, rows):
@@ -321,7 +341,7 @@ class GridzPanel(QWidget):
         for offset, (label, name, row_tip) in enumerate(rows):
             grid.addWidget(self.reset_label(label, row_tip, [name]), first_row + offset, 2)
             grid.addWidget(self.fields[name], first_row + offset, 3)
-            grid.addWidget(self.lock_button(name, [self.fields[name]]), first_row + offset, 5)
+            grid.addWidget(self.lock_button(name, [name]), first_row + offset, 5)
 
     def build_match(self):
         page = QWidget()
@@ -334,8 +354,8 @@ class GridzPanel(QWidget):
         self.vp_count.addItems(["1", "2", "3"])
         self.vp_count.setCurrentIndex(2)
         self.vp_count.setToolTip("How many vanishing points the guides match. Each one is a pair of guide "
-                                 "lines: drag their ends with Edit Shapes (picked for you; click the tab "
-                                 "again to get it back). The solved grid shows under them.")
+                                 "lines: drag their ends with Edit Shapes (picked for you; click Persp. "
+                                 "Match again to get it back). The solved grid shows under them.")
         self.vp_count.activated.connect(self.set_match_count)
         row.addWidget(self.vp_count)
         layout.addLayout(row)
@@ -362,6 +382,10 @@ class GridzPanel(QWidget):
         self.center_combo.activated.connect(self.set_center_mode)
         row.addWidget(self.center_combo)
         layout.addLayout(row)
+        self.reset_guides_button = QPushButton("Reset guides")
+        self.reset_guides_button.setToolTip("Draws every guide again from the values Persp. Match was opened with.")
+        self.reset_guides_button.clicked.connect(self.reset_guides)
+        layout.addWidget(self.reset_guides_button)
         self.match_status = QLabel("")
         self.match_status.setWordWrap(True)
         self.match_status.setAlignment(Qt.AlignLeft | Qt.AlignTop)
@@ -375,12 +399,11 @@ class GridzPanel(QWidget):
                                      "later edits.")
         self.match_button.clicked.connect(self.perspective_match)
         cancel = QPushButton("✕")
-        cancel.setToolTip("Cancel: deletes the guides and the preview, back to the grid and its settings.")
+        cancel.setToolTip("Cancel: the grid, its values and the guides back as they were.")
         cancel.clicked.connect(self.cancel_match)
         row.addWidget(self.match_button)
         row.addWidget(cancel)
         layout.addLayout(row)
-        layout.addStretch(1)
         return page
 
     # Values
@@ -571,16 +594,26 @@ class GridzPanel(QWidget):
                 self.pending_redraw = kind
             return
         self.is_redrawing = True
-        self.sync_vars()
-        self.call(kind)
+        if self.is_match_open:
+            self.solve_again()
+        else:
+            self.sync_vars()
+            self.call(kind)
+            self.set_grid_hidden(False)
         self.is_redrawing = False
-        self.set_grid_hidden(False)
         self.redraw_timer.start(DRAFT_GAP_MS if kind != "update" else 0)
 
     def send_pending(self):
         kind, self.pending_redraw = self.pending_redraw, None
         if kind:
             self.redraw(kind)
+
+    def flush_redraw(self):
+        """The redraw waiting its turn, now: Persp. Match opens or ends on
+        the values shown."""
+        self.redraw_timer.stop()
+        self.send_pending()
+        self.redraw_timer.stop()
 
     def commit(self):
         """The full grid (named apart from QWidget.update, the repaint)."""
@@ -599,13 +632,20 @@ class GridzPanel(QWidget):
 
     def draft_density(self):
         self.send_density()
-        self.redraw("draftDensity")
+        if not self.is_match_open:
+            self.redraw("draftDensity")
+
+    def update_density_setting(self):
+        """The count shown, for the next grid and the next session."""
+        self.send_density()
+        krita().writeSetting(SETTINGS_GROUP, "density", str(int(self.fields["density"].number())))
 
     def update_density(self):
         self.interpret("density")
-        self.send_density()
-        krita().writeSetting(SETTINGS_GROUP, "density", str(int(self.fields["density"].number())))
-        self.commit()
+        self.update_density_setting()
+        # The preview has its own few rays: Validate draws these.
+        if not self.is_match_open:
+            self.commit()
 
     # Grid buttons
 
@@ -632,14 +672,17 @@ class GridzPanel(QWidget):
         if self.event_data(events, "gridExists"):
             self.show_for_grid(True)
 
+    # Their shortcuts work while Persp. Match is open, their buttons do not:
+    # showing the grid would hide the guides.
+
     def toggle_visibility(self):
-        if not self.is_grid:
+        if not self.is_grid or self.is_match_open:
             return
         self.call("revealGrid" if self.is_grid_hidden else "hideGrid")
         self.set_grid_hidden(not self.is_grid_hidden)
 
     def print_grid(self):
-        if not self.is_grid:
+        if not self.is_grid or self.is_match_open:
             return
         self.call("printGrid")
         self.set_grid_hidden(True)
@@ -676,10 +719,8 @@ class GridzPanel(QWidget):
         """On load and on each document switch: the grid read back, or the
         defaults for this canvas."""
         if self.is_match_open:
-            self.is_match_open = False
             self.stop_live()
-            self.call("restoreTool")
-            self.show_settings_tab()
+            self.leave_match()
         if self.engine.native.document() is None:
             self.document_id = None
             self.setEnabled(False)
@@ -749,15 +790,44 @@ class GridzPanel(QWidget):
         answer, _events = self.call("reframe", change[0], change[1])
         if answer:
             self.display_camera(answer)
+            if self.is_match_open:
+                # Cancel goes back to the grid as it is on the new canvas.
+                self.before_match["values"] = self.shown_values()
         else:
             self.canvas = {"width": document.width(), "height": document.height()}
 
     # Persp. Match
 
-    def show_settings_tab(self):
-        self.pages.setCurrentIndex(0)
-        self.settings_tab.setChecked(True)
-        self.match_tab.setChecked(False)
+    def show_match(self, is_open):
+        """The match controls in the place of the grid buttons, or back."""
+        self.is_match_open = is_open
+        self.match_toggle.setChecked(is_open)
+        # Hidden first: both shown would stretch the docker for a moment.
+        (self.grid_controls if is_open else self.match_controls).hide()
+        (self.match_controls if is_open else self.grid_controls).show()
+        self.refresh_fields()
+
+    def leave_match(self):
+        """Closed, whatever the way: the user's tool back, no redraw left."""
+        self.redraw_timer.stop()
+        self.pending_redraw = None
+        self.show_match(False)
+        self.before_match = None
+        self.call("restoreTool")
+        self.call("forgetTool")
+
+    def shown_values(self):
+        """The settings as shown, for show_values."""
+        return {"texts": {name: field.text() for name, field in self.fields.items()}, "axis": self.axis,
+                "centerPx": dict(self.center_px), "centerShown": dict(self.center_shown)}
+
+    def show_values(self, values):
+        self.set_axis(values["axis"])
+        self.fields["curvature"].setText(values["texts"]["curvature"])
+        self.apply_curvature()
+        self.show_texts(values["texts"])
+        self.center_px = dict(values["centerPx"])
+        self.center_shown = dict(values["centerShown"])
 
     def show_match_choices(self):
         for number, (name, state, reset) in enumerate(self.vp_rows):
@@ -797,9 +867,33 @@ class GridzPanel(QWidget):
     def poll_guides(self):
         if not self.is_match_open:
             return
+        if not self.engine.native.has_guides():
+            self.show_vp_states([])
+            self.match_status.setText(NO_GUIDES_TEXT)
+            return
         answer, _events = self.call("matchPreview", self.center_mode)
         if answer:
             self.show_match_answer(self.read_match_answer(answer))
+
+    def solve_again(self):
+        """A value the guides do not solve was changed: they are solved with
+        it. It stays as typed (the answer's focal length is recomputed from
+        a rounded field of view)."""
+        typed = self.typed_texts()
+        self.sync_vars()
+        # Same mode: only makes the next preview solve the guides again.
+        self.call("setMatchCenter", self.center_mode)
+        self.poll_guides()
+        self.show_texts(typed)
+
+    def typed_texts(self):
+        """The fields the guides do not solve, as shown."""
+        solved = SOLVED_FIELDS[self.match_count]
+        return {name: field.text() for name, field in self.fields.items() if name not in solved}
+
+    def show_texts(self, texts):
+        for name, text in texts.items():
+            self.fields[name].setText(text)
 
     def start_live(self):
         self.call("liveStart")
@@ -821,18 +915,21 @@ class GridzPanel(QWidget):
         self.start_live()
 
     def open_match(self):
-        self.match_tab.setChecked(True)
+        self.match_toggle.setChecked(True)
         if self.is_match_open:
-            # The tab clicked again after another tool or layer was picked.
+            # Clicked again after another tool or layer was picked.
             self.engine.native.edit_shown_path()
             return
         if self.engine.native.document() is None:
-            self.show_settings_tab()
+            self.match_toggle.setChecked(False)
             return
-        self.is_match_open = True
-        self.pages.setCurrentIndex(1)
-        self.settings_tab.setChecked(False)
-        self.hidden_before_match = self.is_grid_hidden
+        self.flush_redraw()
+        self.before_match = {
+            "values": self.shown_values(), "isHidden": self.is_grid_hidden,
+            "guides": self.engine.native.kept_guides(),
+            "count": self.match_count, "centerMode": self.center_mode,
+        }
+        self.show_match(True)
         self.set_grid_hidden(True)
         self.sync_vars()
         # On a curved grid the guides follow it at Curvature 0 %, and so
@@ -840,18 +937,6 @@ class GridzPanel(QWidget):
         self.match_note = CURVED_MATCH_NOTE if curvature.is_curved(self.curvature_percent()) else ""
         self.match_status.setText(self.match_note)
         self.show_guides()
-
-    def close_match(self):
-        self.show_settings_tab()
-        if not self.is_match_open:
-            return
-        self.is_match_open = False
-        self.stop_live()
-        self.call("hideGuides")
-        self.call("restoreTool")
-        self.set_grid_hidden(self.hidden_before_match)
-        if not self.hidden_before_match and self.is_grid:
-            self.call("revealGrid")
 
     def set_match_count(self, index):
         count = index + 1
@@ -864,6 +949,7 @@ class GridzPanel(QWidget):
         elif self.center_mode == "orthocenter":
             self.center_mode = "canvas"
         self.stop_live()
+        self.refresh_fields()
         self.show_guides()
 
     def set_center_mode(self, index):
@@ -878,20 +964,66 @@ class GridzPanel(QWidget):
         self.engine.native.edit_shown_path()
         self.poll_guides()
 
+    def seed_from_opening(self):
+        """The host seeds guides from the last camera it knows, the solved
+        one: given back the one Persp. Match was opened with, or a bad match
+        would be seeded from itself."""
+        density = self.fields["density"].text()
+        self.show_values(self.before_match["values"])
+        self.show_texts({"density": density})
+        self.sync_vars()
+
     def reset_guide(self, index):
+        """One pair drawn again; the others, the axis and the values typed
+        since are kept."""
         if not self.is_match_open:
             return
+        if not self.engine.native.has_guides():
+            self.reset_guides()
+            return
+        axis, typed = self.axis, self.typed_texts()
+        self.seed_from_opening()
         self.call("resetGuide", index)
+        self.set_axis(axis)
+        self.call("setFovAxis", axis)
+        if self.match_count == 1:
+            # Typed on the straight grid the guides solve.
+            self.fields["curvature"].set_number(0)
+            self.apply_curvature()
+            self.show_texts(typed)
+            self.sync_vars()
         self.engine.native.edit_shown_path()
         self.poll_guides()
 
+    def reset_guides(self):
+        """Every guide drawn again, whatever happened to the others."""
+        if not self.is_match_open:
+            return
+        self.stop_live(True)
+        self.seed_from_opening()
+        self.call("cancelMatch")
+        self.match_status.setText(self.match_note)
+        self.show_guides()
+
     def cancel_match(self):
+        """The grid, the values and the guides as they were on opening."""
+        if not self.is_match_open:
+            return
+        before = self.before_match
         self.stop_live(True)
         self.call("cancelMatch")
-        self.close_match()
-        self.init_gridz()
+        self.engine.native.restore_guides(before["guides"])
+        self.leave_match()
+        self.match_count, self.center_mode = before["count"], before["centerMode"]
+        self.show_values(before["values"])
+        self.update_density_setting()
+        self.sync_vars()
+        self.set_grid_hidden(before["isHidden"])
+        if self.is_grid and not before["isHidden"]:
+            self.call("revealGrid")
 
     def perspective_match(self):
+        self.flush_redraw()
         self.stop_live(True)
         self.match_status.setText(self.match_note)
         answer = self.read_match_answer(self.call("perspectiveMatch", self.center_mode)[0])
@@ -899,11 +1031,8 @@ class GridzPanel(QWidget):
             self.show_match_answer(answer)
             self.start_live()
             return
-        self.is_match_open = False
-        self.call("restoreTool")
-        self.call("forgetTool")
+        self.leave_match()
         self.call("revealGrid")
         self.set_grid_hidden(False)
         self.show_for_grid(True)
         self.display_camera(answer["camera"])
-        self.show_settings_tab()
