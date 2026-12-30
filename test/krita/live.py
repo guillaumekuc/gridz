@@ -443,11 +443,11 @@ def wait_redraw(panel):
 
 def match_state(panel):
     """What shows and what can be typed in: [open, button pressed, grid
-    controls, match controls], then the fields read-only as solved."""
+    controls, match controls], then the locked fields."""
     return [[panel.is_match_open, panel.match_toggle.isChecked(), not panel.grid_controls.isHidden(),
              not panel.match_controls.isHidden()],
             sorted(name for name, field in panel.fields.items()
-                   if field.property("solved") and not field.isEnabled())]
+                   if not field.isEnabled())]
 
 
 def texts(panel):
@@ -461,12 +461,29 @@ def painted_count(native, name):
 
 
 def match_layout(panel):
-    """[the match button under the grid controls, no padlock on a solved
-    row, a padlock on Subdivisions]."""
+    """[the match button under the grid controls, every padlock shown and
+    closed on the locked rows only, a click on a solved row's changes
+    nothing, the axis button at the right end of its field]."""
     layout = panel.layout()
     return [layout.indexOf(panel.match_toggle) == layout.indexOf(panel.grid_controls) + 1,
-            all(button.isHidden() == any(panel.fields[name].property("solved") for name in panel.locked_fields[key])
-                for key, button in panel.locks.items()), not panel.locks["density"].isHidden()]
+            are_padlocks_right(panel), is_click_refused(panel), is_axis_in_field(panel)]
+
+
+def are_padlocks_right(panel):
+    return all(not button.isHidden() and all(button.isChecked() != panel.fields[name].isEnabled()
+                                             for name in panel.locked_fields[key])
+               for key, button in panel.locks.items())
+
+
+def is_click_refused(panel):
+    panel.locks["rx"].click()
+    return panel.locks["rx"].isChecked() and not panel.fields["rx"].isEnabled()
+
+
+def is_axis_in_field(panel):
+    panel.layout().activate()
+    button, field = panel.axis_button.geometry(), panel.fields["fov"].geometry()
+    return field.contains(button.center()) and button.right() == field.right()
 
 
 def bend_guides(native, name):
@@ -545,6 +562,15 @@ def run_match_panel(scenario):
     # One vanishing point: the lens and the roll stay the user's.
     panel.generate()
     result["gridBefore"] = native.readPath("Gridz")
+    # The user's own locks, Subdivisions' too, come back after the match.
+    for key in ["cvy", "density"]:
+        panel.locks[key].setChecked(True)
+    panel.open_match()
+    result["ownLocks"] = [sorted(key for key, button in panel.locks.items() if button.isChecked())]
+    panel.cancel_match()
+    result["ownLocks"].append(sorted(key for key, button in panel.locks.items() if button.isChecked()))
+    for key in ["cvy", "density"]:
+        panel.locks[key].setChecked(False)
     panel.open_match()
     panel.vp_count.setCurrentIndex(0)
     panel.set_match_count(0)
@@ -563,6 +589,7 @@ def run_match_panel(scenario):
     panel.perspective_match()
     _answer, events = panel.call("fetchFromPath")
     result["oneMatched"] = [events_named(events, "varArray")[-1], match_state(panel), native.kept_guides()["name"]]
+    result["layoutAfter"] = [are_padlocks_right(panel), is_axis_in_field(panel)]
     # Guides kept from that match: Cancel gives them back as they were.
     kept, grid = native.kept_guides(), native.readPath("Gridz")
     before = texts(panel)

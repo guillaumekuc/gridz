@@ -356,7 +356,10 @@ function checkMatchPanel(panel) {
   assert.deepStrictEqual(panel.lost, ['No guides left: Reset guides draws them again.', false], 'guides layer deleted');
   assertSameLists(seeded, panel.found[0], 'guides back after their layer was deleted');
   assert.ok(panel.found[1], 'and valid');
-  assert.deepStrictEqual(panel.layout, [true, true, true], 'match button under the grid buttons, padlocks only where editable');
+  assert.deepStrictEqual(panel.layout, [true, true, true, true], 'match button under the grid buttons, solved rows locked, axis button in its field');
+  assert.deepStrictEqual(panel.layoutAfter, [true, true], 'after Validate: padlocks open again, axis button in its field');
+  assert.deepStrictEqual(panel.ownLocks, [['curvature', 'cvx', 'cvy', 'density', 'fov', 'rx', 'ry', 'rz'], ['cvy', 'density']],
+    'the locks of the user back after a match');
   const [atOpening, scrubbed, typed] = panel.density;
   assert.ok(typed < atOpening && atOpening < scrubbed, `Subdivisions 64, 128, 32: preview pixels ${panel.density}`);
   assert.deepStrictEqual(panel.densityKept, ['32', false], 'Subdivisions typed while matching: kept, no grid drawn');
