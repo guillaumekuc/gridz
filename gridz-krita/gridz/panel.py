@@ -187,6 +187,10 @@ class GridzPanel(QWidget):
         button = QToolButton(checkable=True)
         button.setAutoRaise(True)
         button.setToolTip(tip)
+        # Its room kept while hidden: the fields keep their width.
+        policy = button.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        button.setSizePolicy(policy)
         button.toggled.connect(self.refresh_fields)
         self.locks[key] = button
         self.locked_fields[key] = fields
@@ -194,11 +198,11 @@ class GridzPanel(QWidget):
 
     def refresh_fields(self):
         """Read-only: the locked fields, and those Persp. Match solves while
-        it is open (their padlocks wait too)."""
+        it is open (plain values, no padlock: nothing there to change)."""
         solved = SOLVED_FIELDS[self.match_count] if self.is_match_open else []
         for key, button in self.locks.items():
             button.setIcon(icon("LockClosed" if button.isChecked() else "LockOpen", self.icon_color()))
-            button.setEnabled(key not in solved)
+            button.setVisible(key not in solved)
             for name in self.locked_fields[key]:
                 field = self.fields[name]
                 field.setEnabled(not button.isChecked() and name not in solved)
