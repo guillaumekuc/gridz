@@ -261,7 +261,7 @@ class GridzPanel(QWidget):
         self.locks = {}
         self.locked_fields = {}
         self.fields = {
-            "cvx": NumField(" %"), "cvy": NumField(" %"),
+            "cvx": NumField(" %", is_signed=True), "cvy": NumField(" %", is_signed=True),
             "fov": NumField("°", 0, curvature.STRAIGHT_FOV_MAX_DEG), "fLength": NumField(" mm", 1),
             "curvature": NumField(" %", 0, 100),
             "rx": NumField("°", -180, 180, is_wrapping=True),

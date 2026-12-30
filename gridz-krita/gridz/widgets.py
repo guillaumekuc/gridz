@@ -53,14 +53,16 @@ class NumField(QLineEdit):
     cursor says drag (horizontal arrows) until the user types in the field.
     `place` in a group of touching fields: see FIELD_CORNERS. Solved: its
     value follows the Persp. Match guides, plain text without a box (the
-    docker disables it too)."""
+    docker disables it too). Signed: a value above 0 shows its +."""
 
     scrubbed = pyqtSignal()
     fired = pyqtSignal()
 
-    def __init__(self, unit="", minimum=None, maximum=None, step=1, is_wrapping=False, parent=None):
+    def __init__(self, unit="", minimum=None, maximum=None, step=1, is_wrapping=False, is_signed=False,
+                 parent=None):
         super().__init__(parent)
         self.unit = unit
+        self.is_signed = is_signed
         self.minimum = minimum
         self.maximum = maximum
         self.step = step
@@ -124,7 +126,9 @@ class NumField(QLineEdit):
         return first_number(self.text())
 
     def set_number(self, value):
-        self.setText("%d%s" % (round(value), self.unit))
+        whole = round(value)
+        sign = "+" if self.is_signed and whole > 0 else ""
+        self.setText("%s%d%s" % (sign, whole, self.unit))
 
     def bounded(self, value):
         if self.is_wrapping and self.minimum is not None and self.maximum is not None:
