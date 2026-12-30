@@ -50,12 +50,12 @@ PANEL_MARGIN_PX = 10
 AXIS_FIELD_WIDTH_PX = 84
 # Fields that touch, top to bottom.
 FIELD_GROUPS = [["cvx", "cvy"], ["fov", "fLength"], ["rx", "ry", "rz"]]
-# The values Persp. Match solves, by number of vanishing points: read-only
+# The values Persp. Match solves, by number of vanishing points: locked
 # while it is open. One point keeps the lens and the roll the user sets.
 SOLVED_BY_ONE = ["cvx", "cvy", "curvature", "rx", "ry"]
 SOLVED_FIELDS = {1: SOLVED_BY_ONE, 2: SOLVED_BY_ONE + ["fov", "fLength", "rz"],
                  3: SOLVED_BY_ONE + ["fov", "fLength", "rz"]}
-SOLVED_TIP = "Solved from the guides."
+SOLVED_TIP = "Set by the guides while Persp. Match is open."
 NO_GUIDES_TEXT = "No guides left: Reset guides draws them again."
 CURVED_MATCH_NOTE = "Curved grid: the guides follow it at Curvature 0 %; Validate makes it straight."
 # Tooltips: the UXP panel's texts.
@@ -200,27 +200,38 @@ class GridzPanel(QWidget):
         button = QToolButton(checkable=True)
         button.setAutoRaise(True)
         button.setToolTip(tip)
-        # Its room kept while hidden: the fields keep their width.
-        policy = button.sizePolicy()
-        policy.setRetainSizeWhenHidden(True)
-        button.setSizePolicy(policy)
-        button.toggled.connect(self.refresh_fields)
+        button.toggled.connect(lambda is_checked: self.on_lock(key, is_checked))
         self.locks[key] = button
+        self.lock_tips[key] = tip
+        self.own_locks[key] = False
         self.locked_fields[key] = fields
         return button
 
+    def on_lock(self, key, is_checked):
+        """A row Persp. Match solves stays locked until it closes."""
+        if key not in self.solved_names():
+            self.own_locks[key] = is_checked
+        self.refresh_fields()
+
+    def solved_names(self):
+        return SOLVED_FIELDS[self.match_count] if self.is_match_open else []
+
     def refresh_fields(self):
-        """Read-only: the locked fields, and those Persp. Match solves while
-        it is open (plain values, no padlock: nothing there to change)."""
-        solved = SOLVED_FIELDS[self.match_count] if self.is_match_open else []
+        """Locked: the rows the user locked, and those Persp. Match solves
+        while it is open. The user's own locks (own_locks) come back after."""
+        solved = self.solved_names()
         for key, button in self.locks.items():
-            button.setIcon(icon("LockClosed" if button.isChecked() else "LockOpen", self.icon_color()))
-            button.setVisible(key not in solved)
+            is_solved = key in solved
+            is_locked = is_solved or self.own_locks[key]
+            button.blockSignals(True)
+            button.setChecked(is_locked)
+            button.blockSignals(False)
+            button.setIcon(icon("LockClosed" if is_locked else "LockOpen", self.icon_color()))
+            button.setToolTip(SOLVED_TIP if is_solved else self.lock_tips[key])
             for name in self.locked_fields[key]:
                 field = self.fields[name]
-                field.setEnabled(not button.isChecked() and name not in solved)
-                field.set_solved(name in solved)
-                field.setToolTip(SOLVED_TIP if name in solved else FIELD_TIPS[name])
+                field.setEnabled(not is_locked)
+                field.setToolTip(SOLVED_TIP if is_solved else FIELD_TIPS[name])
 
     # Icons: the UXP panel's (icons.py), in the theme's text colour, drawn
     # again when Krita's theme changes.
@@ -261,6 +272,8 @@ class GridzPanel(QWidget):
         for row in GAP_ROWS:
             grid.setRowMinimumHeight(row, ROW_GAP_PX)
         self.locks = {}
+        self.lock_tips = {}
+        self.own_locks = {}
         self.locked_fields = {}
         self.fields = {
             "cvx": NumField(" %", is_signed=True), "cvy": NumField(" %", is_signed=True),
@@ -722,7 +735,7 @@ class GridzPanel(QWidget):
         if self.document_id is None:
             return
         state = self.document_state()
-        state["locks"] = {key: button.isChecked() for key, button in self.locks.items()}
+        state["locks"] = dict(self.own_locks)
         state["axis"] = self.axis
         state["hidden"] = self.is_grid_hidden
 

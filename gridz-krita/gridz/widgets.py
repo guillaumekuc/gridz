@@ -32,7 +32,6 @@ NumField {
 }
 NumField:hover, NumField:focus { border-color: %(accent)s; }
 NumField:disabled { background: transparent; color: %(off)s; border-color: %(line)s; }
-NumField[solved="true"]:disabled { color: %(text)s; border-color: transparent; }
 """
 
 
@@ -51,9 +50,8 @@ class NumField(QLineEdit):
     scrubbed by dragging sideways: `scrubbed` while the mouse moves, `fired`
     when the user is done (release after a scrub, Enter, focus out). The
     cursor says drag (horizontal arrows) until the user types in the field.
-    `place` in a group of touching fields: see FIELD_CORNERS. Solved: its
-    value follows the Persp. Match guides, plain text without a box (the
-    docker disables it too). Signed: a value above 0 shows its +."""
+    `place` in a group of touching fields: see FIELD_CORNERS. Signed: a
+    value above 0 shows its +."""
 
     scrubbed = pyqtSignal()
     fired = pyqtSignal()
@@ -91,14 +89,6 @@ class NumField(QLineEdit):
             "off": palette.color(QPalette.Disabled, QPalette.Text).name(),
             "topLeft": corners[0], "topRight": corners[1], "botRight": corners[2], "botLeft": corners[3],
         })
-
-    def set_solved(self, is_solved):
-        if bool(self.property("solved")) == is_solved:
-            return
-        self.setProperty("solved", is_solved)
-        # A style sheet reads a property again only when polished again.
-        self.style().unpolish(self)
-        self.style().polish(self)
 
     def show_typing(self, is_typing):
         self.setCursor(Qt.IBeamCursor if is_typing else Qt.SizeHorCursor)
