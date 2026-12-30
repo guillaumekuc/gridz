@@ -21,6 +21,7 @@ from PyQt5.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QMessa
                              QPushButton, QToolButton, QVBoxLayout, QWidget)
 
 from . import curvature
+from .dock import column_heights, shrink_back
 from .engine import Engine, HostError
 from .icons import icon
 from .widgets import Bracket, DragGrab, NumField, PIXEL_VALUE, RADIAN_VALUE, first_number
@@ -135,6 +136,8 @@ class GridzPanel(QWidget):
         self.center_mode = "orthocenter"
         # What Cancel puts back, while Persp. Match is open (match_start).
         self.before_match = None
+        # The docks' heights Persp. Match was opened with (column_heights).
+        self.heights_before = []
         self.match_note = ""
         self.pending_frame = None
         self.build()
@@ -839,7 +842,10 @@ class GridzPanel(QWidget):
     # Persp. Match
 
     def show_match(self, is_open):
-        """The match controls in the place of the grid buttons, or back."""
+        """The match controls in the place of the grid buttons, or back, and
+        the docker as short as before."""
+        if is_open and not self.is_match_open:
+            self.heights_before = column_heights(self)
         self.is_match_open = is_open
         self.match_toggle.setChecked(is_open)
         # Hidden first: both shown would stretch the docker for a moment.
@@ -847,6 +853,15 @@ class GridzPanel(QWidget):
         (self.match_controls if is_open else self.grid_controls).show()
         self.share_room()
         self.refresh_fields()
+        if not is_open:
+            # Once Qt has laid out the shorter panel: until then the docker
+            # cannot be made shorter than the match controls.
+            QTimer.singleShot(0, self.restore_height)
+
+    def restore_height(self):
+        if not self.is_match_open:
+            shrink_back(self.heights_before)
+            self.heights_before = []
 
     def leave_match(self):
         """Closed, whatever the way: the user's tool back, no redraw left."""
