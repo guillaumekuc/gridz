@@ -38,7 +38,7 @@ CAMERA_FIELDS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "axis", "height", "width
 # spacing of their own, so the fields of a group touch.
 CENTER_ROW, FOV_ROW, CURVATURE_ROW, ROTATION_ROW, DENSITY_ROW = 0, 3, 6, 8, 12
 GAP_ROWS = [2, 5, 7, 11]
-ROW_GAP_PX = 10
+ROW_GAP_PX = 8
 # Between buttons side by side, and the rows of Persp. Match. Set on each
 # layout: one nested in the settings' grid would inherit its 0.
 ITEM_GAP_PX = 6
@@ -47,6 +47,10 @@ SECTION_GAP_PX = 12
 # The docker's border: as much room above the first field as between two
 # fields that don't touch.
 PANEL_MARGIN_PX = ROW_GAP_PX
+# Krita sets this margin on a docker's own layout when it docks it, whatever
+# the plugin asked for (KisMainWindow::createDockWidget): the rest of
+# PANEL_MARGIN_PX goes on a layout inside, which Krita leaves alone.
+KRITA_MARGIN_PX = 1
 # Room for the axis button beside the centred value.
 AXIS_FIELD_WIDTH_PX = 84
 # Fields that touch, top to bottom.
@@ -161,9 +165,13 @@ class GridzPanel(QWidget):
     # Layout
 
     def build(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(PANEL_MARGIN_PX, PANEL_MARGIN_PX, PANEL_MARGIN_PX, PANEL_MARGIN_PX)
+        docked = QVBoxLayout(self)
+        docked.setContentsMargins(KRITA_MARGIN_PX, KRITA_MARGIN_PX, KRITA_MARGIN_PX, KRITA_MARGIN_PX)
+        layout = self.rows = QVBoxLayout()
+        inside = PANEL_MARGIN_PX - KRITA_MARGIN_PX
+        layout.setContentsMargins(inside, inside, inside, inside)
         layout.setSpacing(SECTION_GAP_PX)
+        docked.addLayout(layout)
         layout.addWidget(self.build_settings())
         self.match_toggle = QPushButton("Persp. Match", checkable=True)
         self.match_toggle.setToolTip("Builds the grid from guides dragged over the picture. While it is open, "
@@ -185,7 +193,7 @@ class GridzPanel(QWidget):
     def share_room(self):
         """The height left goes to the Drag grab, the buttons under it at the
         panel's bottom; without it, under the last row."""
-        layout = self.layout()
+        layout = self.rows
         is_grab_shown = self.is_grid and not self.is_match_open
         layout.setStretch(layout.indexOf(self.grid_controls), 1 if is_grab_shown else 0)
         layout.setStretch(layout.count() - 1, 0 if is_grab_shown else 1)

@@ -290,7 +290,7 @@ function checkPanel(panel) {
 
 // live.py check_room: smallest docker, a usual one, a tall one.
 const GRAB_SIZE = { min: 72, max: 200 };
-const PANEL_MARGIN = 10;
+const PANEL_MARGIN = 8;
 
 function checkRoom(room) {
   const [smallest, usual, tall] = room.sizes;

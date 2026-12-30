@@ -348,6 +348,13 @@ def check_fields(panel):
     return {"gaps": gaps, "scrubbed": scrubbed, "cursors": [int(cursor) for cursor in cursors]}
 
 
+def dock_like_krita(panel):
+    """What Krita does to a docker's layout when it docks it
+    (KisMainWindow::createDockWidget): measured without it, the panel shows
+    margins its window never has."""
+    panel.layout().setContentsMargins(1, 1, 1, 1)
+
+
 def check_spacing(panel):
     """The px between the Drag grab and the buttons under it, then between
     those buttons, left to right."""
@@ -483,7 +490,7 @@ def match_layout(panel):
     """[the match button under the grid controls, every padlock shown and
     closed on the locked rows only, a click on a solved row's changes
     nothing, the axis button at the right end of its field]."""
-    layout = panel.layout()
+    layout = panel.rows
     return [layout.indexOf(panel.match_toggle) == layout.indexOf(panel.grid_controls) + 1,
             are_padlocks_right(panel), is_click_refused(panel), is_axis_in_field(panel)]
 
@@ -633,6 +640,7 @@ def run_panel(scenario):
     document = new_document(scenario["canvas"], 150.0)
     result = {}
     panel = panel_module.GridzPanel()
+    dock_like_krita(panel)
     panel.frame_timer.stop()
     panel.engine.native.document = lambda: document
     native = panel.engine.native
