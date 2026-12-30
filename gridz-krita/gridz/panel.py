@@ -164,9 +164,10 @@ class GridzPanel(QWidget):
         self.match_toggle.setToolTip("Builds the grid from guides dragged over the picture. While it is open, "
                                      "click again to get Edit Shapes back.")
         self.match_toggle.clicked.connect(self.open_match)
-        layout.addWidget(self.match_toggle)
         self.grid_controls = self.build_grid_controls()
         layout.addWidget(self.grid_controls)
+        # The panel's last button; the title of its controls once they show.
+        layout.addWidget(self.match_toggle)
         self.match_controls = self.build_match()
         self.match_controls.hide()
         layout.addWidget(self.match_controls)
