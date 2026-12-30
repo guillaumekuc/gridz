@@ -164,9 +164,10 @@ class GridzPanel(QWidget):
         self.match_toggle.setToolTip("Builds the grid from guides dragged over the picture. While it is open, "
                                      "click again to get Edit Shapes back.")
         self.match_toggle.clicked.connect(self.open_match)
-        layout.addWidget(self.match_toggle)
         self.grid_controls = self.build_grid_controls()
         layout.addWidget(self.grid_controls)
+        # The panel's last button; the title of its controls once they show.
+        layout.addWidget(self.match_toggle)
         self.match_controls = self.build_match()
         self.match_controls.hide()
         layout.addWidget(self.match_controls)
@@ -186,6 +187,10 @@ class GridzPanel(QWidget):
         button = QToolButton(checkable=True)
         button.setAutoRaise(True)
         button.setToolTip(tip)
+        # Its room kept while hidden: the fields keep their width.
+        policy = button.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        button.setSizePolicy(policy)
         button.toggled.connect(self.refresh_fields)
         self.locks[key] = button
         self.locked_fields[key] = fields
@@ -193,11 +198,11 @@ class GridzPanel(QWidget):
 
     def refresh_fields(self):
         """Read-only: the locked fields, and those Persp. Match solves while
-        it is open (their padlocks wait too)."""
+        it is open (plain values, no padlock: nothing there to change)."""
         solved = SOLVED_FIELDS[self.match_count] if self.is_match_open else []
         for key, button in self.locks.items():
             button.setIcon(icon("LockClosed" if button.isChecked() else "LockOpen", self.icon_color()))
-            button.setEnabled(key not in solved)
+            button.setVisible(key not in solved)
             for name in self.locked_fields[key]:
                 field = self.fields[name]
                 field.setEnabled(not button.isChecked() and name not in solved)
@@ -632,8 +637,7 @@ class GridzPanel(QWidget):
 
     def draft_density(self):
         self.send_density()
-        if not self.is_match_open:
-            self.redraw("draftDensity")
+        self.redraw("draftDensity")
 
     def update_density_setting(self):
         """The count shown, for the next grid and the next session."""
@@ -643,9 +647,7 @@ class GridzPanel(QWidget):
     def update_density(self):
         self.interpret("density")
         self.update_density_setting()
-        # The preview has its own few rays: Validate draws these.
-        if not self.is_match_open:
-            self.commit()
+        self.commit()
 
     # Grid buttons
 
@@ -877,8 +879,8 @@ class GridzPanel(QWidget):
 
     def solve_again(self):
         """A value the guides do not solve was changed: they are solved with
-        it. It stays as typed (the answer's focal length is recomputed from
-        a rounded field of view)."""
+        it, the preview drawn again (Subdivisions too). It stays as typed (the
+        answer's focal length is recomputed from a rounded field of view)."""
         typed = self.typed_texts()
         self.sync_vars()
         # Same mode: only makes the next preview solve the guides again.

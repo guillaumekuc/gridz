@@ -32,14 +32,8 @@ NumField {
 }
 NumField:hover, NumField:focus { border-color: %(accent)s; }
 NumField:disabled { background: transparent; color: %(off)s; border-color: %(line)s; }
-NumField[solved="true"]:disabled { color: %(solved)s; border: 1px dashed %(solved)s; }
+NumField[solved="true"]:disabled { color: %(text)s; border-color: transparent; }
 """
-
-
-def mixed(first, second):
-    """The colour halfway between two."""
-    return QColor((first.red() + second.red()) // 2, (first.green() + second.green()) // 2,
-                  (first.blue() + second.blue()) // 2)
 
 
 def first_number(text, default=0.0):
@@ -58,8 +52,8 @@ class NumField(QLineEdit):
     when the user is done (release after a scrub, Enter, focus out). The
     cursor says drag (horizontal arrows) until the user types in the field.
     `place` in a group of touching fields: see FIELD_CORNERS. Solved: its
-    value follows the Persp. Match guides, in the accent colour (the docker
-    disables it too)."""
+    value follows the Persp. Match guides, plain text without a box (the
+    docker disables it too)."""
 
     scrubbed = pyqtSignal()
     fired = pyqtSignal()
@@ -92,7 +86,6 @@ class NumField(QLineEdit):
             "text": text.name(),
             "line": "rgba(%d, %d, %d, 60)" % (text.red(), text.green(), text.blue()),
             "accent": palette.color(QPalette.Active, QPalette.Highlight).name(),
-            "solved": mixed(palette.color(QPalette.Active, QPalette.Highlight), text).name(),
             "off": palette.color(QPalette.Disabled, QPalette.Text).name(),
             "topLeft": corners[0], "topRight": corners[1], "botRight": corners[2], "botLeft": corners[3],
         })
