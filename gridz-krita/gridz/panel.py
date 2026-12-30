@@ -38,7 +38,7 @@ CAMERA_FIELDS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "axis", "height", "width
 # spacing of their own, so the fields of a group touch.
 CENTER_ROW, FOV_ROW, CURVATURE_ROW, ROTATION_ROW, DENSITY_ROW = 0, 3, 6, 8, 12
 GAP_ROWS = [2, 5, 7, 11]
-ROW_GAP_PX = 10
+ROW_GAP_PX = 8
 # Between buttons side by side, and the rows of Persp. Match. Set on each
 # layout: one nested in the settings' grid would inherit its 0.
 ITEM_GAP_PX = 6
