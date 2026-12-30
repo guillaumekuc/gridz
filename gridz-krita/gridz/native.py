@@ -9,7 +9,7 @@ list. It also holds what tells a crop, resize or rotation since (frame.py).
 
 Persp. Match and Grab need vector layers while the user drags them (Edit
 Shapes): one per path, named like the Photoshop path and holding one path
-shape. Outside of the Persp. Match tab the guides are an annotation too. A path
+shape. While Persp. Match is closed the guides are an annotation too. A path
 is replaced by replacing its layer: Krita crashes removing a shape once the
 image was cropped, never a layer. Coordinates cross in pixels; Krita keeps
 points (1/72 in), so they are scaled by the document's resolution here and
@@ -448,9 +448,9 @@ class KritaNative(QObject):
         self.write_guides(document, name, json.loads(points))
         self.remove_nodes(document, [layer])
 
-    def write_guides(self, document, name, points):
+    def write_guides(self, document, name, points, canvas=None):
         self.write_annotation(document, GUIDES_ANNOTATION, "Gridz Persp. Match guides", {
-            "name": name, "points": points, "canvas": (document.width(), document.height())})
+            "name": name, "points": points, "canvas": canvas or (document.width(), document.height())})
 
     def stored_guides(self, document, name):
         """Their point lists, or None: none of that name, or the canvas
@@ -482,9 +482,25 @@ class KritaNative(QObject):
         if stored is not None and stored["name"] == name:
             document.removeAnnotation(GUIDES_ANNOTATION)
 
+    def has_guides(self):
+        """Persp. Match has guides to read (their layer, or their shape, may
+        have been deleted by hand)."""
+        return any(self.is_guides(layer) and self.shape_in(layer) is not None for layer in self.path_layers())
+
+    def kept_guides(self):
+        """The guides as kept while Persp. Match is closed, for
+        restore_guides; None without any."""
+        document = self.document()
+        return None if document is None else self.read_annotation(document, GUIDES_ANNOTATION)
+
+    def restore_guides(self, kept):
+        document = self.document()
+        if document is not None and kept is not None:
+            self.write_guides(document, kept["name"], kept["points"], kept["canvas"])
+
     def stow_match(self):
         """Persp. Match is closed: no layer of it is left (one saved, or left
-        by a document switch, while the tab was open)."""
+        by a document switch, while it was open)."""
         document = self.document()
         if document is None:
             return
