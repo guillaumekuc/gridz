@@ -16,7 +16,7 @@ A timer follows the document switch and the frame (crop, resize, rotation).
 import math
 
 from PyQt5.QtCore import QEvent, QSize, Qt, QTimer
-from PyQt5.QtGui import QPalette
+from PyQt5.QtGui import QColor, QPalette
 from PyQt5.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QMessageBox,
                              QPushButton, QToolButton, QVBoxLayout, QWidget)
 
@@ -34,6 +34,10 @@ AXES = ["h", "v", "k"]
 AXIS_ICONS = {"h": "arrows_h", "v": "arrows_v", "k": "arrows_k"}
 AXIS_NAMES = {"h": "width", "v": "height", "k": "diagonal"}
 GRID_ICON_SIZE = 18
+BAR_PADDING_PX = 3
+# How far the bottom bar's background goes from the panel's to its text's
+# colour: the step between Krita's layer list and the bar under it.
+BAR_TINT = 0.03
 CAMERA_FIELDS = ["cvx", "cvy", "fov", "rx", "ry", "rz", "axis", "height", "width", "curvature"]
 # The settings' rows. The rows left out are gaps (ROW_GAP_PX): rows have no
 # spacing of their own, so the fields of a group touch.
@@ -170,11 +174,12 @@ class GridzPanel(QWidget):
     def build(self):
         docked = QVBoxLayout(self)
         docked.setContentsMargins(KRITA_MARGIN_PX, KRITA_MARGIN_PX, KRITA_MARGIN_PX, KRITA_MARGIN_PX)
+        docked.setSpacing(0)
         layout = self.rows = QVBoxLayout()
         inside = PANEL_MARGIN_PX - KRITA_MARGIN_PX
         layout.setContentsMargins(inside, inside, inside, inside)
         layout.setSpacing(SECTION_GAP_PX)
-        docked.addLayout(layout)
+        docked.addLayout(layout, 1)
         layout.addWidget(self.build_settings())
         self.match_toggle = QPushButton("Persp. Match", checkable=True)
         self.match_toggle.setToolTip("Builds the grid from guides dragged over the picture. While it is open, "
@@ -187,10 +192,11 @@ class GridzPanel(QWidget):
         self.match_controls = self.build_match()
         self.match_controls.hide()
         layout.addWidget(self.match_controls)
-        # Everything above stays packed at the top, the grid's bar at the bottom.
+        # Everything above stays packed at the top, the grid's bar at the
+        # bottom, from edge to edge.
         layout.addStretch(1)
         self.grid_bar = self.build_grid_bar()
-        layout.addWidget(self.grid_bar)
+        docked.addWidget(self.grid_bar)
         self.load_density()
         self.set_axis("h")
         self.refresh_icons()
@@ -245,7 +251,16 @@ class GridzPanel(QWidget):
     def icon_color(self):
         return self.palette().color(QPalette.ButtonText)
 
+    def tint_grid_bar(self):
+        window, text = [self.palette().color(role) for role in (QPalette.Window, QPalette.WindowText)]
+        mixed = [round(back + (front - back) * BAR_TINT)
+                 for back, front in zip(window.getRgb()[:3], text.getRgb()[:3])]
+        palette = QPalette()  # Only this colour is the bar's own, the others follow the theme.
+        palette.setColor(QPalette.Window, QColor(*mixed))
+        self.grid_bar.setPalette(palette)
+
     def refresh_icons(self):
+        self.tint_grid_bar()
         color = self.icon_color()
         for field in self.fields.values():
             field.restyle(self.palette())
@@ -357,10 +372,11 @@ class GridzPanel(QWidget):
 
     def build_grid_bar(self):
         """The grid's actions, as the bar under Krita's layer list: flat
-        icons on the left, delete alone on the right."""
+        icons, centred, on a background of its own (tint_grid_bar)."""
         bar = QWidget()
+        bar.setAutoFillBackground(True)
         row = QHBoxLayout(bar)
-        row.setContentsMargins(0, 0, 0, 0)
+        row.setContentsMargins(0, BAR_PADDING_PX, 0, BAR_PADDING_PX)
         row.setSpacing(ITEM_GAP_PX)
         self.print_button = QToolButton()
         self.print_button.setToolTip("Copies the grid to a new layer.")
@@ -375,7 +391,8 @@ class GridzPanel(QWidget):
             button.setAutoRaise(True)
             button.setIconSize(QSize(GRID_ICON_SIZE, GRID_ICON_SIZE))
             row.addWidget(button)
-        row.insertStretch(row.indexOf(self.delete_button), 1)
+        row.insertStretch(0, 1)
+        row.addStretch(1)
         return bar
 
     def add_group(self, grid, first_row, text, tip, rows):
