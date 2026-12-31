@@ -1,12 +1,14 @@
 # Gridz
 
-Perspective grids for drawing, in Photoshop and Krita. Set a center of vision, a field of vision and three rotations: Gridz draws the grid for a box turned any way, with 1, 2 or 3 vanishing points.
+Perspective grids for drawing, in Photoshop and Krita. Draw a box on the grid, rotate the grid, draw another box: it has a different orientation, but both are in the same space. A static grid gives you one orientation only.
+
+The center of vision and the field of vision set the space, three rotations turn the grid inside it, with 1, 2 or 3 vanishing points.
 
 ![Dragging the hand button turns the grid in Photoshop](docs/images/drag-grab.gif)
 
-- **Turn it like an object:** drag to turn the grid, drag the ring to roll it, or type the values.
+- **Rotate it by hand:** drag to turn the grid, drag the ring to roll it, or type the values.
 - **Match a photo or a drawing:** lay guides on its edges, Gridz finds the camera and draws its grid.
-- **Curved perspective**, from straight lines to fisheye (Photoshop UXP and Krita).
+- **Curved perspective** (Photoshop UXP and Krita): straight grids stretch the edges of a wide view and stop before 180°. Curved ones go up to 359°, so one drawing can hold what is in front, above, below and beside you. One value goes from straight to fisheye, and the grid still rotates: boxes at any angle, in the same curved space.
 - **Lens values:** field of vision or focal length (35 mm equivalent).
 - **Follows the document:** crop, canvas size, image size and rotation.
 - **Print** the grid to its own layer and keep several.
