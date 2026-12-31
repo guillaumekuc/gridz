@@ -358,18 +358,28 @@ def dock_like_krita(panel):
 
 
 def check_spacing(panel):
-    """The px between the Drag grab and the buttons under it, then between
-    those buttons, left to right."""
+    """Per docker height, the px above the Drag grab and between it and
+    Persp. Match; then, in the bottom bar, between Print and Show/Hide, and
+    right of Delete; whether the bar's buttons are flat."""
+    from PyQt5.QtCore import QPoint, QRect
     from PyQt5.QtWidgets import QApplication
-    panel.resize(230, 600)
+
+    def place(widget):
+        return QRect(widget.mapTo(panel, QPoint(0, 0)), widget.size())
+
     panel.show()
-    QApplication.processEvents()
-    ring = panel.drag_grab.geometry()
-    row = [button.geometry() for button in
-           (panel.print_button, panel.visibility_button, panel.delete_button)]
+    around = []
+    for height in [panel.minimumSizeHint().height(), 600, 900]:
+        panel.resize(230, height)
+        QApplication.processEvents()
+        density, grab, match = [place(widget) for widget in
+                                (panel.fields["density"], panel.drag_grab, panel.match_toggle)]
+        around.append([grab.top() - density.bottom() - 1, match.top() - grab.bottom() - 1])
+    bar = [panel.print_button, panel.visibility_button, panel.delete_button]
+    printer, eye, delete = [place(button) for button in bar]
     panel.hide()
-    return [row[1].top() - ring.bottom() - 1] + [
-        right.left() - left.right() - 1 for left, right in zip(row, row[1:])]
+    return {"aroundGrab": around, "bar": [eye.left() - printer.right() - 1, panel.width() - delete.right() - 1],
+            "isFlat": all(button.autoRaise() for button in bar)}
 
 
 def check_field_gaps(panel):
@@ -392,8 +402,8 @@ def check_field_gaps(panel):
 
 
 def check_room(panel):
-    """Docker sizes to [the Drag grab's circle, px left under the last
-    button], then the px between the fields' right edge and the panel's.
+    """Docker sizes to [the Drag grab's circle, px left under the bottom
+    bar], then the px between the fields' right edge and the panel's.
     GRIDZ_LIVE_SHOTS: a png of each."""
     from PyQt5.QtCore import QPoint
     from PyQt5.QtWidgets import QApplication
@@ -403,7 +413,7 @@ def check_room(panel):
     for width, height in [(230, panel.minimumSizeHint().height()), (305, 550), (305, 900)]:
         panel.resize(width, height)
         QApplication.processEvents()
-        sizes.append([panel.drag_grab.diameter(), panel.height() - panel.match_toggle.geometry().bottom() - 1])
+        sizes.append([panel.drag_grab.diameter(), panel.height() - panel.grid_bar.geometry().bottom() - 1])
         if folder:
             panel.grab().save(os.path.join(folder, "room-%dx%d.png" % (width, panel.height())))
     field = panel.fields["fov"]
