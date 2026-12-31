@@ -182,24 +182,18 @@ class GridzPanel(QWidget):
         self.match_toggle.clicked.connect(self.open_match)
         self.grid_controls = self.build_grid_controls()
         layout.addWidget(self.grid_controls)
-        # The panel's last button; the title of its controls once they show.
+        # Under the Drag grab; the title of its controls once they show.
         layout.addWidget(self.match_toggle)
         self.match_controls = self.build_match()
         self.match_controls.hide()
         layout.addWidget(self.match_controls)
-        # Takes the room left while there is no Drag grab to take it.
+        # Everything above stays packed at the top, the grid's bar at the bottom.
         layout.addStretch(1)
+        self.grid_bar = self.build_grid_bar()
+        layout.addWidget(self.grid_bar)
         self.load_density()
         self.set_axis("h")
         self.refresh_icons()
-
-    def share_room(self):
-        """The height left goes to the Drag grab, the buttons under it at the
-        panel's bottom; without it, under the last row."""
-        layout = self.rows
-        is_grab_shown = self.is_grid and not self.is_match_open
-        layout.setStretch(layout.indexOf(self.grid_controls), 1 if is_grab_shown else 0)
-        layout.setStretch(layout.count() - 1, 0 if is_grab_shown else 1)
 
     def reset_label(self, text, tip, fields):
         """A label whose double-click resets fields (tip says so)."""
@@ -342,7 +336,7 @@ class GridzPanel(QWidget):
         return page
 
     def build_grid_controls(self):
-        """Generate, or the grid's own buttons once there is one."""
+        """Generate, or the Drag grab once there is a grid."""
         page = QWidget()
         buttons = QVBoxLayout(page)
         buttons.setContentsMargins(0, 0, 0, 0)
@@ -358,24 +352,31 @@ class GridzPanel(QWidget):
         self.drag_grab.read_locks = lambda: tuple(not fields[name].isEnabled() for name in ["rx", "ry", "rz"])
         self.drag_grab.turned.connect(self.on_drag_turn)
         self.drag_grab.released.connect(self.commit)
-        buttons.addWidget(self.drag_grab, 1)
-        row = QHBoxLayout()
+        buttons.addWidget(self.drag_grab)
+        return page
+
+    def build_grid_bar(self):
+        """The grid's actions, as the bar under Krita's layer list: flat
+        icons on the left, delete alone on the right."""
+        bar = QWidget()
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(ITEM_GAP_PX)
-        self.print_button = QPushButton()
+        self.print_button = QToolButton()
         self.print_button.setToolTip("Copies the grid to a new layer.")
         self.print_button.clicked.connect(self.print_grid)
-        self.visibility_button = QPushButton()
+        self.visibility_button = QToolButton()
         self.visibility_button.setToolTip("Shows or hides the grid.")
         self.visibility_button.clicked.connect(self.toggle_visibility)
-        self.delete_button = QPushButton()
+        self.delete_button = QToolButton()
         self.delete_button.setToolTip("Deletes the grid.")
         self.delete_button.clicked.connect(self.delete_grid)
         for button in [self.print_button, self.visibility_button, self.delete_button]:
+            button.setAutoRaise(True)
             button.setIconSize(QSize(GRID_ICON_SIZE, GRID_ICON_SIZE))
             row.addWidget(button)
-        buttons.addLayout(row)
-        self.grid_widgets = [self.drag_grab, self.print_button, self.visibility_button, self.delete_button]
-        return page
+        row.insertStretch(row.indexOf(self.delete_button), 1)
+        return bar
 
     def add_group(self, grid, first_row, text, tip, rows):
         """A group label and a bracket over rows of (label, field, tip): the
@@ -694,11 +695,13 @@ class GridzPanel(QWidget):
     def show_for_grid(self, is_grid):
         self.is_grid = is_grid
         self.generate_button.setVisible(not is_grid)
-        for widget in self.grid_widgets:
-            widget.setVisible(is_grid)
-        self.share_room()
+        self.drag_grab.setVisible(is_grid)
+        self.show_grid_bar()
         if not is_grid:
             self.set_grid_hidden(False)
+
+    def show_grid_bar(self):
+        self.grid_bar.setVisible(self.is_grid and not self.is_match_open)
 
     def set_grid_hidden(self, is_hidden):
         self.is_grid_hidden = is_hidden
@@ -850,8 +853,8 @@ class GridzPanel(QWidget):
         self.match_toggle.setChecked(is_open)
         # Hidden first: both shown would stretch the docker for a moment.
         (self.grid_controls if is_open else self.match_controls).hide()
+        self.show_grid_bar()
         (self.match_controls if is_open else self.grid_controls).show()
-        self.share_room()
         self.refresh_fields()
         if not is_open:
             # Once Qt has laid out the shorter panel: until then the docker
