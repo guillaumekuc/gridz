@@ -271,8 +271,7 @@ function checkPanel(panel) {
   checkGrab(panel.grab);
   assert.deepStrictEqual(panel.spacing.aroundGrab, [[12, 12], [12, 12], [12, 12]],
     'Drag grab packed between the values and Persp. Match, whatever the height');
-  assert.deepStrictEqual(panel.spacing.bar, [6, PANEL_MARGIN], 'bottom bar: Print and Show/Hide together, Delete at the right');
-  assert.ok(panel.spacing.isFlat, 'bottom bar: flat buttons');
+  checkBar(panel.spacing);
   checkRoom(panel.room);
   checkFieldGaps(panel.fieldGaps);
   assert.deepStrictEqual(panel.afterGenerate, [true, true, true], 'Generate draws the grid, its buttons shown');
@@ -294,13 +293,26 @@ function checkPanel(panel) {
 // live.py check_room: smallest docker, a usual one, a tall one.
 const GRAB_SIZE = { min: 72, max: 120 };
 const PANEL_MARGIN = 8;
+// The margin Krita gives a docker (live.py dock_like_krita): all that is left around the bottom bar.
+const DOCKED_MARGIN = 1;
+
+function checkBar(spacing) {
+  const [left, right] = spacing.barSides;
+  assert.deepStrictEqual(spacing.barGaps, [6, 6], 'bottom bar: its three buttons together');
+  assert.ok(Math.abs(left - right) <= 1, `bottom bar: centred (${left} px left, ${right} px right)`);
+  assert.deepStrictEqual(spacing.barEdges, [DOCKED_MARGIN, DOCKED_MARGIN, DOCKED_MARGIN], 'bottom bar: edge to edge');
+  assert.ok(spacing.isFlat, 'bottom bar: flat buttons');
+  const [[darkPanel, darkBar], [lightPanel, lightBar]] = spacing.backgrounds;
+  assert.ok(darkBar > darkPanel && darkBar - darkPanel <= 8, `bar a little lighter in a dark theme: ${darkPanel}, ${darkBar}`);
+  assert.ok(lightBar < lightPanel && lightPanel - lightBar <= 8, `bar a little darker in a light one: ${lightPanel}, ${lightBar}`);
+}
 
 function checkRoom(room) {
   const [smallest, usual, tall] = room.sizes;
-  assert.deepStrictEqual(smallest, [GRAB_SIZE.min, PANEL_MARGIN], 'smallest docker');
+  assert.deepStrictEqual(smallest, [GRAB_SIZE.min, DOCKED_MARGIN], 'smallest docker');
   assert.ok(usual[0] > GRAB_SIZE.min && usual[0] <= GRAB_SIZE.max, `Drag grab grows: ${usual[0]} px`);
   assert.strictEqual(tall[0], GRAB_SIZE.max, 'Drag grab stops growing');
-  assert.deepStrictEqual([usual[1], tall[1]], [PANEL_MARGIN, PANEL_MARGIN], 'bar at the bottom');
+  assert.deepStrictEqual([usual[1], tall[1]], [DOCKED_MARGIN, DOCKED_MARGIN], 'bar at the bottom');
   assert.ok(room.besideFields <= 60, `only the padlocks beside the fields: ${room.besideFields} px`);
 }
 

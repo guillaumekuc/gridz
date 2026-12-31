@@ -359,8 +359,9 @@ def dock_like_krita(panel):
 
 def check_spacing(panel):
     """Per docker height, the px above the Drag grab and between it and
-    Persp. Match; then, in the bottom bar, between Print and Show/Hide, and
-    right of Delete; whether the bar's buttons are flat."""
+    Persp. Match; then, in the bottom bar, between the buttons and on each
+    side of them; the px beside and under the bar; whether its buttons are
+    flat; the panel's background and the bar's, in a dark and a light theme."""
     from PyQt5.QtCore import QPoint, QRect
     from PyQt5.QtWidgets import QApplication
 
@@ -377,9 +378,32 @@ def check_spacing(panel):
         around.append([grab.top() - density.bottom() - 1, match.top() - grab.bottom() - 1])
     bar = [panel.print_button, panel.visibility_button, panel.delete_button]
     printer, eye, delete = [place(button) for button in bar]
+    strip = place(panel.grid_bar)
+    backgrounds = [bar_backgrounds(panel, *colors) for colors in [("#1e1e1e", "#cdcdcd"), ("#eff0f1", "#232629")]]
     panel.hide()
-    return {"aroundGrab": around, "bar": [eye.left() - printer.right() - 1, panel.width() - delete.right() - 1],
-            "isFlat": all(button.autoRaise() for button in bar)}
+    return {"aroundGrab": around,
+            "barGaps": [eye.left() - printer.right() - 1, delete.left() - eye.right() - 1],
+            "barSides": [printer.left(), panel.width() - delete.right() - 1],
+            "barEdges": [strip.left(), panel.width() - strip.right() - 1, panel.height() - strip.bottom() - 1],
+            "isFlat": all(button.autoRaise() for button in bar), "backgrounds": backgrounds}
+
+
+def bar_backgrounds(panel, window, text):
+    """The grey painted beside the Drag grab and at the bar's left end, in a
+    theme of these colours."""
+    from PyQt5.QtGui import QColor, QPalette
+    from PyQt5.QtWidgets import QApplication
+    before = QPalette(panel.palette())
+    palette = QPalette(before)
+    palette.setColor(QPalette.Window, QColor(window))
+    palette.setColor(QPalette.WindowText, QColor(text))
+    panel.setPalette(palette)
+    QApplication.processEvents()
+    image = panel.grab().toImage()
+    bar = panel.grid_bar.geometry()
+    greys = [image.pixelColor(bar.left() + 2, y).green() for y in (bar.top() - 4, bar.center().y())]
+    panel.setPalette(before)
+    return greys
 
 
 def check_field_gaps(panel):
