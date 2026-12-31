@@ -200,8 +200,8 @@ class DragGrab(QWidget):
     dragging (degrees, None for unchanged), `released()` after a move.
     The part under the mouse is highlighted, more while it is pressed. The
     hand on the button and the open/closed hand cursor, as in the UXP panel.
-    Takes the room the docker has left: a circle centred in it, from MIN_SIZE
-    to MAX_SIZE across."""
+    MAX_SIZE across, down to MIN_SIZE in a short docker; never more height
+    than its circle, so no gap opens around it."""
 
     DEGREES_PER_PX = 0.25
     MIN_SIZE = 72
@@ -221,7 +221,8 @@ class DragGrab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMinimumSize(self.MIN_SIZE, self.MIN_SIZE)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setMaximumHeight(self.MAX_SIZE)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.setToolTip("Center: press and drag, sideways turns Y, up and down turns X.\n"
                         "Ring: drag around it to roll (Z).\nShift: finer.")
         self.start = None
@@ -233,7 +234,7 @@ class DragGrab(QWidget):
         self.hand = None
 
     def sizeHint(self):
-        return QSize(self.MIN_SIZE, self.MIN_SIZE)
+        return QSize(self.MAX_SIZE, self.MAX_SIZE)
 
     def center(self):
         return QPointF(self.width() / 2.0, self.height() / 2.0)

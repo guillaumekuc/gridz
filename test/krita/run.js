@@ -269,7 +269,10 @@ function checkPanel(panel) {
   const { drag, type, locked } = CURSOR;
   assert.deepStrictEqual(panel.fields.cursors, [drag, drag, drag, type, drag, locked], 'cursor: drag until typing');
   checkGrab(panel.grab);
-  assert.deepStrictEqual(panel.spacing, [12, 6, 6], 'room under the Drag grab and between the buttons');
+  assert.deepStrictEqual(panel.spacing.aroundGrab, [[12, 12], [12, 12], [12, 12]],
+    'Drag grab packed between the values and Persp. Match, whatever the height');
+  assert.deepStrictEqual(panel.spacing.bar, [6, PANEL_MARGIN], 'bottom bar: Print and Show/Hide together, Delete at the right');
+  assert.ok(panel.spacing.isFlat, 'bottom bar: flat buttons');
   checkRoom(panel.room);
   checkFieldGaps(panel.fieldGaps);
   assert.deepStrictEqual(panel.afterGenerate, [true, true, true], 'Generate draws the grid, its buttons shown');
@@ -297,7 +300,7 @@ function checkRoom(room) {
   assert.deepStrictEqual(smallest, [GRAB_SIZE.min, PANEL_MARGIN], 'smallest docker');
   assert.ok(usual[0] > GRAB_SIZE.min && usual[0] <= GRAB_SIZE.max, `Drag grab grows: ${usual[0]} px`);
   assert.strictEqual(tall[0], GRAB_SIZE.max, 'Drag grab stops growing');
-  assert.deepStrictEqual([usual[1], tall[1]], [PANEL_MARGIN, PANEL_MARGIN], 'last button at the bottom');
+  assert.deepStrictEqual([usual[1], tall[1]], [PANEL_MARGIN, PANEL_MARGIN], 'bar at the bottom');
   assert.ok(room.besideFields <= 60, `only the padlocks beside the fields: ${room.besideFields} px`);
 }
 
@@ -364,7 +367,7 @@ function checkMatchPanel(panel) {
   assert.deepStrictEqual(panel.lost, ['No guides left: Reset guides draws them again.', false], 'guides layer deleted');
   assertSameLists(seeded, panel.found[0], 'guides back after their layer was deleted');
   assert.ok(panel.found[1], 'and valid');
-  assert.deepStrictEqual(panel.layout, [true, true, true, true], 'match button under the grid buttons, solved rows locked, axis button in its field');
+  assert.deepStrictEqual(panel.layout, [true, true, true, true], 'match button under the Drag grab, solved rows locked, axis button in its field');
   assert.deepStrictEqual(panel.layoutAfter, [true, true], 'after Validate: padlocks open again, axis button in its field');
   assert.deepStrictEqual(panel.ownLocks, [['curvature', 'cvx', 'cvy', 'density', 'fov', 'rx', 'ry', 'rz'], ['cvy', 'density']],
     'the locks of the user back after a match');
