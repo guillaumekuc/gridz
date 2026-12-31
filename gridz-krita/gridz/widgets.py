@@ -205,7 +205,7 @@ class DragGrab(QWidget):
 
     DEGREES_PER_PX = 0.25
     MIN_SIZE = 72
-    MAX_SIZE = 200
+    MAX_SIZE = 120
     # Fractions of the circle's diameter.
     RING_WIDTH = 1 / 12
     BUTTON_SIZE = 0.5
